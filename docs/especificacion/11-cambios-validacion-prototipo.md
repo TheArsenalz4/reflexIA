@@ -6,7 +6,7 @@ Registro de los cambios que pidió la stakeholder al revisar el prototipo de Ref
 |---|---|
 | Fuente | Transcripción automática de la reunión de validación del prototipo con la Dra. Marcela Brevis (en la conversación se menciona que era día 14). La transcripción tiene errores de dictado; las frases se interpretaron por contexto. |
 | Fecha de este documento | 24 de octubre de 2026 |
-| Estado | Borrador para revisión del equipo. **Aún no se aplica** a los documentos 01 a 10 ni al código. |
+| Estado | En aplicación. Ver [Registro de avance](#registro-de-avance): lo que no figura ahí sigue sin aplicarse. |
 
 ## Cómo leer este documento
 
@@ -18,6 +18,17 @@ Registro de los cambios que pidió la stakeholder al revisar el prototipo de Ref
 - Los textos marcados como **"Redacción propuesta"** son una propuesta del equipo basada en lo que dijo la profesora, no una cita textual.
 - Los códigos DEC-xx se explican en la sección [Decisiones citadas](#decisiones-citadas).
 - Al final están la [tabla de conflictos](#conflictos-con-decisiones-vigentes), las [dudas abiertas](#dudas-abiertas-para-christian), el [material que enviará la profesora](#material-que-enviará-la-profesora) y el [impacto en los documentos](#impacto-en-la-especificación).
+
+## Registro de avance
+
+Actualizado el 27 de noviembre de 2026.
+
+| Cambio | Estado | Dónde quedó | Qué falta |
+|---|---|---|---|
+| CAM-09 (aprobar con 8 de 10) | ✅ Implementado | `DEFAULT_QUIZ_CONFIG.passingScore` (PR #36) | — |
+| CAM-10 (9 intentos en 3 bloques y bloqueo) | ✅ Implementado, con un punto por confirmar | `utils/theoryQuizGrading.ts`, `theoryQuizService.ts`, `TheoryQuizView.tsx`, `ScoreCard.tsx`, `BlockedNotice.tsx` (PR #36 y #37). La mejor nota y el bloqueo se publican en el panel docente. | La habilitación manual del estudiante bloqueado (CAM-23, CU-20). La fórmula de la nota usa exigencia del 60 %, propuesta aún sin confirmar (PEND-01, D-03). |
+
+Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
 
 ## Decisiones citadas
 
@@ -40,7 +51,7 @@ Resumen de las decisiones del documento [06](./06-decisiones-brechas-pendientes.
 
 ### Decisiones nuevas de esta revisión
 
-Aún no están escritas en el documento 06; se agregan cuando se actualice la especificación.
+DEC-15 ya está escrita en el documento [06](./06-decisiones-brechas-pendientes.md).
 
 | ID | Qué dice | Fecha y origen | Reemplaza |
 |---|---|---|---|

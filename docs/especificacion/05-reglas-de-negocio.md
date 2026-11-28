@@ -17,8 +17,8 @@ Estado: ✅ Cumple · 🟡 Cumple parcialmente · ❌ No implementada · ❔ Por
 
 | ID | Regla | Fuente | Estado |
 |---|---|---|---|
-| RN-05 | La evaluación diagnóstica presenta 10 preguntas aleatorias de un banco de 30, con temporizador. Se aprueba con **al menos 8 aciertos (80%)**. Al aprobar se desbloquea el Taller 1. | Lab 5 (RF-04), DEC-01 | 🟡 Hoy 7 de 10 (GAP-01) |
-| RN-06 | Los intentos del cuestionario son **ilimitados**. La nota máxima baja por bloques: intentos 1 a 3 → 7,0; 4 a 6 → 5,0; 7 a 9 → 4,0. Esta escala aplica **solo al cuestionario**. | Lab 5, DEC-02 | ❌ Hoy máximo 3 intentos (GAP-02, GAP-09) |
+| RN-05 | La evaluación diagnóstica presenta 10 preguntas aleatorias de un banco de 30, con temporizador. Se aprueba con **al menos 8 aciertos (80%)**. Al aprobar se desbloquea el Taller 1. | Lab 5 (RF-04), DEC-01 | ✅ |
+| RN-06 | El cuestionario permite **máximo 9 intentos**. La nota máxima baja por bloques: intentos 1 a 3 → 7,0; 4 a 6 → 5,0; 7 a 9 → 4,0. Sin aprobar en el intento 9, queda bloqueado hasta que el profesor guía lo habilite. Esta escala aplica **solo al cuestionario**. | Lab 5, DEC-02, DEC-15 | 🟡 Falta la habilitación manual; fórmula de la nota por confirmar (PEND-01) |
 | RN-07 | El contenido teórico se entrega como lista de referencias en formato APA con enlaces DOI, que el estudiante lee de forma autónoma antes del test. | Lab 5 (RF-NEW-03) | ❌ (GAP-04) |
 
 ## Talleres

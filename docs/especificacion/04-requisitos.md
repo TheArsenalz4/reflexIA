@@ -42,8 +42,8 @@ Línea base de requisitos de la versión 1.0, tomada del Laboratorio 5 y ajustad
 | **Actor** | Estudiante |
 | **Prioridad** | Alta |
 | **Necesidad** | N-04 |
-| **Descripción** | El sistema deberá presentar un cuestionario de 10 preguntas aleatorias de un banco de 30, con temporizador, y exigir al menos 8 respuestas correctas (80%) para desbloquear el Taller 1. Los intentos son ilimitados; a partir del cuarto intento la nota máxima baja por bloques (1 a 3: 7,0; 4 a 6: 5,0; 7 a 9: 4,0). El contenido teórico se entrega como lista de referencias en formato APA con enlaces DOI. |
-| **Estado** | 🟡 Cuestionario, temporizador, banco y bloqueo de talleres implementados con aprobación 7/10 y máximo 3 intentos. Faltan el umbral 8/10, los intentos ilimitados, la nota escalonada y las referencias APA/DOI (GAP-01, GAP-02, GAP-04, GAP-09). |
+| **Descripción** | El sistema deberá presentar un cuestionario de 10 preguntas aleatorias de un banco de 30, con temporizador, y exigir al menos 8 respuestas correctas (80%) para desbloquear el Taller 1. Permite máximo 9 intentos, con nota máxima por bloques (1 a 3: 7,0; 4 a 6: 5,0; 7 a 9: 4,0); sin aprobar en el noveno, el profesor guía debe habilitar al estudiante. El contenido teórico se entrega como lista de referencias en formato APA con enlaces DOI. |
+| **Estado** | 🟡 Cuestionario, temporizador, banco de ejemplo, bloqueo de talleres, aprobación 8/10, 9 intentos y nota escalonada implementados. Faltan las referencias APA (GAP-04) y la habilitación manual del estudiante bloqueado. |
 | **Reglas** | RN-05, RN-06, RN-07, RN-08 |
 
 ### RF-05. Filtro ético y resguardo de privacidad
