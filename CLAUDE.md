@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. Utiliza Firebase Authentication y Cloud Firestore para el inicio de sesión, la whitelist de usuarios institucional y el seguimiento docente; los talleres de incidentes críticos y cuestionarios diagnósticos emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
+ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. El inicio de sesión usa la API de Django del repositorio hermano `reflexIA_BackEnd`; **Firebase está en retirada** (no agregar usos nuevos): la whitelist, el seguimiento docente y otros datos aún apuntan a Cloud Firestore y no funcionan hasta migrarlos a esa API; los talleres de incidentes críticos y cuestionarios diagnósticos emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
 
 Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo cambio:
 
@@ -42,7 +42,7 @@ npm test               # Pruebas (Vitest)
 
 - Las vistas y componentes nunca llaman al servicio directamente, solo a través de hooks (regla R4).
 - `models/theoryQuiz.ts`, `models/whitelist.ts`, `models/criticalIncident.ts` y `models/reflection.ts` son los contratos entre features.
-- Claves base de talleres: `reflexia_theory_attempts`, `reflexia_theory_approval`, `reflexia_incident_drafts`, `reflexia_incident_attempts`, `reflexia_reflection_reviews`, etc. Todas se particionan por el UID de Firebase con `utils/userStorage.ts`.
+- Claves base de talleres: `reflexia_theory_attempts`, `reflexia_theory_approval`, `reflexia_incident_drafts`, `reflexia_incident_attempts`, `reflexia_reflection_reviews`, etc. Todas se particionan por el identificador del usuario (hoy, su correo) con `utils/userStorage.ts`.
 
 **Dependencia HU-03 (incidentes) → HU-04 (marco teórico).** Los talleres solo se desbloquean si el estudiante aprobó el marco teórico. Se consulta en un único punto: `views/critical-incidents/hooks/useTheoryGate.ts`, invocando a `theoryQuizService.getApprovalStatus()`.
 
@@ -69,5 +69,5 @@ npm test               # Pruebas (Vitest)
 - **HU-06 (Plazos e intentos):** Panel docente en `/docente/plazos` con límites de intentos y fechas de entrega.
 - **HU-07 (Biblioteca de innovaciones):** Catálogo categorizado con búsqueda, filtros y detalle, para estudiantes y profesores.
 - **Panel docente (`/docente`):** Seguimiento semanal con 4 tarjetas de resumen, filtros por situación (todos, vencidos, en curso, completados) y tabla de avance por estudiante (tarjetas en móvil). Lee datos reales de Firestore (`teacherDashboardService`): estudiantes de la whitelist cruzados por correo con `progress`, `profiles` y `evaluations`. Pendientes: los plazos e intentos máximos siguen siendo los fijos de los talleres (no lee `/docente/plazos`), y las notas solo llegan desde las reflexiones de ejemplo asignadas a cuentas de prueba (o por carga manual), porque los relatos reales aún no están en Firestore. Detalle en [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md).
-- **HU-08 (Autenticación multi-rol):** Login unificado en `/iniciar-sesion` con Firebase Authentication, verificación en Firestore y redirección por perfil.
+- **HU-08 (Autenticación multi-rol):** Login unificado en `/iniciar-sesion` contra la API de Django (token y whitelist) y redirección por perfil. En desarrollo, Vite redirige `/api` a `http://127.0.0.1:8000`. Detalle en [`HU08_GUIA.md`](./docs/historias-usuario/HU08_GUIA.md).
 - **Pendientes:** todas las HU tienen su primera versión en frontend. Falta el backend (IA real, base de datos compartida entre cuentas) y los ajustes que lista cada guía `HU0X_GUIA.md`.

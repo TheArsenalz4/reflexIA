@@ -15,7 +15,7 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 | **RF-05** | [HU-05](./docs/historias-usuario/HU05_GUIA.md) | Asistente IA | ✅ **Implementado** | Detección automática en frontend de nombres propios, escuelas y datos sensibles en relatos mediante la API de OpenRouter con rotación de modelos gratuitos y destaque visual sin alterar el texto. |
 | **RF-06** | [HU-06](./docs/historias-usuario/HU06_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de control en `/docente/plazos` para definir fechas límite y límites de intentos de revisión por actividad (marco teórico y talleres 1 a 4). |
 | **RF-07** | [HU-07](./docs/historias-usuario/HU07_GUIA.md) | Estudiante y Docente | ✅ **Implementado** | Biblioteca de trabajos reales con nota oficial ≥ 6,0, revisión y anonimización docente, filtros por taller y etiquetas. |
-| **RF-08** | [HU-08](./docs/historias-usuario/HU08_GUIA.md) | Todos los roles | ✅ **Implementado** | Inicio de sesión seguro con Firebase Authentication y autorización activa en Firestore, con redirección inteligente por rol a `/estudiante`, `/docente` o `/admin`. |
+| **RF-08** | [HU-08](./docs/historias-usuario/HU08_GUIA.md) | Todos los roles | ✅ **Implementado** | Inicio de sesión contra la API de Django con autorización por whitelist, con redirección inteligente por rol a `/estudiante`, `/docente` o `/admin`. |
 | **HU-09** | [HU-09](./docs/historias-usuario/HU09_GUIA.md) | Profesor guía y estudiante | 🟡 **Integración parcial** | Editor docente conectado al asistente del estudiante para texto o relato, preguntas de alternativas y respuestas abiertas; admite importar preguntas de alternativas desde CSV. |
 
 ---
@@ -43,11 +43,11 @@ El código fuente sigue una arquitectura modular orientada a características (*
 src/
 ├── assets/                  # Estilos globales (tokens.css) y recursos
 ├── components/              # Componentes UI globales (Button, Modal, Table, Dropzone, ErrorBoundary)
-├── context/                 # Contextos de React (AuthContext con Firebase)
+├── context/                 # Contextos de React (AuthContext: sesión contra la API)
 ├── hooks/                   # Custom hooks globales (useAuth, useWorkshops, etc.)
 ├── layouts/                 # Diseños envolventes por rol (AdminLayout, TeacherLayout, StudentLayout)
 ├── models/                  # Tipos TypeScript y contratos compartidos (whitelist, theoryQuiz, criticalIncident, etc.)
-├── services/                # Capa de servicios (firebase, authService, whitelistService, openRouterService, etc.)
+├── services/                # Capa de servicios (apiClient, session, authService, whitelistService, firebase en retirada, openRouterService, etc.)
 ├── utils/                   # Utilidades de almacenamiento (userStorage), fechas y validadores de email institucional
 └── views/                   # Vistas principales de la aplicación
     ├── admin-whitelist/     # HU-01: Panel de gestión de la whitelist
@@ -107,76 +107,11 @@ npm install
 npm run dev
 ```
 
-La plataforma incluye configuración pública de respaldo para Firebase Web Client en `src/services/firebase.ts`, por lo que es posible ejecutarla y probarla localmente de inmediato sin configuración manual adicional. Para usar la detección de datos sensibles por IA en incidentes críticos (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
+Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` y crear las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md). Para la detección de datos sensibles por IA (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
 
-### Ver la tabla de usuarios de administración en otro computador
+### Migración desde Firebase
 
-La vista `/admin/whitelist` consulta la colección `whitelist` de Cloud Firestore;
-no contiene usuarios precargados localmente. La configuración Firebase de
-respaldo de `src/services/firebase.ts` apunta al proyecto compartido
-`reflexia-a6203`. Por lo tanto, los registros solo aparecerán si existen en ese
-proyecto y la cuenta administradora está habilitada. Si se usa otro proyecto
-Firebase, configura sus variables `VITE_FIREBASE_*` en un `.env` local (no lo
-subas a Git) y repite allí estos pasos.
-
-1. En el computador nuevo, clona la rama que contiene los cambios, instala las
-   dependencias y levanta la aplicación:
-
-   ```bash
-   git clone https://github.com/gvbr-iel/reflexIA.git
-   cd reflexIA
-   git switch feature/hu-01-whitelist-defaults
-   npm install
-   npm run dev
-   ```
-
-2. En Firebase Console del proyecto configurado, habilita **Authentication →
-   Sign-in method → Email/Password** y comprueba que **Firestore Database**
-   esté creado. Publica las reglas de [`firestore.rules`](./firestore.rules)
-   desde **Firestore → Rules** (o selecciona tu proyecto con `firebase use`
-   y despliega reglas e índices con
-   `firebase deploy --only firestore:rules,firestore:indexes`).
-3. En **Authentication → Users**, crea la cuenta institucional
-   `admin@ucen.cl` con una contraseña única y segura. Las contraseñas se crean
-   y entregan por un canal seguro; no se incluyen en este repositorio.
-4. En **Firestore Database → Data**, crea la colección `whitelist` y el
-   documento con ID `admin@ucen.cl`. Añade estos campos:
-
-   ```json
-   {
-     "email": "admin@ucen.cl",
-     "role": "admin",
-     "status": "active",
-     "addedAt": "<fecha y hora actual en ISO 8601>",
-     "revokedAt": null
-   }
-   ```
-
-   Usa una fecha ISO 8601 real como cadena, por ejemplo
-   `2026-10-06T13:45:00.000Z`; no copies literalmente el marcador de posición.
-5. Abre la URL local que muestra `npm run dev` (normalmente
-   `http://localhost:5173`), inicia sesión con la cuenta administradora y entra
-   a **Whitelist** o navega a `/admin/whitelist`. La tabla mostrará los
-   documentos de esa colección. Desde **Autorizar correo** puedes añadir otros
-   usuarios; crea primero cada cuenta en Firebase Authentication y luego
-   autoriza su correo con el rol correspondiente en la vista.
-
-### Datos del panel docente
-
-El panel `/docente` lee las colecciones `progress`, `profiles` y `evaluations`
-de Cloud Firestore, además de la `whitelist`. `progress` la crea la app sola
-cuando un estudiante usa la plataforma; `profiles` (nombre) se carga a mano;
-`evaluations` (notas) se escribe al validar una reflexión en
-`/docente/reflexiones` y también admite carga manual. Para que el panel funcione hay que publicar las
-reglas actuales de [`firestore.rules`](./firestore.rules) y que la cuenta
-docente figure en la whitelist con rol `teacher` y estado `active`. Los campos
-exactos están en [`docs/configuracion/panel-docente-datos.md`](./docs/configuracion/panel-docente-datos.md).
-
-La guía [whitelist.md](./docs/configuracion/whitelist.md) detalla los registros de referencia para
-estudiante, profesor guía y administrador, y
-[HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md) describe el flujo de alta. Los registros de
-ejemplo no crean cuentas automáticamente: confirma que cada correo esté
-controlado y autorizado antes de usarlo.
+El proyecto está dejando Firebase. Las pantallas que aún usan Cloud Firestore (whitelist, panel docente, estructura de talleres y envío de innovaciones) no funcionan hasta conectarlas a la API.
 
 ### Comprobaciones de calidad
 ```bash
