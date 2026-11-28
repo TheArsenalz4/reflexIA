@@ -19,6 +19,8 @@ npm run build          # Compilación completa (tsc && vite build)
 npm test               # Pruebas (Vitest)
 ```
 
+**Despliegue:** frontend en **Vercel** y backend (Django) en **Render**, ambos en plan gratuito. La URL de la API llega solo por `VITE_API_URL`. Guía: `docs/integracion-y-despliegue.md` del repo `reflexIA_BackEnd`.
+
 - **`npm run lint`**: Ejecuta `tsc --noEmit`, asegurando que no existan errores de tipos.
 - `tsconfig.json` es estricto con `noUnusedLocals` y `noUnusedParameters`: cualquier import o variable no utilizada romperá la compilación.
 - No hay alias `@/`. Usa siempre rutas relativas (ej. `../../models/whitelist`).

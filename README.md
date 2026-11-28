@@ -109,6 +109,14 @@ npm run dev
 
 Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` y crear las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md). Para la detección de datos sensibles por IA (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
 
+### Despliegue
+
+- **Frontend:** **Vercel** (plan gratuito), desde `main`.
+- **Backend:** **Render** (plan gratuito), en el repositorio [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd).
+- La dirección de la API llega por la variable `VITE_API_URL`, definida en el panel de Vercel; no se escribe en el código.
+
+Pasos, variables y verificación: guía [`integracion-y-despliegue.md`](https://github.com/jimm-96/reflexIA_BackEnd/blob/main/docs/integracion-y-despliegue.md) del backend (tareas F-9 y B-6).
+
 ### Migración desde Firebase
 
 El proyecto está dejando Firebase. Las pantallas que aún usan Cloud Firestore (whitelist, panel docente, estructura de talleres y envío de innovaciones) no funcionan hasta conectarlas a la API.
