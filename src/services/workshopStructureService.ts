@@ -14,7 +14,8 @@ import {
   type WorkshopStudentConfiguration,
   type WorkshopStructureConfiguration,
 } from '../models/workshopStructure';
-import { firebaseAuth, firestoreDb } from './firebase';
+import { firestoreDb } from './firebase';
+import { getCurrentUser } from './session';
 
 export const WORKSHOP_CONFIGURATIONS_COLLECTION = 'workshopConfigurations';
 const PRIVATE_CONFIGURATIONS_COLLECTION = 'private';
@@ -108,7 +109,7 @@ export const workshopStructureService = {
 
     const rawConfiguration = snapshot.data();
     if (rawConfiguration.answerKeyPrivate !== true) {
-      const email = firebaseAuth?.currentUser?.email;
+      const email = getCurrentUser()?.email;
       if (!email) throw new Error('No se pudo identificar al docente para migrar la configuración.');
       const legacy = {
         ...rawConfiguration,
@@ -215,7 +216,7 @@ export const workshopStructureService = {
     const validationError = validateWorkshopConfiguration(configuration);
     if (validationError) throw new Error(validationError);
 
-    const email = firebaseAuth?.currentUser?.email;
+    const email = getCurrentUser()?.email;
     if (!email) throw new Error('No se pudo identificar al docente con sesión activa.');
 
     const saved: WorkshopStructureConfiguration = {

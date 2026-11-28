@@ -34,7 +34,8 @@ import {
   type WorkshopProgressSummary,
 } from '../models/studentProgress';
 import { readUserStorage } from '../utils/userStorage';
-import { firebaseAuth, firestoreDb } from './firebase';
+import { firestoreDb } from './firebase';
+import { getCurrentUser } from './session';
 
 // ─────────────────────────────────────────────
 // Claves del almacenamiento local
@@ -109,7 +110,7 @@ export const studentProgressService = {
    */
   async sync(): Promise<void> {
     try {
-      const email = firebaseAuth?.currentUser?.email?.toLowerCase();
+      const email = getCurrentUser()?.email;
       if (!firestoreDb || !email) return;
 
       const summary = buildSummary();

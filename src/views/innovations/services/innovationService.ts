@@ -11,7 +11,8 @@ import {
 import { PROGRESS_WORKSHOP_IDS } from '../../../models/studentProgress';
 import { EVALUATIONS_COLLECTION } from '../../../models/studentEvaluation';
 import { studentEvaluationService } from '../../../services/studentEvaluationService';
-import { firebaseAuth, firestoreDb } from '../../../services/firebase';
+import { firestoreDb } from '../../../services/firebase';
+import { getCurrentUser } from '../../../services/session';
 import {
   INNOVATION_COLLECTION,
   WORKSHOP_SUBMISSIONS_COLLECTION,
@@ -151,10 +152,7 @@ export const innovationService = {
         'Cada campo del trabajo debe tener un máximo de 12.000 caracteres y todas las respuestas deben estar completas.',
       );
     }
-    if (!firebaseAuth) {
-      throw new Error('Firebase no está configurado. Revisa las variables VITE_FIREBASE_*.');
-    }
-    const user = firebaseAuth.currentUser;
+    const user = getCurrentUser();
     if (!user?.uid || !user.email) {
       throw new Error('Debes iniciar sesión para enviar tu trabajo.');
     }
