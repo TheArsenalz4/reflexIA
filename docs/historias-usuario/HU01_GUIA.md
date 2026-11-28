@@ -126,11 +126,12 @@ A diferencia de versiones preliminares basadas en almacenamiento local, la white
 
 ## Integración con HU-08 (Inicio de Sesión)
 
-La whitelist constituye la fuente de verdad de la autorización de acceso para la aplicación:
+La whitelist es la fuente de verdad de la autorización. Desde DEC-16 vive en la API de Django (`UsuarioAutorizado` en `reflexIA_BackEnd`):
 1. El usuario ingresa sus credenciales en `/iniciar-sesion`.
-2. Firebase Authentication valida usuario y contraseña.
-3. El servicio consulta `whitelistService.checkAccess(email)`:
-   - Si no figura en Firestore → Acceso denegado (`not-registered`).
-   - Si figura con `status: "revoked"` → Acceso denegado (`revoked`).
-   - Si figura con `status: "active"` → Acceso permitido; se extrae su `role` y se redirige a `/estudiante`, `/docente` o `/admin`.
-4. Mediante `whitelistService.watchAccess`, cualquier cambio de estado en la base de datos se refleja de inmediato en el cliente.
+2. `POST /api/auth/token/` valida usuario y contraseña y entrega un token.
+3. `GET /api/auth/yo/` comprueba la whitelist:
+   - Si el correo no figura o está revocado → la API responde 403 y se deniega el acceso.
+   - Si figura activo → devuelve su rol y se redirige a `/estudiante`, `/docente` o `/admin`.
+4. La sesión vuelve a consultar la API cada minuto y al volver a la pestaña; además, la API rechaza cada petición de un correo revocado.
+
+La vista de administración (`/admin/whitelist`) todavía lee y escribe en Firestore, como describen las secciones anteriores. Se conectará a `/api/usuarios/` en la tarea F-3; mientras tanto, la whitelist se administra en `/admin/` del backend ([`whitelist.md`](../configuracion/whitelist.md)).

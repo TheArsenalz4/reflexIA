@@ -21,6 +21,7 @@ Registro vivo de lo acordado, de lo que el código aún no cumple y de lo que fa
 | DEC-13 | El **plazo de cada taller lo configura el profesor guía** y el taller **se cierra solo** al vencer. | Equipo (Christian), 23-oct-2026 | Cierra PEND-06. RN-15, CU-13, CU-15. El cierre automático no está implementado (GAP-05). |
 | DEC-14 | La publicación de una innovación la hace el **profesor guía**, y el sistema le muestra un **aviso para confirmar**. | Equipo (Christian), 23-oct-2026 | Cierra PEND-03. RN-18, CU-18. |
 | DEC-15 | El cuestionario del marco teórico tiene **máximo 9 intentos** en 3 bloques (1 a 3: nota máxima 7,0; 4 a 6: 5,0; 7 a 9: 4,0). Si no aprueba en el intento 9, el Taller 1 sigue bloqueado y el profesor guía debe habilitar al estudiante. | Equipo (Christian), 24-oct-2026, tras la validación con la stakeholder | Reemplaza los intentos "ilimitados" de DEC-02. RN-06. Cierra la parte de PEND-01 sobre el tope desde el intento 10. |
+| DEC-16 | El proyecto deja **Firebase** (Authentication y Firestore). El backend es la API propia en Django REST del repositorio `reflexIA_BackEnd`, con **MySQL**. El login ya usa sus cuentas y su whitelist; el resto de los datos se migra durante la EVA3. | Equipo (Christian), 27-nov-2026 | Modifica DEC-06: mientras dure la migración, lo que los casos de uso atribuyen a Firebase pasa a la API. Ver la guía `docs/integracion-y-despliegue.md` del backend. |
 
 ## 2. Brechas entre la línea base y el código
 
@@ -35,7 +36,7 @@ Estado revisado sobre `origin/main`.
 | GAP-05 | Cierre automático de plazos | RF-06 | Sin tarea programada ni nota 1,0 automática | Cierre, nota 1,0 y apertura del siguiente taller |
 | GAP-06 | Servicio de anonimización | RF-05 | Detección en el cliente vía OpenRouter | Servicio NER con respuesta ≤ 2 s y rechazo 422 |
 | GAP-07 | Motor de IA | RF-02 | `impulseGenerator` simulado, sin red | Modelo real con rúbrica del taller, salida estructurada y ≤ 10 s |
-| GAP-08 | Infraestructura de backend | RNF-02, RNF-06, RNF-07 | Sin API propia, bitácora inmutable ni respaldos programados | Auditoría, disponibilidad y respaldos |
+| GAP-08 | Infraestructura de backend | RNF-02, RNF-06, RNF-07 | Existe la API propia (`reflexIA_BackEnd`, DEC-16), pero sin bitácora inmutable ni respaldos programados | Auditoría, disponibilidad y respaldos |
 | ~~GAP-09~~ | ~~Nota escalonada del cuestionario~~ | RF-04 | **Cerrada** (PR #36 y #37): nota con tope por bloque. La fórmula sigue en PEND-01. | Nota con tope por bloque |
 | GAP-10 | Documentación existente desactualizada | — | `AI_GUIDELINES.md` §11 mantiene la duda sobre 100 % y no recoge DEC-15 | Alinear con DEC-01 y DEC-15 |
 | GAP-11 | Estructura visible de talleres | RF-03 | Por verificar: títulos oficiales, bloques Objetivo/Actividad/Producto y panel a la derecha | Cumplir RN-09 |

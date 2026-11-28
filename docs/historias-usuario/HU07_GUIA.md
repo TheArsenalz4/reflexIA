@@ -98,7 +98,7 @@ firebase deploy --only firestore:rules,firestore:indexes
 
 ## Validación manual
 
-1. Configurar Firebase Authentication y Firestore, publicar reglas e índice y autorizar perfiles activos de estudiante y docente.
+1. Levantar el backend y crear las cuentas de estudiante y docente ([HU08_GUIA.md](./HU08_GUIA.md)). Las entregas y la biblioteca publicada siguen en Firestore, y sus reglas exigían una sesión de Firebase: este recorrido **no funciona** hasta conectar las innovaciones a la API (tarea F-8 del backend).
 2. Iniciar sesión como estudiante, completar un taller, superar la revisión de datos sensibles cuando corresponda y enviar el producto.
 3. Iniciar sesión como docente y abrir `/docente/innovaciones`. Verificar que la entrega aparece con su estado de evaluación y que es posible asignar su nota oficial.
 4. Asignar una nota menor que 6,0 y confirmar que no se ofrece publicar el trabajo.

@@ -26,7 +26,7 @@ Documento para compartir. Reúne los diagramas de casos de uso por módulo (D1 a
 | CU-18 | Revisar, anonimizar y publicar una innovación | D7 | Ficha lista |
 | CU-19 | Consultar la biblioteca de innovaciones | D7 | Ficha lista |
 
-Actores del sistema: Estudiante, Profesor guía, Administrador, Firebase (base de datos) y OpenRouter (API de IA).
+Actores del sistema: Estudiante, Profesor guía, Administrador, API de ReflexIA (Django + MySQL) y OpenRouter (API de IA). Los diagramas que aún muestran a Firebase como base de datos describen datos que se están migrando a la API (DEC-16).
 
 Resueltos hasta ahora: DEC-11 (3 intentos de revisión por taller, modificables por el profesor guía), DEC-12 (la IA sugiere la nota, el profesor guía la fija; 7,0 para avanzar; al agotar intentos queda la más alta), DEC-13 (el profesor guía configura el plazo y el taller se cierra solo) y DEC-14 (el profesor guía publica las innovaciones con aviso de confirmación).
 
@@ -48,7 +48,7 @@ flowchart LR
   est["Estudiante"]:::actor
   doc["Profesor guía"]:::actor
   adm["Administrador"]:::actor
-  fb["Firebase<br/>(base de datos)"]:::ext
+  fb["API de ReflexIA<br/>(Django + MySQL)"]:::ext
 
   subgraph SIS["ReflexIA: Acceso y sesión"]
     CU01(["CU-01<br/>Iniciar sesión"]):::uc
@@ -82,8 +82,8 @@ flowchart LR
 <tr><td>2</td><td>El sistema muestra el formulario de correo y contraseña.</td></tr>
 <tr><td>3</td><td>El <i>usuario</i> ingresa su correo y su contraseña y confirma.</td></tr>
 <tr><td>4</td><td>El sistema verifica que el correo pertenezca al dominio <code>@ucen.cl</code>.</td></tr>
-<tr><td>5</td><td>El sistema autentica las credenciales con Firebase.</td></tr>
-<tr><td>6</td><td>El sistema consulta la whitelist en Firestore, comprueba que el estado sea activo y obtiene el rol.</td></tr>
+<tr><td>5</td><td>El sistema autentica las credenciales con la API de ReflexIA, que entrega un token de acceso.</td></tr>
+<tr><td>6</td><td>El sistema consulta la whitelist en la API, comprueba que el estado sea activo y obtiene el rol.</td></tr>
 <tr><td>7</td><td>El sistema redirige al <i>usuario</i> a su área: estudiante a <code>/estudiante</code>, profesor guía a <code>/docente</code> y administrador a <code>/admin/whitelist</code>.</td></tr>
 <tr><td><b>Postcondición</b></td><td colspan="2"><i>Hay una sesión activa y el usuario está en el área que corresponde a su rol.</i></td></tr>
 <tr><td rowspan="9"><b>Excepciones</b></td><th>Paso</th><th>Acción</th></tr>
@@ -108,13 +108,13 @@ flowchart LR
 <tr><td><b>Descripción</b></td><td colspan="2">El sistema deberá comportarse como se describe en el siguiente caso de uso cuando un <i>usuario</i> con sesión activa solicite cerrarla.</td></tr>
 <tr><td rowspan="4"><b>Secuencia normal</b></td><th>Paso</th><th>Acción</th></tr>
 <tr><td>1</td><td>El <i>usuario</i> elige la opción de cerrar sesión.</td></tr>
-<tr><td>2</td><td>El sistema cierra la sesión en Firebase.</td></tr>
+<tr><td>2</td><td>El sistema borra el token de acceso del navegador.</td></tr>
 <tr><td>3</td><td>El sistema redirige al <i>usuario</i> a la pantalla de inicio de sesión.</td></tr>
 <tr><td><b>Postcondición</b></td><td colspan="2"><i>No hay sesión activa. Las rutas protegidas ya no son accesibles sin volver a iniciar sesión.</i></td></tr>
 <tr><td rowspan="3"><b>Excepciones</b></td><th>Paso</th><th>Acción</th></tr>
 <tr><td>2</td><td>Si el cierre de sesión falla,</td></tr>
 <tr><td>E.1</td><td>El sistema informa el problema y mantiene al <i>usuario</i> en su área.</td></tr>
-<tr><td><b>Comentarios</b></td><td colspan="2">RN-02. Los borradores e intentos se guardan en almacenamiento local particionado por UID (RN-20); cerrar sesión no los borra.</td></tr>
+<tr><td><b>Comentarios</b></td><td colspan="2">RN-02. Los borradores e intentos se guardan en almacenamiento local particionado por UID (RN-20); cerrar sesión no los borra. Pendiente: invalidar el token también en el servidor (tarea B-4 del backend).</td></tr>
 </table>
 
 ---

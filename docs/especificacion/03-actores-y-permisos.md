@@ -13,7 +13,8 @@
 | Actor | Descripción | Responsabilidad |
 |---|---|---|
 | **OpenRouter (API de IA)** | Servicio externo de modelos de lenguaje. Hoy se usa para detectar nombres de personas, colegios y lugares, con rotación de modelos gratuitos. Los impulsos de "El Impulso" son aún una simulación local (`impulseGenerator`); pasar a un modelo real es evolución prevista (GAP-07). | Detectar datos sensibles (RF-05) y, a futuro, generar las orientaciones sin redactar ni corregir el texto (RF-02). |
-| **Firebase (base de datos)** | Plataforma que ofrece Firebase Authentication y Cloud Firestore. | Autenticar al usuario con correo y contraseña, y guardar la whitelist, el progreso, los perfiles, las evaluaciones y la estructura de talleres. |
+| **API de ReflexIA (Django + MySQL)** | Backend propio del repositorio `reflexIA_BackEnd` (DEC-16). | Autenticar al usuario con correo y contraseña, aplicar la whitelist y los permisos por rol, y guardar los datos del sistema. |
+| **Firebase (en retirada)** | Cloud Firestore, que todavía guarda el progreso, los perfiles, las evaluaciones y la estructura de talleres. | Ninguna nueva: esos datos se migran a la API durante la EVA3. Ya no autentica usuarios. |
 
 El cierre automático de plazos (cierre del taller vencido con nota 1,0 y apertura del siguiente, RN-15) es una función del propio sistema y no un actor; no está implementado (GAP-05).
 
@@ -41,5 +42,5 @@ Leyenda: **C** consulta · **E** escribe/ejecuta · **A** administra · — sin 
 Notas:
 
 - La guarda de rutas (`RequireStudent`/`RequireAuth`) redirige según el rol tras iniciar sesión.
-- Las notas oficiales solo las escribe el profesor guía (reglas de `firestore.rules`).
+- Las notas oficiales solo las escribe el profesor guía (permisos de la API; mientras sigan en Firestore, también `firestore.rules`).
 - El profesor guía no ve el texto de los relatos reales en el panel de seguimiento: solo números y estados (RN-19).

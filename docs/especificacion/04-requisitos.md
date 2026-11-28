@@ -83,7 +83,7 @@ Línea base de requisitos de la versión 1.0, tomada del Laboratorio 5 y ajustad
 | **Prioridad** | Alta |
 | **Necesidad** | N-01 |
 | **Descripción** | El sistema deberá restringir el inicio de sesión a correos `@ucen.cl` con estado activo en la whitelist y redirigir a cada usuario a su área según el rol. |
-| **Estado** | ✅ Implementado con Firebase Authentication y verificación en Firestore. |
+| **Estado** | ✅ Implementado contra la API de Django: token de acceso y whitelist del backend (DEC-16). Falta la activación de cuenta por correo (CAM-05). |
 | **Reglas** | RN-01, RN-02 |
 
 ## 2. Requisitos propuestos (sin validar con la stakeholder)

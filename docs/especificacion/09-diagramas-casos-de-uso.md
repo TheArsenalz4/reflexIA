@@ -40,7 +40,7 @@ flowchart LR
   est["Estudiante"]:::actor
   doc["Profesor guía"]:::actor
   adm["Administrador"]:::actor
-  fb["Firebase<br/>(base de datos)"]:::ext
+  fb["API de ReflexIA<br/>(Django + MySQL)"]:::ext
 
   subgraph SIS["ReflexIA: Acceso y sesión"]
     CU01(["CU-01<br/>Iniciar sesión"]):::uc
@@ -63,7 +63,7 @@ flowchart LR
 
 | Caso | Actores | Requisito | Reglas |
 |---|---|---|---|
-| CU-01 Iniciar sesión | Estudiante, Profesor guía, Administrador; Firebase | RF-08 | RN-01, RN-02 |
+| CU-01 Iniciar sesión | Estudiante, Profesor guía, Administrador; API de ReflexIA | RF-08 | RN-01, RN-02 |
 | CU-02 Cerrar sesión | Estudiante, Profesor guía, Administrador | RF-08 | RN-02 |
 
 ---
