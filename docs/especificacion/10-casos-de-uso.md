@@ -303,7 +303,7 @@ flowchart LR
 <tr><th>CU-08</th><th colspan="2">Rendir la evaluación diagnóstica</th></tr>
 <tr><td><b>Versión</b></td><td colspan="2">1.0 (23/10/2026)</td></tr>
 <tr><td><b>Dependencias</b></td><td colspan="2"><ul><li>RF-04 Evaluación diagnóstica del marco teórico</li><li>Historia de usuario HU-04</li><li>RN-05 Evaluación diagnóstica del marco teórico</li><li>RN-06 Intentos y nota del cuestionario</li><li>RN-08 Desbloqueo lineal de talleres</li></ul></td></tr>
-<tr><td><b>Precondición</b></td><td colspan="2"><i>El estudiante inició sesión y aún no ha aprobado la evaluación.</i></td></tr>
+<tr><td><b>Precondición</b></td><td colspan="2"><i>El estudiante inició sesión, aún no ha aprobado la evaluación y le quedan intentos.</i></td></tr>
 <tr><td><b>Descripción</b></td><td colspan="2">El sistema deberá comportarse como se describe en el siguiente caso de uso cuando el <i>estudiante</i> solicite rendir el cuestionario del marco teórico para desbloquear el Taller 1.</td></tr>
 <tr><td rowspan="8"><b>Secuencia normal</b></td><th>Paso</th><th>Acción</th></tr>
 <tr><td>1</td><td>El <i>estudiante</i> elige rendir la evaluación diagnóstica.</td></tr>
@@ -318,8 +318,8 @@ flowchart LR
 <tr><td>2</td><td>Si el tiempo se agota,</td></tr>
 <tr><td>E.1</td><td>El sistema cierra la evaluación con las respuestas dadas hasta ese momento y continúa en el paso 5.</td></tr>
 <tr><td>6</td><td>Si hay menos de 8 aciertos,</td></tr>
-<tr><td>E.2</td><td>El sistema informa que no aprobó y permite un nuevo intento. El Taller 1 sigue bloqueado.</td></tr>
-<tr><td><b>Comentarios</b></td><td colspan="2">RN-05 (8 de 10), RN-06 (intentos ilimitados; nota máxima 7,0 en los intentos 1 a 3, 5,0 en 4 a 6 y 4,0 en 7 a 9), RN-08. <b>Brechas:</b> hoy se aprueba con 7 de 10 y hay máximo 3 intentos (GAP-01, GAP-02); no se calcula la nota con tope (GAP-09). PEND-01: falta definir el cálculo de la nota y el tope desde el intento 10.</td></tr>
+<tr><td>E.2</td><td>El sistema informa que no aprobó y permite un nuevo intento. Si era el intento 9, bloquea la evaluación y pide reunirse con el profesor guía. El Taller 1 sigue bloqueado.</td></tr>
+<tr><td><b>Comentarios</b></td><td colspan="2">RN-05 (8 de 10), RN-06 (DEC-15: máximo 9 intentos; nota máxima 7,0 en los intentos 1 a 3, 5,0 en 4 a 6 y 4,0 en 7 a 9), RN-08. <b>Pendientes:</b> falta la habilitación manual del estudiante bloqueado y confirmar el cálculo de la nota (PEND-01).</td></tr>
 </table>
 
 ---

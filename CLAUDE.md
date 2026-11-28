@@ -16,6 +16,7 @@ Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo ca
 npm run dev            # Servidor de desarrollo (Vite)
 npm run lint           # Verificación de tipos TypeScript (tsc --noEmit)
 npm run build          # Compilación completa (tsc && vite build)
+npm test               # Pruebas (Vitest)
 ```
 
 - **`npm run lint`**: Ejecuta `tsc --noEmit`, asegurando que no existan errores de tipos.
@@ -63,7 +64,7 @@ npm run build          # Compilación completa (tsc && vite build)
 - **HU-01 (Whitelist):** Conectada a Cloud Firestore en tiempo real con soporte para 3 roles (`student`, `teacher`, `admin`), 5 métricas de resumen y carga masiva con bloqueo preventivo.
 - **HU-02 (Retroalimentación con IA):** Panel docente en `/docente/reflexiones` para revisar, editar y validar los impulsos, y panel "El Impulso" en el asistente del estudiante con contador de intentos. Los relatos y los impulsos son simulados; la nota oficial que asigna el docente se guarda en Firestore.
 - **HU-03 (Incidentes críticos):** Asistente paso a paso con referencias bibliográficas y autoguardado de borradores.
-- **HU-04 (Marco teórico):** Cuestionario de 30 preguntas, temporizador y resultados con Tailwind CSS e iconos Lucide; bloqueo condicional de talleres.
+- **HU-04 (Marco teórico):** Banco de 30 preguntas (10 por intento), temporizador y resultados; aprobación con 8 de 10, 9 intentos en bloques con nota máxima 7,0 / 5,0 / 4,0 y bloqueo al agotarlos (DEC-15); bloqueo condicional de talleres. Falta que el docente pueda habilitar al estudiante bloqueado.
 - **HU-05 (Datos sensibles):** Detección en frontend vía OpenRouter con rotación automática de modelos gratuitos.
 - **HU-06 (Plazos e intentos):** Panel docente en `/docente/plazos` con límites de intentos y fechas de entrega.
 - **HU-07 (Biblioteca de innovaciones):** Catálogo categorizado con búsqueda, filtros y detalle, para estudiantes y profesores.

@@ -12,7 +12,7 @@ que es también el id de cada documento.
 | Colección | Qué guarda | Quién escribe | Quién lee |
 |---|---|---|---|
 | `whitelist/{correo}` | Rol y estado de acceso | Admin | Admin; el docente solo lista `student` |
-| `progress/{correo}` | Marco teórico (aprobado, intentos, mejor porcentaje) e intentos y borrador de cada taller. Nunca el texto de los relatos | El propio estudiante, desde la app | El estudiante y los docentes |
+| `progress/{correo}` | Marco teórico (aprobado, intentos, mejor porcentaje, mejor nota y bloqueo) e intentos y borrador de cada taller. Nunca el texto de los relatos | El propio estudiante, desde la app | El estudiante y los docentes |
 | `profiles/{correo}` | Nombre del estudiante | Admin (a mano, desde la consola) | El estudiante, docentes y admin |
 | `evaluations/{correo}` | Nota y resultado de cada taller | Docentes, al validar una reflexión en `/docente/reflexiones` (o a mano) | El estudiante y los docentes |
 

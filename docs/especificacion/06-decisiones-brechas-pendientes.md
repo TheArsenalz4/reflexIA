@@ -20,6 +20,7 @@ Registro vivo de lo acordado, de lo que el código aún no cumple y de lo que fa
 | DEC-12 | En los talleres la IA conoce la pauta y **sugiere** una nota; la nota final la pone el profesor guía. Para pasar al taller siguiente la nota debe ser **7,0**. Al agotar los intentos queda como nota la **más alta obtenida** (por ahora). | Equipo (Christian), 23-oct-2026 | Cierra PEND-07. RN-14, RN-16. Cuestionario: PEND-01 sigue abierto. |
 | DEC-13 | El **plazo de cada taller lo configura el profesor guía** y el taller **se cierra solo** al vencer. | Equipo (Christian), 23-oct-2026 | Cierra PEND-06. RN-15, CU-13, CU-15. El cierre automático no está implementado (GAP-05). |
 | DEC-14 | La publicación de una innovación la hace el **profesor guía**, y el sistema le muestra un **aviso para confirmar**. | Equipo (Christian), 23-oct-2026 | Cierra PEND-03. RN-18, CU-18. |
+| DEC-15 | El cuestionario del marco teórico tiene **máximo 9 intentos** en 3 bloques (1 a 3: nota máxima 7,0; 4 a 6: 5,0; 7 a 9: 4,0). Si no aprueba en el intento 9, el Taller 1 sigue bloqueado y el profesor guía debe habilitar al estudiante. | Equipo (Christian), 24-oct-2026, tras la validación con la stakeholder | Reemplaza los intentos "ilimitados" de DEC-02. RN-06. Cierra la parte de PEND-01 sobre el tope desde el intento 10. |
 
 ## 2. Brechas entre la línea base y el código
 
@@ -27,23 +28,23 @@ Estado revisado sobre `origin/main`.
 
 | ID | Brecha | Requisito | Situación actual | Objetivo |
 |---|---|---|---|---|
-| GAP-01 | Umbral de aprobación del cuestionario | RF-04 | `passingScore: 7` | 8 de 10 |
-| GAP-02 | Intentos del cuestionario | RF-04 | `maxAttempts: 3` | Ilimitados, con tope de nota por bloque |
+| ~~GAP-01~~ | ~~Umbral de aprobación del cuestionario~~ | RF-04 | **Cerrada** (PR #36): `passingScore: 8` | 8 de 10 |
+| ~~GAP-02~~ | ~~Intentos del cuestionario~~ | RF-04 | **Cerrada** (PR #36 y #37): 9 intentos y bloqueo | DEC-15 |
 | GAP-03 | Eliminación definitiva de usuarios | RF-01 | Solo revocación (`active`/`revoked`) | Eliminar con doble confirmación |
 | GAP-04 | Referencias APA con DOI en el marco teórico | RF-04 | No existen | Lista de referencias con hipervínculos |
 | GAP-05 | Cierre automático de plazos | RF-06 | Sin tarea programada ni nota 1,0 automática | Cierre, nota 1,0 y apertura del siguiente taller |
 | GAP-06 | Servicio de anonimización | RF-05 | Detección en el cliente vía OpenRouter | Servicio NER con respuesta ≤ 2 s y rechazo 422 |
 | GAP-07 | Motor de IA | RF-02 | `impulseGenerator` simulado, sin red | Modelo real con rúbrica del taller, salida estructurada y ≤ 10 s |
 | GAP-08 | Infraestructura de backend | RNF-02, RNF-06, RNF-07 | Sin API propia, bitácora inmutable ni respaldos programados | Auditoría, disponibilidad y respaldos |
-| GAP-09 | Nota escalonada del cuestionario | RF-04 | El cuestionario no calcula nota con tope | Nota con tope por bloque |
-| GAP-10 | Documentación existente desactualizada | — | `AI_GUIDELINES.md` §11 y `HU04_GUIA.md` mantienen 100% / 3 intentos / "¿2 o 3?" | Alinear con DEC-01 y DEC-02 |
+| ~~GAP-09~~ | ~~Nota escalonada del cuestionario~~ | RF-04 | **Cerrada** (PR #36 y #37): nota con tope por bloque. La fórmula sigue en PEND-01. | Nota con tope por bloque |
+| GAP-10 | Documentación existente desactualizada | — | `AI_GUIDELINES.md` §11 mantiene la duda sobre 100 % y no recoge DEC-15 | Alinear con DEC-01 y DEC-15 |
 | GAP-11 | Estructura visible de talleres | RF-03 | Por verificar: títulos oficiales, bloques Objetivo/Actividad/Producto y panel a la derecha | Cumplir RN-09 |
 
 ## 3. Pendientes de definición
 
 | ID | Pendiente | Impacto | A quién consultar |
 |---|---|---|---|
-| PEND-01 | Cómo se calcula la nota del cuestionario a partir de los aciertos y cuál es el tope desde el intento 10 en adelante. | RN-06, casos de uso del marco teórico | Equipo / stakeholder |
+| PEND-01 | Cómo se calcula la nota del cuestionario a partir de los aciertos. El código usa escala de 1,0 a 7,0 con exigencia del 60 % y el tope del bloque, como propuesta por confirmar. El tope desde el intento 10 ya no aplica (DEC-15). | RN-06, casos de uso del marco teórico | Equipo / stakeholder |
 | ~~PEND-02~~ | ~~Número de intentos de revisión por taller.~~ **Resuelto por DEC-11**: 3 por defecto, modificables por la profesora guía. | RN-11, RN-14 | — |
 | ~~PEND-03~~ | ~~Publicación en el repositorio: Lab 5 dice automática con nota ≥ 6,0; el código exige revisión, anonimización y publicación del docente. ¿Cuál rige?~~ **Resuelto por DEC-14**: la publica el profesor guía con aviso de confirmación. | RN-18, casos del repositorio | Stakeholder |
 | PEND-04 | Lineamientos legales sobre dónde y cuánto tiempo se almacenan los relatos (Ley 21.719). Duda de Lab 2 sin respuesta. | RNF-02, RNF-07 | Stakeholder / Universidad |

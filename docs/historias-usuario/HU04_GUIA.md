@@ -39,7 +39,7 @@ Se definieron las interfaces y tipos compartidos que sirven de contrato para tod
 - **Respuestas del estudiante** (`QuizAnswer`): registra qué opción eligió y si fue correcta.
 - **Intentos** (`QuizAttempt`, `AttemptStatus`): registro completo de cada intento con las 10 preguntas seleccionadas, respuestas, puntaje y marcas temporales. Un intento puede estar en curso, completado o expirado por tiempo.
 - **Resultado y aprobación** (`QuizResult`, `TheoryApprovalStatus`): resultado consolidado con mejor puntaje e intentos usados. `TheoryApprovalStatus` es el contrato público que otros módulos (navegación, layout, talleres) importan para saber si el estudiante aprobó.
-- **Configuración** (`QuizConfig`, `DEFAULT_QUIZ_CONFIG`): parámetros del cuestionario (10 preguntas por intento, 3 intentos máximos, 15 minutos, 70% para aprobar). Valores centralizados y configurables.
+- **Configuración** (`QuizConfig`, `DEFAULT_QUIZ_CONFIG`): parámetros del cuestionario (10 preguntas por intento, 9 intentos máximos en 3 bloques, 15 minutos, 8 de 10 para aprobar). Valores centralizados y configurables.
 - **Contratos de API** (`SubmitAttemptPayload`, `SubmitAttemptResponse`, `FetchQuestionsResponse`): payloads de comunicación con el backend para enviar respuestas y obtener preguntas.
 
 ---
@@ -100,9 +100,25 @@ Encapsula toda la lógica y ciclo de vida del cuestionario:
 
 ---
 
+## Reglas de calificación e intentos (DEC-15)
+
+Las reglas están en `src/utils/theoryQuizGrading.ts`, como funciones puras con pruebas.
+
+- Se aprueba con **8 de 10** aciertos.
+- Hay **9 intentos** en 3 bloques: nota máxima 7,0 (intentos 1 a 3), 5,0 (4 a 6) y 4,0 (7 a 9).
+- Nota = la menor entre la nota por aciertos (1,0 a 7,0, exigencia del 60 %) y el tope del bloque. La exigencia del 60 % está **por confirmar** (PEND-01).
+- Sin aprobar en el intento 9, la evaluación queda bloqueada (`BlockedNotice.tsx`) y el servicio rechaza nuevos envíos.
+- La mejor nota y el bloqueo se publican en `progress/{correo}` para el panel docente.
+- **Pendiente:** que el profesor guía pueda habilitar al estudiante bloqueado (CU-20).
+
+---
+
 ## Verificación del módulo
 
 ```bash
+# Pruebas de las reglas y del servicio
+npm test
+
 # Verificación de tipos TypeScript
 npm run lint
 
