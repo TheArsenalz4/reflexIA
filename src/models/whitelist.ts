@@ -124,15 +124,3 @@ export interface BulkImportResult {
   reactivated: number;
   skipped: number;
 }
-
-// ─────────────────────────────────────────────
-// Verificación de acceso (para RF-08)
-// ─────────────────────────────────────────────
-
-/** Motivo por el que se niega el acceso. */
-export type AccessDeniedReason = 'invalid-domain' | 'not-registered' | 'revoked';
-
-/** Respuesta de `whitelistService.checkAccess`. */
-export type AccessCheckResult =
-  | { allowed: true; role: WhitelistRole }
-  | { allowed: false; reason: AccessDeniedReason };

@@ -7,11 +7,9 @@
  * en Cloud Firestore, en la colección `whitelist`, con un documento por
  * correo (el id del documento es el mismo correo en minúsculas).
  *
- * Dos tipos de uso:
- * - Administración (solo rol admin): listar, agregar, cargar masivamente,
- *   revocar y restablecer accesos.
- * - Verificación (cualquier usuario autenticado): `checkAccess` y
- *   `watchAccess` consultan solo el documento del propio correo.
+ * Solo la usa la administración (rol admin): listar, agregar, cargar
+ * masivamente, revocar y restablecer accesos. El inicio de sesión ya no pasa
+ * por aquí: consulta la whitelist de la API de Django (`authService`).
  *
  * Los permisos los aplican las reglas de seguridad de Firestore, no este archivo.
  */
@@ -21,7 +19,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -31,7 +28,6 @@ import {
 } from 'firebase/firestore'
 
 import type {
-  AccessCheckResult,
   AddEntryPayload,
   BulkImportPayload,
   BulkImportResult,
@@ -326,60 +322,5 @@ export const whitelistService = {
   /** Restablece el acceso de un correo revocado. */
   async restoreAccess(id: string): Promise<WhitelistEntry> {
     return setAccessStatus(id, false)
-  },
-
-  /**
-   * Consulta UNA vez si un correo puede entrar y con qué rol.
-   * La usan el login (`authService`) y la recarga de la app (`AuthContext`).
-   */
-  async checkAccess(email: string): Promise<AccessCheckResult> {
-    const validation = validateInstitutionalEmail(email)
-    if (validation !== 'valid') return { allowed: false, reason: 'invalid-domain' }
-
-    const normalizedEmail = normalizeEmail(email)
-    const snapshot = await getDoc(doc(getDatabase(), COLLECTION_NAME, normalizedEmail))
-    if (!snapshot.exists()) return { allowed: false, reason: 'not-registered' }
-
-    const entry = parseEntry(snapshot.id, snapshot.data())
-    if (entry.status === 'revoked') return { allowed: false, reason: 'revoked' }
-    return { allowed: true, role: entry.role }
-  },
-
-  /**
-   * Escucha en TIEMPO REAL el registro de un correo. Cada vez que cambia en
-   * Firestore (por ejemplo, un admin lo revoca), llama a `onChange`.
-   *
-   * @returns Una función que deja de escuchar (se llama al cerrar sesión).
-   */
-  watchAccess(
-    email: string,
-    onChange: (result: AccessCheckResult) => void,
-    onError: (error: Error) => void,
-  ): () => void {
-    const validation = validateInstitutionalEmail(email)
-    if (validation !== 'valid') {
-      onChange({ allowed: false, reason: 'invalid-domain' })
-      return () => undefined
-    }
-
-    const normalizedEmail = normalizeEmail(email)
-    // onSnapshot se ejecuta al inicio y después en cada cambio del documento.
-    return onSnapshot(
-      doc(getDatabase(), COLLECTION_NAME, normalizedEmail),
-      (snapshot) => {
-        if (!snapshot.exists()) {
-          onChange({ allowed: false, reason: 'not-registered' })
-          return
-        }
-
-        const entry = parseEntry(snapshot.id, snapshot.data())
-        if (entry.status === 'revoked') {
-          onChange({ allowed: false, reason: 'revoked' })
-          return
-        }
-        onChange({ allowed: true, role: entry.role })
-      },
-      onError,
-    )
   },
 }
