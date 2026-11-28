@@ -137,7 +137,7 @@ flowchart LR
 | Caso | Actores | Requisito | Reglas | Notas |
 |---|---|---|---|---|
 | CU-07 Estudiar el marco teórico | Estudiante | RF-04 | RN-07 | Referencias APA con DOI (GAP-04). |
-| CU-08 Rendir la evaluación diagnóstica | Estudiante | RF-04 | RN-05, RN-06, RN-08 | Aprobación 8 de 10. Depende de PEND-01 y de GAP-01, GAP-02, GAP-09. |
+| CU-08 Rendir la evaluación diagnóstica | Estudiante | RF-04 | RN-05, RN-06, RN-08 | Aprobación 8 de 10 y máximo 9 intentos (DEC-15). Cálculo de la nota por confirmar (PEND-01). |
 
 ---
 

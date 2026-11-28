@@ -109,6 +109,14 @@ npm run dev
 
 La plataforma incluye configuración pública de respaldo para Firebase Web Client en `src/services/firebase.ts`, por lo que es posible ejecutarla y probarla localmente de inmediato sin configuración manual adicional. Para usar la detección de datos sensibles por IA en incidentes críticos (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
 
+### Despliegue
+
+- **Frontend:** **Vercel** (plan gratuito), desde `main`.
+- **Backend:** **Render** (plan gratuito), en el repositorio [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd).
+- La dirección de la API llegará por la variable `VITE_API_URL`, definida en el panel de Vercel; no se escribe en el código.
+
+Pasos, variables y verificación: guía [`integracion-y-despliegue.md`](https://github.com/jimm-96/reflexIA_BackEnd/blob/main/docs/integracion-y-despliegue.md) del backend (tareas F-9 y B-6).
+
 ### Ver la tabla de usuarios de administración en otro computador
 
 La vista `/admin/whitelist` consulta la colección `whitelist` de Cloud Firestore;

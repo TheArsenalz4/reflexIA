@@ -175,8 +175,9 @@ Las secciones del estudiante se **desbloquean en orden lineal**.
 ### Stack
 - **React + TypeScript** (`App.tsx`, `main.tsx`), con Context API (`AuthContext`, `ThemeContext`) y llamadas a la API con Axios/Fetch desde `services/`.
 - **Bundler:** Vite (`vite.config.ts`).
+- **Despliegue:** frontend en **Vercel** y backend (Django, repo `reflexIA_BackEnd`) en **Render**, ambos en plan gratuito.
 - **Estilos:** Tailwind CSS v3 (`tailwindcss` en `package.json`).
-- **Librería de pruebas:** **[POR DEFINIR]** (confirmar con el equipo y anotar aquí).
+- **Librería de pruebas:** **Jest + React Testing Library**, como exige la pauta de la EVA3 (decidido el 27-11-2026). Las pruebas actuales están en Vitest y se migran a Jest.
 
 ### Estructura de carpetas (*Feature-Driven*)
 

@@ -697,7 +697,7 @@ Eliminar los archivos de desarrollo de la raíz y dejar `docs/historias-usuario/
 El proyecto tiene **0 pruebas** (unitarias, integración o E2E). Todo el aseguramiento de calidad depende de pruebas manuales, lo que eleva el riesgo de regresiones críticas ante cualquier modificación.
 
 **Solución prioritaria:**
-1. Configurar **Vitest** + **React Testing Library**.
+1. Configurar **Jest** + **React Testing Library** (exigido por la pauta de la EVA3; reemplaza la propuesta original de Vitest).
 2. Crear pruebas unitarias para utilidades críticas puras (`institutionalEmail.ts`, `performanceStatus.ts`, `impulseGenerator.ts`, `workPacingDates.ts`).
 3. Pruebas de integración sobre flujos de validación (cálculo de aprobación en `theoryQuizService` y rotación de modelos en `openRouterService`).
 
@@ -776,11 +776,11 @@ El proyecto tiene **0 pruebas** (unitarias, integración o E2E). Todo el asegura
 
 | # | Tarea | Referencia | Estado |
 |---|-------|------------|--------|
-| 1 | Configurar Vitest y React Testing Library en el proyecto | TEST-01 | Pendiente |
+| 1 | Configurar Jest y React Testing Library en el proyecto | TEST-01 | Pendiente |
 | 2 | Suite de pruebas unitarias para utilidades (`institutionalEmail`, `dates`, etc.) | TEST-01 | Pendiente |
 | 3 | Pruebas unitarias para servicios de lógica (`theoryQuizService`, `whitelist`) | TEST-01 | Pendiente |
 | 4 | Pruebas de integración sobre componentes globales (`Button`, `Modal`, `Table`) | TEST-01 | Pendiente |
-| 5 | Tests automatizados de accesibilidad con `vitest-axe` | TEST-01 | Pendiente |
+| 5 | Tests automatizados de accesibilidad con `jest-axe` | TEST-01 | Pendiente |
 
 ---
 
