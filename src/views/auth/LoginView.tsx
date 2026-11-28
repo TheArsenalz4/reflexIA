@@ -13,8 +13,8 @@ import { INSTITUTIONAL_DOMAIN, type WhitelistRole } from '../../models/whitelist
    Formulario único de inicio de sesión para los tres
    roles. Flujo:
      1. El usuario escribe correo @ucen.cl y contraseña.
-     2. signIn() (de AuthContext) valida con Firebase y
-        con la whitelist, y devuelve el rol.
+     2. signIn() (de AuthContext) valida con la API de Django
+        y con la whitelist, y devuelve el rol.
      3. Se redirige al panel de ese rol.
    Si ya hay una sesión abierta, redirige de inmediato.
 
@@ -48,7 +48,7 @@ export default function LoginView() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // true mientras se espera la respuesta de Firebase (el botón muestra carga).
+  // true mientras se espera la respuesta del servidor (el botón muestra carga).
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Validación en tiempo real: alerta cuando el usuario ha escrito y aún no termina en @ucen.cl.
