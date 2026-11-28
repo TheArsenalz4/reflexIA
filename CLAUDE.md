@@ -16,8 +16,10 @@ Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo ca
 npm run dev            # Servidor de desarrollo (Vite)
 npm run lint           # Verificación de tipos TypeScript (tsc --noEmit)
 npm run build          # Compilación completa (tsc && vite build)
-npm test               # Pruebas (Vitest)
+npm test               # Pruebas (hoy Vitest; se migra a Jest)
 ```
+
+**Pruebas:** la herramienta decidida es **Jest + React Testing Library** (la exige la pauta de la EVA3). Las pruebas actuales siguen en Vitest hasta migrarlas: no escribir pruebas nuevas en Vitest.
 
 **Despliegue:** frontend en **Vercel** y backend (Django) en **Render**, ambos en plan gratuito. La URL de la API llega solo por `VITE_API_URL`. Guía: `docs/integracion-y-despliegue.md` del repo `reflexIA_BackEnd`.
 
