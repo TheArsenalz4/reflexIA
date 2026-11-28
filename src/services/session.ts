@@ -1,0 +1,74 @@
+/**
+ * @module services/session
+ *
+ * Datos de la sesión abierta contra la API de Django (HU-08).
+ *
+ * - El token se guarda en `localStorage`, para que la sesión siga abierta al
+ *   recargar la página.
+ * - El usuario se guarda solo en memoria: se vuelve a pedir a la API en cada
+ *   carga, así un correo revocado no sigue entrando con datos antiguos.
+ *
+ * Los servicios que necesitan saber quién está conectado lo leen desde aquí.
+ */
+
+/** Usuario con sesión abierta. */
+export interface SessionUser {
+  /** Identificador estable de la cuenta. Hoy es el correo en minúsculas. */
+  uid: string
+  email: string
+  name: string
+}
+
+/** Clave del token en `localStorage`. */
+export const TOKEN_STORAGE_KEY = 'reflexia_auth_token'
+
+// Copia en memoria por si el navegador bloquea localStorage.
+let memoryToken: string | null = null
+let currentUser: SessionUser | null = null
+// Funciones que se avisan cuando la sesión se cierra.
+const endListeners = new Set<() => void>()
+
+export function getToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY)
+  } catch {
+    return memoryToken
+  }
+}
+
+export function setToken(token: string): void {
+  memoryToken = token
+  try {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token)
+  } catch {
+    // Sin localStorage la sesión dura hasta recargar la página.
+  }
+}
+
+export function getCurrentUser(): SessionUser | null {
+  return currentUser
+}
+
+export function setCurrentUser(user: SessionUser | null): void {
+  currentUser = user
+}
+
+/** Borra el token y el usuario, y avisa a quienes escuchan. */
+export function clearSession(): void {
+  memoryToken = null
+  currentUser = null
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY)
+  } catch {
+    // Nada que borrar si localStorage está bloqueado.
+  }
+  endListeners.forEach((listener) => listener())
+}
+
+/** Escucha el cierre de sesión. Devuelve la función para dejar de escuchar. */
+export function onSessionEnd(listener: () => void): () => void {
+  endListeners.add(listener)
+  return () => {
+    endListeners.delete(listener)
+  }
+}
