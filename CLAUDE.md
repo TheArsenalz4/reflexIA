@@ -21,7 +21,7 @@ npx jest src/services/apiClient.test.ts   # Un archivo
 npx jest -t "nombre de la prueba"          # Por nombre
 ```
 
-**Pruebas:** **Jest + React Testing Library**, en `*.test.ts(x)` junto al archivo que prueban. Configuración en `jest.config.cjs` (jsdom y ts-jest) y `src/setupTests.ts` (comparadores de `@testing-library/jest-dom`). Las pruebas importan `describe`, `it`, `expect` y `jest` desde `@jest/globals`. Jest no entiende `import.meta.env`: **toda lectura de variables de entorno pasa por `src/config/env.ts`**, que en las pruebas se reemplaza por `src/config/env.jest.ts` (lee `process.env`). No usar `import.meta.env` fuera de `env.ts`.
+**Pruebas:** **Jest + React Testing Library**, en `*.test.ts(x)` junto al archivo que prueban. Configuración en `jest.config.cjs` (jsdom y ts-jest) y `src/setupTests.ts` (comparadores de `@testing-library/jest-dom`). Las pruebas importan `describe`, `it`, `expect` y `jest` desde `@jest/globals`. Jest no entiende `import.meta.env`: **toda lectura de variables de entorno pasa por `src/config/env.ts`**, que en las pruebas se reemplaza por `src/config/env.jest.ts` (lee `process.env`). No usar `import.meta.env` fuera de `env.ts`. Catálogo de pruebas y convenciones (fetch simulado, `jest.mock`, `AuthContext.Provider`) en [`docs/pruebas.md`](./docs/pruebas.md): al agregar una prueba, agregar su fila ahí.
 
 **Despliegue:** frontend en **Vercel** y backend (Django) en **Render**, ambos en plan gratuito. La URL de la API llega solo por `VITE_API_URL`. Guía: `docs/integracion-y-despliegue.md` del repo `reflexIA_BackEnd`.
 

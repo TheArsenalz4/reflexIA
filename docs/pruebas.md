@@ -1,0 +1,107 @@
+# Pruebas del frontend
+
+Catálogo de las pruebas automáticas de ReflexIA (frontend) y cómo correrlas. Las pruebas del backend están en `docs/pruebas.md` de [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd).
+
+Herramienta: **Jest + React Testing Library**, con `jsdom` para simular el navegador. Ninguna prueba necesita el backend encendido: `fetch` se reemplaza por una función simulada.
+
+**Cada responsable agrega aquí sus pruebas** en el mismo PR que las crea: una fila en la tabla del catálogo y, si hace falta, una nota en "Cómo escribir una prueba".
+
+---
+
+## Cómo correrlas
+
+Antes, una sola vez: `npm install`.
+
+| Qué | Comando |
+|---|---|
+| Todas | `npm test` |
+| Un archivo | `npx jest src/services/apiClient.test.ts` |
+| Una carpeta | `npx jest src/views/admin-whitelist` |
+| Por nombre (una prueba o un `describe`) | `npx jest -t "sesión vencida"` |
+| Volver a correr al guardar | `npx jest --watch` |
+| Con el detalle de cada prueba | `npx jest --verbose` |
+
+Junto con las pruebas, revisen los tipos y la compilación:
+
+```bash
+npm run lint    # tsc --noEmit: las pruebas también deben compilar
+npm run build   # la misma compilación que usa Vercel
+```
+
+Al cierre de este documento: **114 pruebas en 10 archivos, todas pasan**, sin errores de tipos.
+
+---
+
+## Catálogo
+
+### Sesión e inicio de sesión (HU-08)
+
+| Archivo | Qué prueba | Pruebas | Tarea |
+|---|---|---|---|
+| `src/services/apiClient.test.ts` | La dirección sale solo de `VITE_API_URL` y, si falta, el error explica cómo configurarla sin intentar conectarse. Arma la petición: URL, `Accept`, token en `Authorization`, sin token al iniciar sesión, token explícito al cerrar sesión y cuerpo JSON. Interpreta la respuesta: JSON, `204` sin cuerpo, formato `{error, mensaje, campos}` → `ApiError`, mensaje general y `sin_conexion`. Un `401` cierra la sesión, indica si venció, y no cierra una sesión nueva por una respuesta atrasada. | 16 | F-1, F-2 |
+| `src/services/authService.test.ts` | `signInUser`: guarda el token y devuelve el rol, rechaza correos que no son `@ucen.cl` sin llamar a la API, muestra los intentos que quedan, la cuenta bloqueada (`429`), un correo fuera de la whitelist o sin rol (no deja token) y el servidor caído. `restoreSession`: sin token no consulta, con token vencido cierra la sesión y sin conexión conserva el token. | 10 | HU-08, F-2 |
+| `src/context/AuthContext.test.tsx` | `AuthProvider` real: si la sesión vence en la revisión periódica, la cierra y deja el aviso para el login; si revocan el acceso (`403`), la cierra sin ese aviso; un corte de conexión no la cierra. | 3 | F-2 |
+| `src/views/auth/LoginView.test.tsx` | Muestra el formulario. Avisa mientras se escribe un correo que no es `@ucen.cl` y, al enviarlo, no intenta entrar. Cada rol llega a su panel. Mensajes de credenciales incorrectas (sin revelar si el correo existe), intentos restantes, cuenta bloqueada y servidor caído. Con sesión abierta redirige. Avisa que la sesión venció y, al volver a entrar, regresa a la página anterior solo si es de su panel. | 15 | P-2, F-2 |
+
+### Whitelist (HU-01)
+
+| Archivo | Qué prueba | Pruebas | Tarea |
+|---|---|---|---|
+| `src/services/whitelistService.test.ts` | Contra `/usuarios/`: traduce los campos del backend (`correo` → `email`…), ordena por fecha real aunque cambie la zona horaria y rechaza registros mal formados. Autorizar: crea el correo normalizado, rechaza otros dominios sin llamar a la API, avisa si ya está activo y reactiva si estaba revocado. Carga masiva: crea, reactiva y omite inválidos, repetidos y activos; lanza el error si una petición falla. Revocar y restablecer (`PATCH`), eliminar (`DELETE`), y un `404` se convierte en `not-found`. | 15 | F-3 |
+| `src/views/admin-whitelist/hooks/useWhitelist.test.tsx` | Eliminar definitivamente quita el correo de la lista; el administrador no puede eliminar su propia cuenta. | 2 | F-3 (CAM-24) |
+| `src/views/admin-whitelist/components/DeleteAccessModal.test.tsx` | La confirmación advierte que no se puede deshacer y qué se borra. El botón queda desactivado hasta escribir el correo exacto (acepta mayúsculas y espacios). Cancelar no elimina. | 4 | F-3 (CAM-24) |
+
+### Marco teórico (HU-04)
+
+| Archivo | Qué prueba | Pruebas | Tarea |
+|---|---|---|---|
+| `src/utils/theoryQuizGrading.test.ts` | Reglas del cuestionario (DEC-15): tope de nota por bloque de intentos (7,0 / 5,0 / 4,0), escala de 1,0 a 7,0 con exigencia del 60 %, nota con tope, aprobación con 8 de 10, intentos restantes y bloqueo al agotar los 9. | 32 | CU-08 |
+| `src/utils/formatGrade.test.ts` | Las notas se muestran con un decimal y coma (por ejemplo, `6,3`). | 5 | CU-08 |
+| `src/services/theoryQuizService.test.ts` | `submitAttempt` guarda la nota de cada intento con el tope del bloque, toma el número de intento del historial y marca el intento que se acaba por tiempo. Rechaza envíos después de aprobar o tras 9 intentos. Corrige el historial guardado antes de las reglas nuevas. Hoy prueba el almacenamiento local; cambiará con F-5. | 12 | CU-08 |
+
+### Pendientes
+
+| Archivo | Qué debe probar | Responsable | Depende de |
+|---|---|---|---|
+| `src/views/theory-verification/TheoryQuizView.test.tsx` | Con `fetch` simulado, muestra las preguntas y, al enviar, la nota que devolvió la API. | Estudiante 3 (P-3) | F-5 |
+| `src/views/critical-incidents/…test.tsx` | Guardar un borrador no cambia el contador de intentos; pedir un impulso sí lo baja. | Estudiante 4 (P-4) | F-6 |
+| `src/views/innovations/InnovationsView.test.tsx` | Muestra las innovaciones que devuelve la API y filtra por categoría. | Estudiante 4 (P-5) | F-8 |
+
+Al terminar cada una, muevan su fila a la sección que corresponde y actualicen el total.
+
+---
+
+## Configuración
+
+| Archivo | Para qué |
+|---|---|
+| `jest.config.cjs` | `jsdom`, `ts-jest` (TypeScript y JSX) y los reemplazos de módulos. Es `.cjs` porque `package.json` declara `"type": "module"`. |
+| `src/setupTests.ts` | Carga los comparadores de `@testing-library/jest-dom` (`toBeInTheDocument`, `toBeDisabled`…). |
+| `src/config/env.ts` | Único archivo que lee `import.meta.env`. Jest no entiende esa sintaxis de Vite. |
+| `src/config/env.jest.ts` | Reemplaza a `env.ts` en las pruebas y lee `process.env`. |
+
+`ts-jest` no revisa tipos, para ser más rápido; los revisa `npm run lint`.
+
+---
+
+## Cómo escribir una prueba
+
+- **Ubicación y nombre:** junto al archivo que prueba, con el mismo nombre y `.test.ts` (o `.test.tsx` si tiene JSX).
+- **Imports:** `describe`, `it`, `expect` y `jest` se importan desde `@jest/globals`.
+- **Nombres en español** que digan qué se espera: `it('con la cuenta bloqueada dice cuánto falta', …)`.
+- **Variables de entorno:** nunca usen `import.meta.env` fuera de `src/config/env.ts`. En la prueba, definan la variable en `process.env`:
+  ```ts
+  process.env.VITE_API_URL = 'http://api.test/api';
+  ```
+- **API simulada:** `jsdom` no trae `fetch`. Reemplácenlo y programen cada respuesta (ver `apiClient.test.ts` o `whitelistService.test.ts`):
+  ```ts
+  const fetchMock = jest.fn<(...args: any[]) => Promise<unknown>>();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] });
+  ```
+- **Reemplazar un módulo:** `jest.mock('./ruta', () => ({ … }))`. Jest lo mueve al inicio del archivo, antes de los `import`, así que dentro solo puede usar variables cuyo nombre empiece con `mock` (ver `theoryQuizService.test.ts`).
+- **Pantallas con sesión:** envuelvan el componente en `AuthContext.Provider` con un valor simulado, y en `MemoryRouter` si navega (ver `LoginView.test.tsx`). Para el `AuthProvider` real, ver `AuthContext.test.tsx`.
+- **Interacción:** usen `userEvent` (escribe y hace clic como una persona) y busquen por lo que ve el usuario: `getByRole`, `getByLabelText`, `findByText`.
+- **`MemoryRouter`:** pásenle `future={{ v7_startTransition: true, v7_relativeSplatPath: true }}` para evitar los avisos de React Router v7 en la salida.
+- **Lo que `jsdom` no trae:** `fetch` y `structuredClone`. Para copiar datos, usen `JSON.parse(JSON.stringify(valor))`.
+- **Limpieza:** cada prueba parte de cero. Reinicien los mocks y el almacenamiento en `beforeEach` (`fetchMock.mockReset()`, `localStorage.clear()`, `clearSession()`).

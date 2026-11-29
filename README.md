@@ -128,4 +128,9 @@ npm run lint
 
 # Compilación de producción
 npm run build
+
+# Pruebas (Jest + React Testing Library)
+npm test
 ```
+
+Catálogo de pruebas y cómo escribir una nueva: [`docs/pruebas.md`](./docs/pruebas.md).
