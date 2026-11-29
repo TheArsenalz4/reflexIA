@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. El inicio de sesión usa la API de Django del repositorio hermano `reflexIA_BackEnd`; **Firebase está en retirada** (no agregar usos nuevos): la whitelist, el seguimiento docente y otros datos aún apuntan a Cloud Firestore y no funcionan hasta migrarlos a esa API; los talleres de incidentes críticos y cuestionarios diagnósticos emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
+ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. El inicio de sesión usa la API de Django del repositorio hermano `reflexIA_BackEnd`; **Firebase está en retirada** (no agregar usos nuevos): la administración de la whitelist ya usa la API (`/usuarios/`); el seguimiento docente y otros datos aún apuntan a Cloud Firestore y no funcionan hasta migrarlos a esa API; los talleres de incidentes críticos y cuestionarios diagnósticos emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
 
 Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo cambio:
 
@@ -44,7 +44,7 @@ npx jest -t "nombre de la prueba"          # Por nombre
 - `/estudiante/innovaciones`: Biblioteca de innovaciones pedagógicas (`InnovationsView`, HU-07).
 
 **Cadena de capas de cada feature.** El patrón estándar es:
-`models/<feature>.ts` (tipos y contratos) → `services/<feature>Service.ts` (Firestore para whitelist/auth, o almacenamiento local particionado por UID para talleres) → `views/<feature>/hooks/` (toda la lógica y estado) → `views/<feature>/components/` (solo presentación) → `<Feature>View.tsx`.
+`models/<feature>.ts` (tipos y contratos) → `services/<feature>Service.ts` (`apiClient` para la API de Django, Firestore en lo que falta migrar, o almacenamiento local particionado por UID para talleres) → `views/<feature>/hooks/` (toda la lógica y estado) → `views/<feature>/components/` (solo presentación) → `<Feature>View.tsx`.
 
 - Las vistas y componentes nunca llaman al servicio directamente, solo a través de hooks (regla R4).
 - `models/theoryQuiz.ts`, `models/whitelist.ts`, `models/criticalIncident.ts` y `models/reflection.ts` son los contratos entre features.
@@ -67,13 +67,13 @@ npx jest -t "nombre de la prueba"          # Por nombre
 
 ## Estado de integración
 
-- **HU-01 (Whitelist):** Conectada a Cloud Firestore en tiempo real con soporte para 3 roles (`student`, `teacher`, `admin`), 5 métricas de resumen y carga masiva con bloqueo preventivo.
+- **HU-01 (Whitelist):** Conectada a la API de Django (`/usuarios/`, F-3) con 3 roles (`student`, `teacher`, `admin`), 5 métricas de resumen, carga masiva con bloqueo preventivo, revocar/restablecer y **eliminar definitivamente** (CAM-24: se confirma escribiendo el correo y borra en cascada sus intentos, reflexiones y notas). Autorizar un correo crea su cuenta en el backend, sin contraseña: la pone el administrador en `/admin/` de Django. Detalle en [`HU01_GUIA.md`](./docs/historias-usuario/HU01_GUIA.md).
 - **HU-02 (Retroalimentación con IA):** Panel docente en `/docente/reflexiones` para revisar, editar y validar los impulsos, y panel "El Impulso" en el asistente del estudiante con contador de intentos. Los relatos y los impulsos son simulados; la nota oficial que asigna el docente se guarda en Firestore.
 - **HU-03 (Incidentes críticos):** Asistente paso a paso con referencias bibliográficas y autoguardado de borradores.
 - **HU-04 (Marco teórico):** Banco de 30 preguntas (10 por intento), temporizador y resultados; aprobación con 8 de 10, 9 intentos en bloques con nota máxima 7,0 / 5,0 / 4,0 y bloqueo al agotarlos (DEC-15); bloqueo condicional de talleres. Falta que el docente pueda habilitar al estudiante bloqueado.
 - **HU-05 (Datos sensibles):** Detección en frontend vía OpenRouter con rotación automática de modelos gratuitos.
 - **HU-06 (Plazos e intentos):** Panel docente en `/docente/plazos` con límites de intentos y fechas de entrega.
 - **HU-07 (Biblioteca de innovaciones):** Catálogo categorizado con búsqueda, filtros y detalle, para estudiantes y profesores.
-- **Panel docente (`/docente`):** Seguimiento semanal con 4 tarjetas de resumen, filtros por situación (todos, vencidos, en curso, completados) y tabla de avance por estudiante (tarjetas en móvil). Lee datos reales de Firestore (`teacherDashboardService`): estudiantes de la whitelist cruzados por correo con `progress`, `profiles` y `evaluations`. Pendientes: los plazos e intentos máximos siguen siendo los fijos de los talleres (no lee `/docente/plazos`), y las notas solo llegan desde las reflexiones de ejemplo asignadas a cuentas de prueba (o por carga manual), porque los relatos reales aún no están en Firestore. Detalle en [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md).
+- **Panel docente (`/docente`):** Seguimiento semanal con 4 tarjetas de resumen, filtros por situación (todos, vencidos, en curso, completados) y tabla de avance por estudiante (tarjetas en móvil). Lee datos reales de Firestore (`teacherDashboardService`): estudiantes de la colección `whitelist` de Firestore (`/usuarios/` es solo para el administrador; F-8 usará `/estudiantes/`) cruzados por correo con `progress`, `profiles` y `evaluations`. Pendientes: los plazos e intentos máximos siguen siendo los fijos de los talleres (no lee `/docente/plazos`), y las notas solo llegan desde las reflexiones de ejemplo asignadas a cuentas de prueba (o por carga manual), porque los relatos reales aún no están en Firestore. Detalle en [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md).
 - **HU-08 (Autenticación multi-rol):** Login unificado en `/iniciar-sesion` contra la API de Django (token y whitelist) y redirección por perfil. La dirección de la API sale solo de `VITE_API_URL` (en desarrollo, `http://localhost:8000/api`); si falta, `apiClient` avisa con un error claro. Cerrar sesión también avisa al servidor (`POST /auth/salir/`). Detalle en [`HU08_GUIA.md`](./docs/historias-usuario/HU08_GUIA.md).
 - **Pendientes:** todas las HU tienen su primera versión en frontend. Falta el backend (IA real, base de datos compartida entre cuentas) y los ajustes que lista cada guía `HU0X_GUIA.md`.

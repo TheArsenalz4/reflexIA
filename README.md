@@ -25,7 +25,7 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 * **RNF-01: Privacidad y Confidencialidad**
   * Validación previa de textos mediante el servicio de IA (`openRouterService`). El sistema detecta datos sensibles (alumnos, docentes, colegios), alertando al usuario antes de cualquier envío para proteger la identidad institucional.
 * **RNF-02: Seguridad y Control de Acceso**
-  * Autenticación restringida a cuentas con dominio `@ucen.cl` registradas y activas en la Whitelist de Firestore. No se almacena ni solicita RUT en ninguna etapa del sistema.
+  * Autenticación restringida a cuentas con dominio `@ucen.cl` registradas y activas en la whitelist de la API de Django. No se almacena ni solicita RUT en ninguna etapa del sistema.
 * **RNF-03: Compatibilidad y Responsividad**
   * Interfaz 100% responsiva diseñada para dispositivos móviles desde 360 px, tablets y computadores de escritorio con soporte de temas y fuentes tipográficas accesibles (Inter y Plus Jakarta Sans).
 * **RNF-04: Usabilidad y Navegación Rápida**
@@ -72,7 +72,7 @@ src/
 |---|---|---|---|---|
 | `/` | — | LandingPage | ✅ Listo | Presentación de la plataforma y acceso al inicio de sesión |
 | `/iniciar-sesion` | — | LoginView | ✅ Listo | Formulario de acceso institucional con correo `@ucen.cl` y contraseña |
-| `/admin` → `/admin/whitelist` | AdminLayout | WhiteListView | ✅ Listo | Gestión de la Whitelist en Cloud Firestore |
+| `/admin` → `/admin/whitelist` | AdminLayout | WhiteListView | ✅ Listo | Gestión de la whitelist contra la API (`/usuarios/`) |
 | `/docente/reflexiones` | TeacherLayout | ReflectionsView | ✅ Listo | Revisión, edición y validación de la retroalimentación de la IA |
 | `/docente` | TeacherLayout | TeacherDashboardView | ✅ Listo (datos de Firestore) | Seguimiento semanal de estudiantes: resumen, filtros por situación y avance en marco teórico y talleres. Ver [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md) |
 | `/docente/plazos` | TeacherLayout | DeadlinesView | ✅ Listo | Regulación del ritmo de trabajo: plazos e intentos |
@@ -119,7 +119,7 @@ Pasos, variables y verificación: guía [`integracion-y-despliegue.md`](https://
 
 ### Migración desde Firebase
 
-El proyecto está dejando Firebase. Las pantallas que aún usan Cloud Firestore (whitelist, panel docente, estructura de talleres y envío de innovaciones) no funcionan hasta conectarlas a la API.
+El proyecto está dejando Firebase. Las pantallas que aún usan Cloud Firestore (panel docente, estructura de talleres y envío de innovaciones) no funcionan hasta conectarlas a la API.
 
 ### Comprobaciones de calidad
 ```bash
