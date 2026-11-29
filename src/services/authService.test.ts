@@ -48,9 +48,20 @@ describe('signInUser', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('informa credenciales incorrectas', async () => {
-    fetchMock.mockResolvedValueOnce(reply(400, { error: 'validacion' }));
-    await expect(signInUser('ana@ucen.cl', 'mala')).rejects.toMatchObject({ code: 'invalid-credentials' });
+  it('informa credenciales incorrectas con los intentos que quedan', async () => {
+    const mensaje = 'Usuario o contraseña incorrectos. Te quedan 3 intentos antes de que tu cuenta se bloquee por 6 minutos.';
+    fetchMock.mockResolvedValueOnce(reply(400, { error: 'validacion', mensaje, campos: {} }));
+    await expect(signInUser('ana@ucen.cl', 'mala')).rejects.toMatchObject({
+      code: 'invalid-credentials',
+      detail: mensaje,
+    });
+  });
+
+  it('informa que la cuenta está bloqueada (429) en vez de un problema de conexión', async () => {
+    const mensaje = 'Demasiados intentos fallidos: tu cuenta está bloqueada. Vuelve a intentarlo en 6 minutos.';
+    fetchMock.mockResolvedValueOnce(reply(429, { error: 'cuenta_bloqueada', mensaje, campos: {} }));
+    await expect(signInUser('ana@ucen.cl', 'clave')).rejects.toMatchObject({ code: 'locked', detail: mensaje });
+    expect(getToken()).toBeNull();
   });
 
   it('no deja token si el correo no está en la whitelist', async () => {

@@ -20,14 +20,33 @@ import { ApiError, apiRequest } from './apiClient'
 import { clearSession, getToken, setCurrentUser, setToken, type SessionUser } from './session'
 
 /**
- * Error de autenticación con un código que indica qué pasó:
+ * Código de un error de autenticación:
  * - `invalid-email`: el correo no es institucional (@ucen.cl).
  * - `invalid-credentials`: correo o contraseña incorrectos.
+ * - `locked`: demasiadas contraseñas incorrectas; la cuenta está bloqueada
+ *   unos minutos (B-4).
  * - `unauthorized`: la cuenta existe, pero no está activa en la whitelist.
  * - `unavailable`: el servidor no responde o respondió con un error inesperado.
  */
+export type StudentAuthErrorCode =
+  | 'invalid-email'
+  | 'invalid-credentials'
+  | 'locked'
+  | 'unauthorized'
+  | 'unavailable'
+
+/**
+ * Error de autenticación con un código que indica qué pasó.
+ *
+ * `detail` trae el mensaje del servidor cuando sirve mostrarlo tal cual: en
+ * `invalid-credentials`, cuántos intentos quedan; en `locked`, cuántos
+ * minutos faltan.
+ */
 export class StudentAuthError extends Error {
-  constructor(readonly code: 'invalid-email' | 'invalid-credentials' | 'unauthorized' | 'unavailable') {
+  constructor(
+    readonly code: StudentAuthErrorCode,
+    readonly detail?: string,
+  ) {
     super(code)
     this.name = 'StudentAuthError'
   }
@@ -106,9 +125,15 @@ export async function signInUser(email: string, password: string): Promise<AuthS
     })
     setToken(token)
   } catch (error) {
-    // Django responde 400 cuando el usuario o la contraseña no coinciden.
+    // 400: el usuario o la contraseña no coinciden. El mensaje dice cuántos
+    // intentos quedan (se cuentan también los correos que no existen, así
+    // que no revela cuáles están registrados).
     if (error instanceof ApiError && error.status === 400) {
-      throw new StudentAuthError('invalid-credentials')
+      throw new StudentAuthError('invalid-credentials', error.message)
+    }
+    // 429: demasiados intentos fallidos. El mensaje dice cuántos minutos faltan.
+    if (error instanceof ApiError && error.status === 429) {
+      throw new StudentAuthError('locked', error.message)
     }
     throw new StudentAuthError('unavailable')
   }
