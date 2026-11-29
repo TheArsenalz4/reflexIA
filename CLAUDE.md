@@ -16,10 +16,12 @@ Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo ca
 npm run dev            # Servidor de desarrollo (Vite)
 npm run lint           # Verificación de tipos TypeScript (tsc --noEmit)
 npm run build          # Compilación completa (tsc && vite build)
-npm test               # Pruebas (hoy Vitest; se migra a Jest)
+npm test               # Pruebas con Jest + React Testing Library
+npx jest src/services/apiClient.test.ts   # Un archivo
+npx jest -t "nombre de la prueba"          # Por nombre
 ```
 
-**Pruebas:** la herramienta decidida es **Jest + React Testing Library** (la exige la pauta de la EVA3). Las pruebas actuales siguen en Vitest hasta migrarlas: no escribir pruebas nuevas en Vitest.
+**Pruebas:** **Jest + React Testing Library**, en `*.test.ts(x)` junto al archivo que prueban. Configuración en `jest.config.cjs` (jsdom y ts-jest) y `src/setupTests.ts` (comparadores de `@testing-library/jest-dom`). Las pruebas importan `describe`, `it`, `expect` y `jest` desde `@jest/globals`. Jest no entiende `import.meta.env`: **toda lectura de variables de entorno pasa por `src/config/env.ts`**, que en las pruebas se reemplaza por `src/config/env.jest.ts` (lee `process.env`). No usar `import.meta.env` fuera de `env.ts`.
 
 **Despliegue:** frontend en **Vercel** y backend (Django) en **Render**, ambos en plan gratuito. La URL de la API llega solo por `VITE_API_URL`. Guía: `docs/integracion-y-despliegue.md` del repo `reflexIA_BackEnd`.
 
