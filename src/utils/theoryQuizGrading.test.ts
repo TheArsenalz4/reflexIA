@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import {
   calculateGrade,
   calculateRawGrade,
@@ -14,7 +14,7 @@ function history(...scores: number[]): GradedAttempt[] {
 }
 
 describe('getGradeCap: tope de nota por bloque (DEC-15)', () => {
-  it.each([
+  it.each<[number, number]>([
     [1, 7.0], [3, 7.0],
     [4, 5.0], [6, 5.0],
     [7, 4.0], [9, 4.0],
@@ -28,7 +28,7 @@ describe('getGradeCap: tope de nota por bloque (DEC-15)', () => {
 });
 
 describe('calculateRawGrade: escala 1,0 a 7,0 con exigencia del 60 %', () => {
-  it.each([
+  it.each<[number, number]>([
     [0, 1.0], [3, 2.5], [6, 4.0], [8, 5.5], [9, 6.3], [10, 7.0],
   ])('%i de 10 aciertos dan %d', (score, grade) => {
     expect(calculateRawGrade(score, 10)).toBe(grade);
