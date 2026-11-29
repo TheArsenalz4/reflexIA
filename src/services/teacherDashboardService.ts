@@ -7,7 +7,10 @@
  * - Entregar el avance de los estudiantes en el marco teórico y los talleres.
  *
  * Los datos salen de Cloud Firestore y se cruzan por el correo del estudiante:
- * - `whitelist`: quiénes son los estudiantes con acceso activo.
+ * - `whitelist`: quiénes son los estudiantes con acceso activo. La
+ *   administración de la whitelist ya usa la API de Django (`/usuarios/`),
+ *   pero esa ruta es solo para el administrador; el panel la seguirá leyendo
+ *   aquí hasta F-8, que usará `/estudiantes/` (B-8).
  * - `progress`: su avance (marco teórico, intentos, borradores). Lo publica
  *   cada estudiante desde la app (ver `studentProgressService`).
  * - `profiles`: su nombre. Por ahora se carga a mano.
@@ -23,7 +26,7 @@
  * Los permisos los aplican las reglas de seguridad de Firestore.
  */
 
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 import { DEFAULT_QUIZ_CONFIG } from '../models/theoryQuiz';
 import type { WorkshopEvaluation } from '../models/studentEvaluation';
@@ -36,13 +39,11 @@ import {
   type StudentProgress,
   type TeacherDashboardData,
 } from '../models/teacherDashboard';
-import type { WhitelistEntry } from '../models/whitelist';
 import { getPerformanceStatus } from '../utils/performanceStatus';
 import { criticalIncidentService } from './criticalIncidentService';
 import { firestoreDb } from './firebase';
 import { studentEvaluationService, type WorkshopEvaluations } from './studentEvaluationService';
 import { studentProfileService } from './studentProfileService';
-import { whitelistService } from './whitelistService';
 
 // ─────────────────────────────────────────────
 // Lectura de Firestore
@@ -63,6 +64,26 @@ async function readCollection(name: string): Promise<Map<string, RawDocument>> {
   }
   const snapshot = await getDocs(collection(firestoreDb, name));
   return new Map(snapshot.docs.map((item) => [item.id, item.data()]));
+}
+
+/**
+ * Correos de los estudiantes con acceso activo, según la colección
+ * `whitelist` de Firestore.
+ *
+ * La consulta filtra por `role == 'student'` porque las reglas de Firestore
+ * solo dejan al profesor guía listar estudiantes; sin ese filtro la consulta
+ * sería rechazada. Los revocados y los documentos mal escritos se descartan.
+ */
+async function readActiveStudentEmails(): Promise<string[]> {
+  if (!firestoreDb) {
+    throw new Error('Firebase no está configurado. Revisa las variables VITE_FIREBASE_*.');
+  }
+  const studentsQuery = query(collection(firestoreDb, 'whitelist'), where('role', '==', 'student'));
+  const snapshot = await getDocs(studentsQuery);
+  return snapshot.docs
+    .map((item) => item.data())
+    .filter((data) => data.status === 'active' && typeof data.email === 'string')
+    .map((data) => data.email as string);
 }
 
 // ─────────────────────────────────────────────
@@ -198,21 +219,21 @@ function sortKey(student: StudentProgress): string {
 
 /** Une los datos de cada estudiante de la whitelist con su avance, nombre y notas. */
 function buildStudents(
-  entries: WhitelistEntry[],
+  emails: string[],
   workshops: WorkshopLimits[],
   progressByEmail: Map<string, RawDocument>,
   nameByEmail: Map<string, string>,
   evaluationsByEmail: Map<string, WorkshopEvaluations>,
 ): StudentProgress[] {
-  return entries
-    .map((entry): StudentProgress => ({
-      id: entry.email,
-      name: nameByEmail.get(entry.email) ?? null,
-      email: entry.email,
+  return emails
+    .map((email): StudentProgress => ({
+      id: email,
+      name: nameByEmail.get(email) ?? null,
+      email,
       activities: buildActivities(
         workshops,
-        progressByEmail.get(entry.email),
-        evaluationsByEmail.get(entry.email),
+        progressByEmail.get(email),
+        evaluationsByEmail.get(email),
       ),
     }))
     .sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'es'));
@@ -233,9 +254,9 @@ export const teacherDashboardService = {
    * `/docente/plazos` (queda pendiente junto con HU-06).
    */
   async fetchDashboard(): Promise<TeacherDashboardData> {
-    const [students, progressByEmail, nameByEmail, evaluationsByEmail, workshopDefaults] =
+    const [studentEmails, progressByEmail, nameByEmail, evaluationsByEmail, workshopDefaults] =
       await Promise.all([
-        whitelistService.fetchActiveStudents(),
+        readActiveStudentEmails(),
         readCollection(PROGRESS_COLLECTION),
         studentProfileService.fetchNames(),
         studentEvaluationService.fetchAll(),
@@ -249,7 +270,7 @@ export const teacherDashboardService = {
 
     return {
       students: buildStudents(
-        students,
+        studentEmails,
         workshops,
         progressByEmail,
         nameByEmail,
