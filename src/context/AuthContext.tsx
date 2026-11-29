@@ -15,6 +15,10 @@
  * Mientras la sesión está abierta, vuelve a consultar la API cada minuto y al
  * volver a la pestaña: si un administrador revoca el acceso, la sesión se
  * cierra sola.
+ *
+ * Si la sesión se cierra porque el token venció (la API responde
+ * `sesion_vencida`), deja un aviso en `sessionNotice`. Las rutas privadas
+ * mandan al login, que lo muestra para explicar por qué hay que volver a entrar.
  */
 
 import {
@@ -34,6 +38,10 @@ import { onSessionEnd, TOKEN_STORAGE_KEY, type SessionUser } from '../services/s
 /** Cada cuánto se vuelve a comprobar que el acceso siga vigente. */
 const RECHECK_INTERVAL_MS = 60_000
 
+/** Aviso que muestra el login cuando la sesión venció. */
+export const SESSION_EXPIRED_NOTICE =
+  'Tu sesión venció. Vuelve a iniciar sesión para continuar donde estabas.'
+
 /** Todo lo que el contexto entrega a los componentes. */
 interface AuthContextValue {
   /** Usuario con sesión abierta (null si no hay sesión). */
@@ -48,6 +56,8 @@ interface AuthContextValue {
    * - `error`: no se pudo verificar (el servidor no responde).
    */
   status: 'loading' | 'authenticated' | 'unauthenticated' | 'error'
+  /** Aviso para el login, por ejemplo, que la sesión venció (null si no hay). */
+  sessionNotice: string | null
   /** Inicia sesión y devuelve el rol, para que el login sepa a dónde redirigir. */
   signIn: (email: string, password: string) => Promise<WhitelistRole>
   /** Cierra la sesión. */
@@ -68,6 +78,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<SessionUser | null>(null)
   const [role, setRole] = useState<WhitelistRole | null>(null)
   const [status, setStatus] = useState<AuthContextValue['status']>('loading')
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null)
   // Cambiar este número vuelve a ejecutar el useEffect de abajo (botón "Reintentar").
   const [authorizationAttempt, setAuthorizationAttempt] = useState(0)
   // Cuenta las verificaciones. Si llega la respuesta de una verificación vieja,
@@ -116,8 +127,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     // Avisa cuando la sesión se cierra (por ejemplo, el token dejó de servir).
-    const unsubscribe = onSessionEnd(() => {
-      if (isMounted) showSignedOut()
+    // Si venció, se deja el aviso para el login. Otro cierre no lo borra: tras
+    // un vencimiento, la verificación siguiente también cierra la sesión.
+    const unsubscribe = onSessionEnd((reason) => {
+      if (!isMounted) return
+      if (reason === 'expired') setSessionNotice(SESSION_EXPIRED_NOTICE)
+      showSignedOut()
     })
 
     // Revisión periódica y al volver a la pestaña.
@@ -150,14 +165,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUser(result.user)
     setRole(result.role)
     setStatus('authenticated')
+    setSessionNotice(null)
     return result.role
   }, [])
 
   /**
    * Cierra la sesión. El aviso de `onSessionEnd` limpia el estado en cuanto
    * se borra la sesión local; el aviso al servidor sigue en segundo plano.
+   * Quien cierra la sesión a propósito no necesita el aviso de vencimiento.
    */
   const signOut = useCallback(async () => {
+    setSessionNotice(null)
     await signOutUser()
   }, [])
 
@@ -170,8 +188,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // useMemo evita crear un objeto nuevo en cada render: así los componentes
   // que usan useAuth() solo se vuelven a dibujar cuando algo cambia de verdad.
   const value = useMemo(
-    () => ({ user, role, status, signIn, signOut, retryAuthorization }),
-    [user, role, status, signIn, signOut, retryAuthorization],
+    () => ({ user, role, status, sessionNotice, signIn, signOut, retryAuthorization }),
+    [user, role, status, sessionNotice, signIn, signOut, retryAuthorization],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
