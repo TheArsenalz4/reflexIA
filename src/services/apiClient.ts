@@ -92,11 +92,14 @@ export async function apiRequest<T>(
   const data: unknown = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    // El token ya no sirve: se cierra la sesión. Se compara con el token
-    // actual para no cerrar una sesión nueva por una respuesta atrasada.
-    if (response.status === 401 && token && token === getToken()) clearSession()
-
     const error = (data ?? {}) as { error?: string; mensaje?: string; campos?: Record<string, string[]> }
+
+    // El token ya no sirve: se cierra la sesión, indicando si fue porque
+    // venció. Se compara con el token actual para no cerrar una sesión nueva
+    // por una respuesta atrasada.
+    if (response.status === 401 && token && token === getToken()) {
+      clearSession(error.error === 'sesion_vencida' ? 'expired' : 'closed')
+    }
     throw new ApiError(
       response.status,
       error.error ?? 'error_servidor',

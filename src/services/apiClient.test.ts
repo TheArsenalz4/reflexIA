@@ -159,7 +159,7 @@ describe('apiRequest: cómo interpreta la respuesta', () => {
 });
 
 describe('apiRequest: un 401 cierra la sesión', () => {
-  it('borra la sesión y avisa a quien escucha si el token ya no sirve', async () => {
+  it('borra la sesión y avisa que venció si la API responde sesion_vencida', async () => {
     setToken('vencido');
     const onEnd = jest.fn();
     const stop = onSessionEnd(onEnd);
@@ -169,6 +169,20 @@ describe('apiRequest: un 401 cierra la sesión', () => {
 
     expect(getToken()).toBeNull();
     expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledWith('expired');
+    stop();
+  });
+
+  it('con otro 401 (token inválido) cierra la sesión sin decir que venció', async () => {
+    setToken('inventado');
+    const onEnd = jest.fn();
+    const stop = onSessionEnd(onEnd);
+    fetchMock.mockResolvedValueOnce(reply(401, { error: 'credenciales_invalidas', mensaje: 'Token inválido.' }));
+
+    await expect(apiRequest('/auth/yo/')).rejects.toMatchObject({ status: 401 });
+
+    expect(getToken()).toBeNull();
+    expect(onEnd).toHaveBeenCalledWith('closed');
     stop();
   });
 
