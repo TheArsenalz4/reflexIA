@@ -107,7 +107,7 @@ npm install
 npm run dev
 ```
 
-Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` y crear las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md). Para la detección de datos sensibles por IA (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
+Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000`, definir `VITE_API_URL=http://localhost:8000/api` en el `.env` del frontend (ver `.env.example`) y crear las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md). Para la detección de datos sensibles por IA (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
 
 ### Despliegue
 
