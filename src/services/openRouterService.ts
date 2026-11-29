@@ -13,6 +13,7 @@
  * a la API directamente; lo hacen a través de este servicio.
  */
 
+import { env } from '../config/env';
 import type {
   SensitiveDataDetection,
   SensitiveWord,
@@ -45,7 +46,7 @@ function buildApiKeyList(): string[] {
   const keys: string[] = [];
 
   // 1. Variable de entorno (prioridad máxima)
-  const envKey = import.meta.env.VITE_OPENROUTER_API_KEY;
+  const envKey = env.openRouterApiKey;
   if (envKey && typeof envKey === 'string' && !envKey.startsWith('PLACEHOLDER')) {
     keys.push(envKey);
   }

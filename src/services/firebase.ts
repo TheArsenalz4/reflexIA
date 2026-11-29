@@ -10,6 +10,7 @@
 
 import { getApp, getApps, initializeApp } from 'firebase/app'
 import { getFirestore } from 'firebase/firestore'
+import { env } from '../config/env'
 
 /**
  * Configuración pública de Firebase (web client config).
@@ -21,13 +22,14 @@ import { getFirestore } from 'firebase/firestore'
  * necesita apuntar a otro proyecto. El operador `??` usa el valor de la
  * derecha solo cuando la variable de entorno no existe.
  */
+const fromEnv = env.firebase
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyBzPCI1GIezQB_mzwkY-OLhWRZHp_UrKRg',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'reflexia-a6203.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'reflexia-a6203',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'reflexia-a6203.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '400539127712',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '1:400539127712:web:19435f7287b41b01a05ec5',
+  apiKey: fromEnv.apiKey ?? 'AIzaSyBzPCI1GIezQB_mzwkY-OLhWRZHp_UrKRg',
+  authDomain: fromEnv.authDomain ?? 'reflexia-a6203.firebaseapp.com',
+  projectId: fromEnv.projectId ?? 'reflexia-a6203',
+  storageBucket: fromEnv.storageBucket ?? 'reflexia-a6203.firebasestorage.app',
+  messagingSenderId: fromEnv.messagingSenderId ?? '400539127712',
+  appId: fromEnv.appId ?? '1:400539127712:web:19435f7287b41b01a05ec5',
 }
 
 /** true si todos los valores de la configuración están presentes (ninguno vacío). */

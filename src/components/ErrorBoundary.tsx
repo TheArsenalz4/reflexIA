@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react'
 import Button from './Button'
+import { env } from '../config/env'
 
 /* ------------------------------------------------
    ErrorBoundary — "barrera" de errores global
@@ -93,7 +94,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
             </p>
 
             {/* Solo en desarrollo (npm run dev) se muestran los detalles técnicos. */}
-            {import.meta.env.DEV && this.state.error && (
+            {env.isDev && this.state.error && (
               <details className="mt-5 text-left rounded-lg border border-border bg-bg p-3.5 text-xs text-texto/80">
                 <summary className="cursor-pointer font-medium text-perf-fail hover:underline">
                   Detalles técnicos del error (modo desarrollo)

@@ -1,4 +1,5 @@
 import Button from '../../../components/Button'
+import { env } from '../../../config/env'
 
 /* ------------------------------------------------
    DevTheoryToggle — SOLO DESARROLLO
@@ -15,7 +16,7 @@ interface DevTheoryToggleProps {
 }
 
 export default function DevTheoryToggle({ isApproved, onToggle }: DevTheoryToggleProps) {
-  if (!import.meta.env.DEV) return null
+  if (!env.isDev) return null
 
   return (
     <div
