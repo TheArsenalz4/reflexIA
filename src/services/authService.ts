@@ -125,7 +125,23 @@ export async function signInUser(email: string, password: string): Promise<AuthS
   }
 }
 
-/** Cierra la sesión en este navegador (borra el token). */
-export function signOutUser(): void {
+/**
+ * Cierra la sesión: la borra en este navegador y avisa al servidor
+ * (`POST /auth/salir/`) para que el token deje de servir.
+ *
+ * La sesión local se borra **primero**, así la pantalla sale de inmediato
+ * aunque el servidor tarde o no responda. Si el aviso falla (sin conexión,
+ * token ya vencido o revocado), no se muestra error: la sesión ya está cerrada
+ * en el navegador y el token vence solo.
+ */
+export async function signOutUser(): Promise<void> {
+  const token = getToken()
   clearSession()
+  if (!token) return
+
+  try {
+    await apiRequest('/auth/salir/', { method: 'POST', token })
+  } catch {
+    // Sin efecto para el usuario: ver el comentario de la función.
+  }
 }
