@@ -14,7 +14,7 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 | **RF-04** | [HU-04](./docs/historias-usuario/HU04_GUIA.md) | Estudiante | ✅ **Implementado** | Evaluación diagnóstica del marco teórico con banco de 30 preguntas, temporizador dinámico, calificación inmediata en Tailwind CSS y bloqueo automático de los talleres prácticos hasta aprobar. |
 | **RF-05** | [HU-05](./docs/historias-usuario/HU05_GUIA.md) | Asistente IA | ✅ **Implementado** | Detección automática en frontend de nombres propios, escuelas y datos sensibles en relatos mediante la API de OpenRouter con rotación de modelos gratuitos y destaque visual sin alterar el texto. |
 | **RF-06** | [HU-06](./docs/historias-usuario/HU06_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de control en `/docente/plazos` para definir fechas límite y límites de intentos de revisión por actividad (marco teórico y talleres 1 a 4). |
-| **RF-07** | [HU-07](./docs/historias-usuario/HU07_GUIA.md) | Estudiante y Docente | 🟡 **Parcial** | Biblioteca con filtros por taller y etiquetas que muestra ejemplos ficticios. La publicación de trabajos reales está pendiente (B-9). |
+| **RF-07** | [HU-07](./docs/historias-usuario/HU07_GUIA.md) | Estudiante y Docente | 🟡 **Parcial** | Biblioteca de casos publicados (API de Django) con búsqueda y filtro por categoría. La publicación de trabajos de estudiantes está pendiente (B-9). |
 | **RF-08** | [HU-08](./docs/historias-usuario/HU08_GUIA.md) | Todos los roles | ✅ **Implementado** | Inicio de sesión contra la API de Django con autorización por whitelist, con redirección inteligente por rol a `/estudiante`, `/docente` o `/admin`. |
 | **HU-09** | [HU-09](./docs/historias-usuario/HU09_GUIA.md) | Profesor guía y estudiante | 🟡 **Integración parcial** | Editor docente con importación de preguntas desde CSV. El asistente del estudiante usa la plantilla por defecto hasta que el backend guarde la estructura (B-9). |
 
@@ -76,12 +76,12 @@ src/
 | `/docente/reflexiones` | TeacherLayout | ReflectionsView | ✅ Listo | Revisión, edición y validación de la retroalimentación de la IA |
 | `/docente` | TeacherLayout | TeacherDashboardView | ✅ Listo (datos de la API) | Seguimiento semanal de estudiantes: resumen, filtros por situación y avance en marco teórico y talleres. Ver [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md) |
 | `/docente/plazos` | TeacherLayout | DeadlinesView | ✅ Listo | Regulación del ritmo de trabajo: plazos e intentos |
-| `/docente/innovaciones` | TeacherLayout | InnovationsView | 🟡 Solo ejemplos | Biblioteca compartida con el estudiante |
+| `/docente/innovaciones` | TeacherLayout | InnovationsView | ✅ Listo (datos de la API) | Biblioteca compartida con el estudiante |
 | `/estudiante` | StudentLayout | StudentDashboardView | ✅ Listo | Dashboard "Mi progreso reflexivo" |
 | `/estudiante/marco-teorico` | StudentLayout | TheoryQuizView | ✅ Listo | Evaluación diagnóstica obligatoria del marco teórico |
 | `/estudiante/talleres` | StudentLayout | RepositoryView | ✅ Listo | Repositorio de talleres con bloqueo condicional |
 | `/estudiante/talleres/:workshopId` | StudentLayout | CriticalIncidentView | ✅ Listo | Asistente de incidentes críticos del taller seleccionado |
-| `/estudiante/innovaciones` | StudentLayout | InnovationsView | 🟡 Solo ejemplos | Ejemplos filtrables por taller y etiquetas |
+| `/estudiante/innovaciones` | StudentLayout | InnovationsView | ✅ Listo (datos de la API) | Casos filtrables por categoría y palabra clave |
 | `*` (fallback) | — | — | ✅ Listo | Redirección por defecto a la página de bienvenida `/` |
 
 ---

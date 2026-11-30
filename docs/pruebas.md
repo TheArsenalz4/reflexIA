@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **159 pruebas en 16 archivos, todas pasan**, sin errores de tipos.
+Al cierre de este documento: **164 pruebas en 17 archivos, todas pasan**, sin errores de tipos.
 
 ---
 
@@ -70,12 +70,17 @@ Al cierre de este documento: **159 pruebas en 16 archivos, todas pasan**, sin er
 | `src/utils/formatGrade.test.ts` | Las notas se muestran con un decimal y coma (por ejemplo, `6,3`). | 5 | CU-08 |
 | `src/services/theoryQuizService.test.ts` | `submitAttempt` guarda la nota de cada intento con el tope del bloque, toma el número de intento del historial y marca el intento que se acaba por tiempo. Rechaza envíos después de aprobar o tras 9 intentos. Corrige el historial guardado antes de las reglas nuevas. Hoy prueba el almacenamiento local; cambiará con F-5. | 12 | CU-08 |
 
+### Biblioteca de innovaciones (HU-07)
+
+| Archivo | Qué prueba | Pruebas | Tarea |
+|---|---|---|---|
+| `src/views/innovations/InnovationsView.test.tsx` | Con `fetch` simulado: muestra los casos publicados que devuelve la API, filtra por categoría, abre el detalle con los pasos en orden, avisa si no hay casos y permite reintentar si la API falla. | 5 | P-5 |
+
 ### Pendientes
 
 | Archivo | Qué debe probar | Responsable | Depende de |
 |---|---|---|---|
 | `src/views/theory-verification/TheoryQuizView.test.tsx` | Con `fetch` simulado, muestra las preguntas y, al enviar, la nota que devolvió la API. | Estudiante 3 (P-3) | F-5 |
-| `src/views/innovations/InnovationsView.test.tsx` | Muestra las innovaciones que devuelve la API y filtra por categoría. | Estudiante 4 (P-5) | F-8 |
 
 Al terminar cada una, muevan su fila a la sección que corresponde y actualicen el total.
 

@@ -58,7 +58,7 @@ Un superusuario que no esté en la whitelist no puede entrar a la aplicación, p
 
 Terminada: el proyecto ya no usa Firebase ni Cloud Firestore. Quedan
 pendientes en el backend la estructura configurable de talleres (oculta) y la
-publicación de innovaciones (la biblioteca muestra solo ejemplos), ambas en B-9.
+publicación de trabajos en la biblioteca de innovaciones, ambas en B-9.
 
 ## Pendientes
 
