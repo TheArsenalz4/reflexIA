@@ -161,6 +161,16 @@ export const INCIDENT_STEPS: IncidentStepInfo[] = [
   },
 ];
 
+/**
+ * Campos del relato que pide un taller, en orden. La Ficha del Taller 1 no
+ * tiene paso de contexto: ese campo se guarda vacío y no se exige ni se evalúa.
+ */
+export function getNarrativeSteps(workshopId: string): IncidentStepInfo[] {
+  return workshopId === 'workshop-1'
+    ? INCIDENT_STEPS.filter((step) => step.id !== 'context')
+    : INCIDENT_STEPS;
+}
+
 // ─────────────────────────────────────────────
 // Borrador del incidente
 // ─────────────────────────────────────────────
@@ -339,29 +349,19 @@ export const DEFAULT_WORKSHOP_CONFIG: WorkshopConfig = {
 };
 
 // ─────────────────────────────────────────────
-// Referencias bibliográficas (sidebar)
+// Marco teórico (sidebar)
 // ─────────────────────────────────────────────
 
 /**
- * Referencia bibliográfica mostrada en el TheoryReferenceSidebar.
- *
- * Las referencias se filtran según el paso actual del formulario,
- * mostrando solo las pertinentes (AI_GUIDELINES §7: "referencias
- * bibliográficas y marco teórico visibles en pantalla").
+ * Marco teórico de un taller, mostrado en el TheoryReferenceSidebar
+ * (AI_GUIDELINES §7: "referencias bibliográficas y marco teórico visibles
+ * en pantalla").
  */
-export interface TheoryReference {
-  /** Identificador único de la referencia. */
-  id: string;
-  /** Autor(es) de la referencia. */
-  author: string;
-  /** Título de la obra o artículo. */
-  title: string;
-  /** Año de publicación. */
-  year: number;
-  /** Extracto o cita relevante (en español). */
-  excerpt: string;
-  /** Pasos del formulario para los cuales esta referencia es pertinente. */
-  relevantSteps: IncidentStep[];
+export interface WorkshopTheory {
+  /** Párrafos del marco teórico, en orden. */
+  paragraphs: string[];
+  /** Lecturas sugeridas para el taller, en formato APA. */
+  readings: string[];
 }
 
 // ─────────────────────────────────────────────

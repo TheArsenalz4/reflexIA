@@ -73,7 +73,64 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 - **Descartar** un borrador vacía los textos: el estudiante no puede eliminar reflexiones.
 - **Plantilla:** el estudiante recibe siempre la plantilla por defecto; la configuración docente llega con B-9.
 - Los borradores antiguos guardados en el navegador no se migran.
+- **Formularios por taller:** las preguntas que no son del relato van en `answers`,
+  así que en los talleres 2 a 4 **ninguna respuesta llega todavía al backend**
+  (pendiente de B-10).
 - **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
+
+## Marco teórico por taller (30-11-2026)
+
+Reemplaza lo que más abajo dice sobre las referencias por paso. El panel lateral
+muestra ahora el **marco teórico del taller** y sus **lecturas sugeridas**,
+copiados de los documentos de la profesora
+(`views/critical-incidents/data/workshopTheory.ts`, método
+`criticalIncidentService.getTheory`). Las referencias provisionales se quitaron.
+
+- **Pantalla ancha:** columna a la derecha del asistente. No queda fija al hacer
+  scroll porque el `<main>` del layout tiene su propio overflow.
+- **Celular y tableta:** al final de la página, plegable.
+
+## Ficha del incidente en el Taller 1 (30-11-2026)
+
+El Taller 1 tiene formulario propio (`views/critical-incidents/data/workshopForms.ts`).
+La pantalla muestra el **Objetivo** y la **Actividad** de su documento. El
+**Producto** no se repite aparte: sus seis preguntas son los pasos del
+asistente.
+
+| Paso | Se guarda en |
+|---|---|
+| ¿Qué ocurrió? | `description` |
+| ¿Quiénes participaron? | `actors` |
+| ¿Por qué fue significativo? | `relevance` |
+| Emociones, estudiantes y banco de prompts | `answers` (`guiding-4` a `guiding-6`) |
+
+- El Taller 1 no pide contexto: `context` se guarda vacío y no se exige ni se
+  evalúa (`getNarrativeSteps` en `models/criticalIncident.ts`). Si un borrador
+  anterior tenía contexto, al abrirlo se agrega al comienzo de "¿Qué ocurrió?".
+- "El Impulso" evalúa esos tres campos, y se puede pedir recién con los seis
+  pasos completos (la revisión de datos sensibles está en el último).
+- La rúbrica (6 criterios de 1 a 4) y su escala de notas **todavía no** están
+  cargadas: la nota sugerida sigue saliendo de los criterios genéricos.
+- Con más de 4 pasos, la barra solo muestra los números; el título del paso
+  actual se lee en el formulario.
+- La configuración docente de preguntas no afecta a ningún taller en modo texto.
+
+## Formularios de los talleres 2 a 4 (30-11-2026)
+
+Siguen la misma lógica: objetivo y actividad arriba, y los pasos salen del
+producto de cada documento. No usan los campos del relato: todo se guarda en
+`answers` (desde `guiding-4`).
+
+| Taller | Pasos |
+|---|---|
+| 2 | Las 10 filas de la matriz de análisis de contradicciones. |
+| 3 | Mapa conceptual (como texto), 3 aportes de pares, reflexión final y banco de prompts. |
+| 4 | Las 8 secciones del diseño de intervención (DIPT), incluida la matriz de transformación. |
+
+- "El Impulso" no está disponible en estos talleres: necesita sus rúbricas.
+- Un borrador anterior hecho con los cuatro campos genéricos se agrega al
+  primer paso para no perderlo.
+- En celular, los números de los pasos pasan a una segunda fila si no caben.
 
 ## Registro de cambios por etapa
 

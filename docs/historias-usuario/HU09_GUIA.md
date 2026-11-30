@@ -104,6 +104,10 @@ Las reglas deben desplegarse en Firebase para habilitar la persistencia:
 firebase deploy --only firestore:rules
 ```
 
+> **Marco teórico (30-11-2026).** La sección "theory-framework" se muestra en una
+> columna a la derecha. El docente puede desactivarla, pero su posición en el
+> orden de secciones ya no la mueve.
+
 ## Integración con el asistente del estudiante
 
 Al entrar a `/estudiante/talleres/:workshopId`, HU-03 carga la configuración del

@@ -8,6 +8,8 @@ import type { WorkshopFormStep } from '../../../models/criticalIncident'
    Sin estado propio (R5). El Textarea vive aquí por
    ahora; se moverá a components/ cuando otro feature
    lo necesite (R2).
+   El cuadro de texto toma su nombre del título del paso,
+   para no mostrar la pregunta dos veces.
    El error no depende solo del color: lleva ícono y texto.
    ------------------------------------------------ */
 
@@ -29,12 +31,13 @@ export default function IncidentStepForm({
   error,
 }: IncidentStepFormProps) {
   const fieldId = `incident-${step.id}`
+  const titleId = `${fieldId}-title`
   const hintId = `${fieldId}-hint`
   const errorId = `${fieldId}-error`
 
   return (
     <section
-      aria-labelledby={`${fieldId}-title`}
+      aria-labelledby={titleId}
       className="rounded-xl border border-border bg-surface p-4 md:p-6 space-y-4"
     >
       <div className="space-y-1">
@@ -42,7 +45,7 @@ export default function IncidentStepForm({
           Paso {step.order} de {totalSteps}
         </p>
         <h2
-          id={`${fieldId}-title`}
+          id={titleId}
           className="font-heading font-semibold text-xl text-texto"
         >
           {step.title}
@@ -53,11 +56,9 @@ export default function IncidentStepForm({
       </div>
 
       <div>
-        <label htmlFor={fieldId} className="block text-sm font-medium text-texto mb-1">
-          {step.title} <span className="text-texto/60">(obligatorio)</span>
-        </label>
         <textarea
           id={fieldId}
+          aria-labelledby={titleId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={step.placeholder}
