@@ -22,6 +22,22 @@ interface Call {
 
 let calls: Call[] = [];
 let reflections: Record<string, unknown>[] = [];
+let feedbacks: Record<string, unknown>[] = [];
+let maxAttempts = 3;
+
+/** Un impulso como lo entrega la API a un estudiante. */
+function feedback(numero: number, extra: Record<string, unknown> = {}) {
+  return {
+    id: 90 + numero,
+    reflexion: 5,
+    propuesta_ia: `Comentario ${numero}`,
+    detalle_ia: { pistas: [{ id: 'p1', paso: 'actores', mensaje: '¿Quién influyó?' }] },
+    relato: { contexto: 'Aula' },
+    numero_intento: numero,
+    fecha: '2026-11-30T11:00:00-03:00',
+    ...extra,
+  };
+}
 
 /** Una reflexión como la entrega la API. */
 function reflection(extra: Record<string, unknown> = {}) {
@@ -32,6 +48,7 @@ function reflection(extra: Record<string, unknown> = {}) {
     descripcion: '',
     actores: '',
     relevancia: '',
+    intentos_usados: 0,
     fecha_actualizacion: '2026-11-30T10:00:00-03:00',
     ...extra,
   };
@@ -44,9 +61,17 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   calls.push({ method, path, body });
 
   let data: unknown = reflections;
-  if (path === '/talleres/') data = [{ id: 11, numero: 1 }];
+  if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: maxAttempts }];
+  if (path === '/retroalimentaciones/') data = feedbacks;
   if (method === 'POST') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
+  if (path.endsWith('/impulsos/')) {
+    data = {
+      retroalimentacion: feedback(1, { propuesta_ia: body.propuesta_ia }),
+      intentos_usados: 1,
+      intentos_maximos: maxAttempts,
+    };
+  }
   return { ok: true, status: method === 'POST' ? 201 : 200, json: async () => data };
 });
 globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -70,6 +95,8 @@ beforeEach(() => {
   setCurrentUser({ uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana' });
   calls = [];
   reflections = [];
+  feedbacks = [];
+  maxAttempts = 3;
 });
 
 describe('borradores contra la API', () => {
@@ -142,5 +169,53 @@ describe('borradores contra la API', () => {
 
     expect(workshops[0].status).toBe('in-progress');
     expect(workshops[1].status).toBe('locked');
+  });
+});
+
+describe('impulsos contra la API', () => {
+  const LONG = 'Texto suficientemente largo para poder pedir un impulso a la inteligencia.';
+  const REQUEST = {
+    workshopId: 'workshop-1',
+    context: LONG,
+    description: LONG,
+    actors: LONG,
+    relevance: LONG,
+  };
+
+  it('guarda el impulso completo y devuelve los intentos del servidor', async () => {
+    reflections = [reflection({ contexto: LONG })];
+
+    const { attempt, workshop } = await criticalIncidentService.requestImpulse(REQUEST);
+
+    const post = writes().find((call) => call.path === '/reflexiones/5/impulsos/')!;
+    expect(post.body).toMatchObject({
+      propuesta_ia: expect.any(String),
+      detalle_ia: { pistas: expect.any(Array), nota_sugerida: expect.any(Number) },
+    });
+    // Primero se aseguran los textos y después se pide el impulso.
+    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST']);
+    expect(attempt.attemptNumber).toBe(1);
+    expect(workshop.attemptsUsed).toBe(1);
+  }, 10_000);
+
+  it('no pide el impulso si ya no quedan intentos', async () => {
+    maxAttempts = 2;
+    reflections = [reflection({ contexto: LONG, intentos_usados: 2 })];
+
+    await expect(criticalIncidentService.requestImpulse(REQUEST)).rejects.toThrow(
+      'Ya usaste los 2 intentos',
+    );
+    expect(writes()).toEqual([]);
+  });
+
+  it('arma el historial con los impulsos de la reflexión, en orden', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [feedback(2), feedback(1), feedback(1, { id: 99, reflexion: 8 })];
+
+    const attempts = await criticalIncidentService.getAttempts('workshop-1');
+
+    expect(attempts.map((a) => a.attemptNumber)).toEqual([1, 2]);
+    expect(attempts[0].feedback?.hints[0]).toMatchObject({ step: 'actors' });
+    expect(attempts[0].content.context).toBe('Aula');
   });
 });
