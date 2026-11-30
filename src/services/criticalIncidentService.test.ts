@@ -24,6 +24,8 @@ let calls: Call[] = [];
 let reflections: Record<string, unknown>[] = [];
 let feedbacks: Record<string, unknown>[] = [];
 let maxAttempts = 3;
+/** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
+let storesAnswers = true;
 
 /** Un impulso como lo entrega la API a un estudiante. */
 function feedback(numero: number, extra: Record<string, unknown> = {}) {
@@ -48,6 +50,7 @@ function reflection(extra: Record<string, unknown> = {}) {
     descripcion: '',
     actores: '',
     relevancia: '',
+    respuestas: {},
     intentos_usados: 0,
     fecha_actualizacion: '2026-11-30T10:00:00-03:00',
     ...extra,
@@ -72,7 +75,11 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
       intentos_maximos: maxAttempts,
     };
   }
-  return { ok: true, status: method === 'POST' ? 201 : 200, json: async () => data };
+  // Al pasar por JSON, un campo `undefined` desaparece de la respuesta.
+  const json = JSON.stringify(data, (key, value) =>
+    key === 'respuestas' && !storesAnswers ? undefined : value,
+  );
+  return { ok: true, status: method === 'POST' ? 201 : 200, json: async () => JSON.parse(json) };
 });
 globalThis.fetch = fetchMock as unknown as typeof fetch;
 
@@ -97,6 +104,7 @@ beforeEach(() => {
   reflections = [];
   feedbacks = [];
   maxAttempts = 3;
+  storesAnswers = true;
 });
 
 describe('borradores contra la API', () => {
@@ -157,7 +165,7 @@ describe('borradores contra la API', () => {
       {
         method: 'PATCH',
         path: '/reflexiones/5/',
-        body: { contexto: '', descripcion: '', actores: '', relevancia: '' },
+        body: { contexto: '', descripcion: '', actores: '', relevancia: '', respuestas: {} },
       },
     ]);
   });
@@ -169,6 +177,70 @@ describe('borradores contra la API', () => {
 
     expect(workshops[0].status).toBe('in-progress');
     expect(workshops[1].status).toBe('locked');
+  });
+});
+
+describe('respuestas de los formularios y envío (B-10)', () => {
+  const ANSWERS = { 'guiding-4': 'Lo que planifiqué' };
+  const WITH_ANSWERS = { ...DRAFT, answers: ANSWERS };
+
+  /** Copia local del borrador del taller 1. */
+  const localDraft = () =>
+    JSON.parse(localStorage.getItem('reflexia_incident_drafts:ana@ucen.cl')!)['workshop-1'];
+
+  it('las envía al servidor y deja de guardarlas en el navegador', async () => {
+    const draft = await criticalIncidentService.saveDraft(WITH_ANSWERS);
+
+    expect(writes()[0].body).toMatchObject({ respuestas: ANSWERS });
+    expect(draft.answers).toEqual(ANSWERS);
+    expect(localDraft().answers).toBeUndefined();
+  });
+
+  it('las conserva en el navegador si el servidor no las guarda', async () => {
+    storesAnswers = false;
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await criticalIncidentService.saveDraft(WITH_ANSWERS);
+
+    expect(localDraft().answers).toEqual(ANSWERS);
+    expect((await criticalIncidentService.getDraft('workshop-1'))?.answers).toEqual(ANSWERS);
+  });
+
+  it('recupera las respuestas del servidor aunque no haya copia local', async () => {
+    reflections = [reflection({ respuestas: ANSWERS })];
+
+    const draft = await criticalIncidentService.getDraft('workshop-1');
+
+    expect(draft?.answers).toEqual(ANSWERS);
+  });
+
+  it('marca el taller en curso aunque solo tenga respuestas', async () => {
+    reflections = [reflection({ respuestas: ANSWERS })];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0].status).toBe('in-progress');
+  });
+
+  it('enviar guarda lo escrito y después marca la reflexión como enviada', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await criticalIncidentService.submitWork(WITH_ANSWERS);
+
+    expect(writes().map((call) => call.body)).toEqual([
+      expect.objectContaining({ respuestas: ANSWERS }),
+      { estado: 'submitted' },
+    ]);
+  });
+
+  it('no envía el trabajo si el servidor no puede guardar las respuestas', async () => {
+    storesAnswers = false;
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await expect(criticalIncidentService.submitWork(WITH_ANSWERS)).rejects.toThrow(
+      'todavía no puede recibir',
+    );
+    expect(writes().some((call) => call.body?.estado === 'submitted')).toBe(false);
   });
 });
 
