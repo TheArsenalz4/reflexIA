@@ -30,10 +30,10 @@ Actualizado el 27 de noviembre de 2026.
 | CAM-01 y CAM-02 (pasos del ciclo) | ✅ Implementado con otro texto | `LandingPage.tsx`: el ciclo es Identificar → Analizar → Teorizar → Transformar, según el documento de la profesora recibido el 30-11-2026. | Confirmar las descripciones. |
 | CAM-03 y CAM-04 (principios) | ✅ Implementado | `LandingPage.tsx` | La retroalimentación entre pares no existe todavía (CAM-22). |
 | CAM-12 (títulos de los talleres) | ✅ Implementado | `WORKSHOP_DEFINITIONS` en `criticalIncidentService.ts`, con los títulos de los documentos recibidos el 30-11-2026. Difieren de los anotados en la reunión (talleres 2 a 4). | Confirmar los títulos. |
-| CAM-13 y CAM-15 (objetivo y producto) | 🟡 Parcial | Cada taller muestra su objetivo y su producto. | Mostrar el bloque Actividad y construir los formularios propios de cada producto (CAM-14). |
+| CAM-13 y CAM-15 (objetivo y producto) | ✅ Implementado | Cada taller muestra su objetivo y su actividad, y su producto es lo que el estudiante llena en los pasos. | |
 | CAM-19 (marco de referencia a la derecha) | ✅ Implementado | Cada taller muestra el marco teórico de su documento en una columna a la derecha (pantalla ancha); en el celular, plegable al final. Textos en `views/critical-incidents/data/workshopTheory.ts`. | Confirmar: los marcos de los talleres 2, 3 y 4 citan autores que no están en sus lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). |
 | CAM-07 (bibliografía APA) | 🟡 Parcial | Cada taller muestra sus lecturas sugeridas en formato APA. | Mostrar la bibliografía completa en la pantalla del marco teórico. |
-| CAM-14 (pasos propios por taller) | 🟡 Taller 1 | Objetivo y actividad en pantalla, y Ficha del incidente en 6 pasos (`views/critical-incidents/data/workshopForms.ts`): las 5 preguntas y el banco de prompts. | Talleres 2 a 4. El Impulso evalúa solo hecho, actores y relevancia; la rúbrica y la escala aún no se aplican. |
+| CAM-14 (pasos propios por taller) | ✅ Implementado | Formulario propio por taller (`views/critical-incidents/data/workshopForms.ts`): ficha (6 pasos), matriz de contradicciones (10), mapa y aportes de pares (6) y diseño de intervención (8). | El Impulso solo funciona en el Taller 1 y no aplica aún las rúbricas ni sus escalas. |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
 
@@ -54,8 +54,12 @@ en sus documentos.
 | 8 | Ficha: bajo cada pregunta solo aparece el recordatorio de no usar nombres (en el banco de prompts, su enunciado completo): ¿quiere alguna orientación? | Taller 1 |
 | 9 | Ficha: los ejemplos grises de las tres primeras preguntas son del equipo. | Taller 1 |
 | 10 | "El Impulso" revisa solo hecho, actores y relevancia, y se puede pedir recién con los 6 pasos completos. Su rúbrica define los criterios, pero no qué distingue un puntaje 1 de un 4. | Taller 1 |
-| 11 | El Taller 4 no trae escala de notas, y el Taller 2 no tiene criterio de banco de prompts. | Rúbricas |
+| 11 | El Taller 4 no trae escala de notas, y el Taller 2 no tiene criterio de banco de prompts (por eso su formulario no lo pide). | Rúbricas |
 | 12 | Las 30 preguntas no traen explicación de la respuesta, y hoy la aplicación la muestra al terminar. | Cuestionario |
+| 13 | El mapa conceptual del Taller 3 se escribe como texto: la plataforma no recibe imágenes ni archivos. | Taller 3, paso 1 |
+| 14 | Taller 3: su producto no nombra el banco de prompts, pero su rúbrica lo evalúa; el equipo agregó ese paso con el enunciado del Taller 1. | Taller 3, paso 6 |
+| 15 | La matriz de transformación y los "Cambios propuestos" del Taller 4 se llenan como un texto cada uno, no como tabla. | Taller 4, pasos 3 y 7 |
+| 16 | "El Impulso" no está disponible en los talleres 2 a 4 hasta aplicar sus rúbricas. | Talleres 2 a 4 |
 
 ## Decisiones citadas
 

@@ -93,7 +93,24 @@ asistente.
   cargadas: la nota sugerida sigue saliendo de los criterios genéricos.
 - Con más de 4 pasos, la barra solo muestra los números; el título del paso
   actual se lee en el formulario.
-- La configuración docente de preguntas no afecta a este taller.
+- La configuración docente de preguntas no afecta a ningún taller en modo texto.
+
+## Formularios de los talleres 2 a 4 (30-11-2026)
+
+Siguen la misma lógica: objetivo y actividad arriba, y los pasos salen del
+producto de cada documento. No usan los campos del relato: todo se guarda en
+`answers` (desde `guiding-4`).
+
+| Taller | Pasos |
+|---|---|
+| 2 | Las 10 filas de la matriz de análisis de contradicciones. |
+| 3 | Mapa conceptual (como texto), 3 aportes de pares, reflexión final y banco de prompts. |
+| 4 | Las 8 secciones del diseño de intervención (DIPT), incluida la matriz de transformación. |
+
+- "El Impulso" no está disponible en estos talleres: necesita sus rúbricas.
+- Un borrador anterior hecho con los cuatro campos genéricos se agrega al
+  primer paso para no perderlo.
+- En celular, los números de los pasos pasan a una segunda fila si no caben.
 
 ## Registro de cambios por etapa
 
