@@ -20,7 +20,7 @@
 
 import {
   DEFAULT_WORKSHOP_CONFIG,
-  INCIDENT_STEPS,
+  getNarrativeSteps,
   type AIFeedback,
   type AIFeedbackHint,
   type IncidentStep,
@@ -193,10 +193,11 @@ function buildGeneralComment(hintCount: number): string {
  *
  * Fórmula:
  * - Escala chilena: base 1.0, máxima 7.0 (rango de 6.0 puntos).
- * - 12 criterios repartidos en los 4 pasos (0.5 pts por criterio cumplido).
+ * - 3 criterios por cada paso que pide el taller; los 6.0 puntos se reparten
+ *   entre ellos (con 4 pasos, 0.5 por criterio cumplido).
  * - Si un campo no alcanza el mínimo de caracteres, sus criterios quedan en 0.
  */
-function evaluateRubricAndGrade(content: ReflectionContent): {
+function evaluateRubricAndGrade(workshopId: string, content: ReflectionContent): {
   suggestedGrade: number;
   gradeJustification: string;
   rubricBreakdown: RubricCriterionResult[];
@@ -205,21 +206,25 @@ function evaluateRubricAndGrade(content: ReflectionContent): {
   const achievedStrengths: string[] = [];
   const missingAspects: string[] = [];
 
-  for (const info of INCIDENT_STEPS) {
+  const steps = getNarrativeSteps(workshopId);
+  const totalCriteria = steps.reduce((total, step) => total + STEP_RULES[step.id].length, 0);
+  const pointsPerCriterion = 6 / totalCriteria;
+
+  for (const info of steps) {
     const text = content[info.id].trim();
     const isTooShort = text.length < DEFAULT_WORKSHOP_CONFIG.minCharactersPerField;
     const normalized = normalizeText(text);
 
     for (const rule of STEP_RULES[info.id]) {
       const isMet = !isTooShort && rule.patterns.some((pattern) => pattern.test(normalized));
-      const points = isMet ? 0.5 : 0;
+      const points = isMet ? pointsPerCriterion : 0;
       breakdown.push({
         step: info.id,
         key: rule.key,
         label: rule.label,
         isMet,
         points,
-        maxPoints: 0.5,
+        maxPoints: pointsPerCriterion,
       });
 
       if (isMet) {
@@ -231,8 +236,8 @@ function evaluateRubricAndGrade(content: ReflectionContent): {
   }
 
   const metCount = breakdown.filter((item) => item.isMet).length;
-  // Cálculo de nota: 1.0 base + 0.5 por criterio cumplido (máx 7.0)
-  const rawGrade = 1.0 + metCount * 0.5;
+  // Cálculo de nota: 1.0 base más lo que suma cada criterio cumplido (máx 7.0)
+  const rawGrade = 1.0 + metCount * pointsPerCriterion;
   const suggestedGrade = Math.min(7.0, Math.max(1.0, Math.round(rawGrade * 10) / 10));
 
   let performanceCategory = 'Sobresaliente';
@@ -241,17 +246,17 @@ function evaluateRubricAndGrade(content: ReflectionContent): {
 
   const strengthsSummary =
     achievedStrengths.length > 0
-      ? `Aspectos cumplidos (${achievedStrengths.length}/12): ${achievedStrengths.slice(0, 3).join('; ')}${achievedStrengths.length > 3 ? '...' : '.'}`
+      ? `Aspectos cumplidos (${achievedStrengths.length}/${totalCriteria}): ${achievedStrengths.slice(0, 3).join('; ')}${achievedStrengths.length > 3 ? '...' : '.'}`
       : 'No se identificaron criterios suficientes en el relato.';
 
   const missingSummary =
     missingAspects.length > 0
-      ? `Aspectos pendientes (${missingAspects.length}/12): ${missingAspects.slice(0, 3).join('; ')}${missingAspects.length > 3 ? '...' : '.'}`
+      ? `Aspectos pendientes (${missingAspects.length}/${totalCriteria}): ${missingAspects.slice(0, 3).join('; ')}${missingAspects.length > 3 ? '...' : '.'}`
       : 'Cumple con la totalidad de los indicadores previstos en la pauta orientativa.';
 
   const gradeJustification =
     `La IA propone una nota sugerida de ${suggestedGrade.toFixed(1)} (${performanceCategory}) ` +
-    `basada en la detección de ${metCount} de 12 criterios pedagógicos en el relato. ` +
+    `basada en la detección de ${metCount} de ${totalCriteria} criterios pedagógicos en el relato. ` +
     `${strengthsSummary} ${missingSummary} ` +
     `Aviso: Esta nota es solo una estimación orientativa calculada por el sistema. ` +
     `La calificación oficial y definitiva es asignada exclusivamente por el docente guía.`;
@@ -287,12 +292,12 @@ export interface GenerateImpulseInput {
 export function generateImpulse(input: GenerateImpulseInput): AIFeedback {
   const { workshopId, attemptNumber, content, createdAt } = input;
 
-  const hints = INCIDENT_STEPS.flatMap((info) =>
+  const hints = getNarrativeSteps(workshopId).flatMap((info) =>
     buildStepHints(info.id, content[info.id]),
   );
 
   const { suggestedGrade, gradeJustification, rubricBreakdown } =
-    evaluateRubricAndGrade(content);
+    evaluateRubricAndGrade(workshopId, content);
 
   return {
     id: `${workshopId}-impulse-${attemptNumber}`,

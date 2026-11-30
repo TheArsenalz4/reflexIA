@@ -25,7 +25,7 @@ import type {
   IncidentStepInfo,
   WorkshopAttempt,
 } from '../../../models/criticalIncident';
-import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../../../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../../../models/criticalIncident';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
 import type { StepValues } from './useIncidentWizard';
 
@@ -84,7 +84,7 @@ export interface UseImpulseReturn {
   /** Muestra el impulso de otro intento. */
   viewAttempt: (attemptNumber: number) => void;
 
-  /** Los cuatro pasos del relato, con los títulos que ve el estudiante. */
+  /** Pasos del relato que pide el taller, con los títulos que ve el estudiante. */
   narrativeSteps: IncidentStepInfo[];
   /** Pasos que no llegan al mínimo de caracteres. */
   shortSteps: IncidentStepInfo[];
@@ -194,7 +194,7 @@ export function useImpulse({
   const viewedFeedback = viewedAttempt?.feedback ?? null;
 
   // Pasos que aún no alcanzan el mínimo de caracteres.
-  const narrativeSteps = INCIDENT_STEPS.map((step) => ({
+  const narrativeSteps = getNarrativeSteps(workshopId).map((step) => ({
     ...step,
     title: stepTitles?.[step.id] ?? step.title,
   }));

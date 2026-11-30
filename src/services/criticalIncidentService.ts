@@ -36,7 +36,7 @@ import type {
   FetchWorkshopsResponse,
 } from '../models/criticalIncident';
 
-import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../models/criticalIncident';
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { getUserStorageKey, readUserStorage, writeUserStorage } from '../utils/userStorage';
@@ -197,11 +197,11 @@ function simulateImpulseLatency(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, IMPULSE_LATENCY_MS));
 }
 
-/** Exige que cada paso tenga el mínimo de caracteres para pedir un impulso. */
-function assertImpulseContent(content: Record<IncidentStep, string>): void {
+/** Exige que cada paso del taller tenga el mínimo de caracteres para pedir un impulso. */
+function assertImpulseContent(workshopId: string, content: Record<IncidentStep, string>): void {
   const { minCharactersPerField } = DEFAULT_WORKSHOP_CONFIG;
 
-  INCIDENT_STEPS.forEach((step) => {
+  getNarrativeSteps(workshopId).forEach((step) => {
     if (content[step.id].trim().length < minCharactersPerField) {
       throw new Error(
         `El paso "${step.title}" necesita al menos ${minCharactersPerField} caracteres ` +
@@ -405,7 +405,7 @@ export const criticalIncidentService = {
       actors: payload.actors,
       relevance: payload.relevance,
     };
-    assertImpulseContent(content);
+    assertImpulseContent(workshopId, content);
 
     if (!getUserStorageKey(STORAGE_KEYS.ATTEMPTS)) {
       throw new Error(
