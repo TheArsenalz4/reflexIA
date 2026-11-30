@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { ArrowLeft, ArrowRight, Lock, Save, Shield } from 'lucide-react'
 
 import Button from '../../../components/Button'
-import { INCIDENT_STEPS } from '../../../models/criticalIncident'
 import { useIncidentWizard } from '../hooks/useIncidentWizard'
 import { useTheoryReferences } from '../hooks/useTheoryReferences'
 import { useSensitiveDataDetector } from '../hooks/useSensitiveDataDetector'
@@ -25,10 +24,13 @@ import ConfiguredIncidentStepForm from './ConfiguredIncidentStepForm'
    por lo que no carga datos mientras el acceso está
    bloqueado.
 
-   Distribución: en pantallas anchas (xl) el formulario
-   va a la izquierda y las referencias a la derecha, fijas
-   al hacer scroll. En el resto, una sola columna con las
-   referencias plegables justo debajo del formulario.
+   Distribución: en pantallas anchas (xl) las secciones
+   del taller van a la izquierda, en el orden que
+   configuró el docente, y el marco teórico a la derecha
+   (no queda fijo: el <main> del layout tiene su propio
+   overflow y "sticky" no funciona ahí). En el resto, una
+   sola columna con el marco teórico al final, plegable.
+   Si el docente desactiva esa sección, no aparece.
    ------------------------------------------------ */
 
 interface IncidentWizardProps {
@@ -82,14 +84,12 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     .sort((a, b) => a.order - b.order)
   const enabledSections = new Set(orderedSections.map((section) => section.id))
   const supportsSensitiveCheck = evaluationType === 'text' || openEndedQuestions.length > 0
-  const referenceStep = INCIDENT_STEPS.find((step) => step.id === wizard.currentStep.id)
-    ?? INCIDENT_STEPS[Math.min(wizard.currentIndex, INCIDENT_STEPS.length - 1)]
   const {
-    references,
-    isLoading: isLoadingReferences,
-    error: referencesError,
-    retry: retryReferences,
-  } = useTheoryReferences(referenceStep.id)
+    theory,
+    isLoading: isLoadingTheory,
+    error: theoryError,
+    retry: retryTheory,
+  } = useTheoryReferences(workshopId)
 
   // Limpia los resultados de detección sensible al cambiar de taller
   useEffect(() => {
@@ -149,15 +149,24 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     )
   }
 
+  const showTheory = enabledSections.has('theory-framework')
+
   return (
-    <div className="space-y-6">
+    <div
+      className={
+        showTheory
+          ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_clamp(20rem,26vw,30rem)] xl:items-start'
+          : 'grid gap-6'
+      }
+    >
+      <div className="min-w-0 space-y-6">
       {orderedSections.length === 0 && (
         <p className="rounded-xl border border-border bg-surface p-5 text-texto/70">
           El docente desactivó todas las secciones de este taller. Contacta a tu docente guía.
         </p>
       )}
 
-      {orderedSections.map((setting) => {
+      {orderedSections.filter((setting) => setting.id !== 'theory-framework').map((setting) => {
         switch (setting.id) {
           case 'objectives-context':
             return (
@@ -268,21 +277,6 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                 )}
               </section>
             )
-          case 'theory-framework':
-            return (
-              <section key={setting.id} className="space-y-3 xl:max-w-2xl">
-                <h2 className="font-heading font-semibold text-texto">
-                  Marco teórico con lecturas que ayudarán a resolver el taller
-                </h2>
-                <TheoryReferenceSidebar
-                  stepTitle={referenceStep.title}
-                  references={references}
-                  isLoading={isLoadingReferences}
-                  error={referencesError}
-                  onRetry={retryReferences}
-                />
-              </section>
-            )
           case 'peer-feedback':
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
@@ -341,6 +335,18 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
             return wizard.discardDraft()
           }}
         />
+      )}
+      </div>
+
+      {showTheory && (
+        <div className="min-w-0">
+          <TheoryReferenceSidebar
+            theory={theory}
+            isLoading={isLoadingTheory}
+            error={theoryError}
+            onRetry={retryTheory}
+          />
+        </div>
       )}
     </div>
   )

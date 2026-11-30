@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 import Button from '../../../components/Button'
-import type { TheoryReference } from '../../../models/criticalIncident'
+import type { WorkshopTheory } from '../../../models/criticalIncident'
 
 /* ------------------------------------------------
-   TheoryReferenceSidebar — marco de referencia (RF-03)
-   Panel con las referencias bibliográficas pertinentes
-   al paso actual, visibles mientras el estudiante escribe.
+   TheoryReferenceSidebar — marco teórico (RF-03)
+   Panel con el marco teórico del taller y sus lecturas
+   sugeridas, visibles mientras el estudiante escribe.
    Pantalla ancha (desde 1280 px): siempre visible, como
-   columna lateral. Móvil y tablet (360 px en adelante):
-   plegable, cerrado por defecto para no empujar el formulario.
+   columna a la derecha. Móvil y tablet (360 px en
+   adelante): plegable, cerrado por defecto para no
+   alargar la página.
    El breakpoint es xl porque el menú lateral de la app ya
    ocupa 240 px y a 1024 px el formulario quedaría muy angosto.
    Sin lógica propia (R5): solo el estado del pliegue.
@@ -18,9 +19,8 @@ import type { TheoryReference } from '../../../models/criticalIncident'
    ------------------------------------------------ */
 
 interface TheoryReferenceSidebarProps {
-  /** Título del paso actual, para contextualizar las lecturas. */
-  stepTitle: string
-  references: TheoryReference[]
+  /** Marco teórico del taller (null si no hay). */
+  theory: WorkshopTheory | null
   isLoading: boolean
   /** Mensaje de error (null si no hay error). */
   error: string | null
@@ -30,16 +30,15 @@ interface TheoryReferenceSidebarProps {
 const PANEL_ID = 'theory-reference-panel'
 
 export default function TheoryReferenceSidebar({
-  stepTitle,
-  references,
+  theory,
   isLoading,
   error,
   onRetry,
 }: TheoryReferenceSidebarProps) {
-  // En pantallas angostas las referencias se pliegan; esto indica si están abiertas.
+  // En pantallas angostas el panel se pliega; esto indica si está abierto.
   const [isOpen, setIsOpen] = useState(false)
 
-  /** Dibuja el contenido según el estado: carga, error, vacío o la lista de referencias. */
+  /** Dibuja el contenido según el estado: carga, error, vacío o el marco teórico. */
   function renderContent() {
     /* ---- Estado de carga ---- */
     if (isLoading) {
@@ -48,7 +47,7 @@ export default function TheoryReferenceSidebar({
           className="space-y-3"
           role="status"
           aria-busy="true"
-          aria-label="Cargando referencias"
+          aria-label="Cargando marco teórico"
         >
           <div className="h-24 rounded-lg bg-border/50 animate-pulse" />
           <div className="h-24 rounded-lg bg-border/50 animate-pulse" />
@@ -69,37 +68,41 @@ export default function TheoryReferenceSidebar({
     }
 
     /* ---- Estado vacío ---- */
-    if (references.length === 0) {
-      return (
-        <p className="text-texto/70">
-          Por ahora no hay referencias para este paso.
-        </p>
-      )
+    if (!theory) {
+      return <p className="text-texto/70">Este taller todavía no tiene marco teórico.</p>
     }
 
     return (
-      <ul className="space-y-3">
-        {references.map((reference) => (
-          <li
-            key={reference.id}
-            className="rounded-lg border border-border bg-bg p-3 space-y-1"
-          >
-            <p className="font-heading font-semibold text-texto">
-              {reference.title}
+      <>
+        <div className="space-y-3">
+          {theory.paragraphs.map((paragraph) => (
+            <p key={paragraph} className="text-base leading-relaxed text-texto/80">
+              {paragraph}
             </p>
-            <p className="text-sm text-texto/60">
-              {reference.author} ({reference.year})
-            </p>
-            <p className="text-texto/80 leading-relaxed">{reference.excerpt}</p>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="font-heading font-semibold text-texto">Lecturas sugeridas</h3>
+          <ul className="space-y-2">
+            {theory.readings.map((reading) => (
+              <li
+                key={reading}
+                // break-words: las direcciones DOI son largas y no deben salirse.
+                className="break-words rounded-lg border border-border bg-bg p-3 text-sm leading-relaxed text-texto/80"
+              >
+                {reading}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </>
     )
   }
 
   return (
     <aside
-      aria-label="Marco de referencia"
+      aria-label="Marco teórico"
       className="rounded-xl border border-border bg-surface"
     >
       {/* Botón de pliegue: solo en móvil y tablet */}
@@ -112,7 +115,7 @@ export default function TheoryReferenceSidebar({
           aria-controls={PANEL_ID}
         >
           <span className="flex-1 text-left font-heading font-semibold">
-            Marco de referencia
+            Marco teórico
           </span>
           <ChevronDown
             size={20}
@@ -129,14 +132,9 @@ export default function TheoryReferenceSidebar({
           space-y-4 border-t border-border p-4 md:p-5 xl:border-t-0
         `}
       >
-        <div className="space-y-1">
-          <h2 className="hidden font-heading font-semibold text-lg text-texto xl:block">
-            Marco de referencia
-          </h2>
-          <p className="text-sm text-texto/60">
-            Lecturas que te ayudan a analizar este paso: {stepTitle}.
-          </p>
-        </div>
+        <h2 className="hidden font-heading font-semibold text-lg text-texto xl:block">
+          Marco teórico
+        </h2>
 
         {renderContent()}
       </div>

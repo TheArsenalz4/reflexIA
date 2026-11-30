@@ -7,7 +7,7 @@
  * Responsabilidades:
  * - Listar los 4 talleres con su estado en el flujo lineal.
  * - Leer, guardar y descartar el borrador de un taller.
- * - Entregar las referencias bibliográficas del panel lateral.
+ * - Entregar el marco teórico de cada taller (panel lateral).
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
  * - Simular el resultado de un taller (solo mock; ver `simulateWorkshopResult`).
  *
@@ -29,7 +29,7 @@ import type {
   WorkshopAttempt,
   IncidentDraft,
   IncidentStep,
-  TheoryReference,
+  WorkshopTheory,
   SaveDraftPayload,
   SubmitWorkshopPayload,
   SubmitWorkshopResponse,
@@ -37,6 +37,7 @@ import type {
 } from '../models/criticalIncident';
 
 import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../models/criticalIncident';
+import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { getUserStorageKey, readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { studentProgressService } from './studentProgressService';
@@ -124,62 +125,6 @@ const WORKSHOP_DEFINITIONS: Pick<
       'de la práctica, con el propósito de mejorar la toma de decisiones ' +
       'pedagógicas y fortalecer el desarrollo profesional docente.',
     deadline: '2026-11-05',
-  },
-];
-
-// ─────────────────────────────────────────────
-// Referencias bibliográficas (mock)
-// ─────────────────────────────────────────────
-// [POR DEFINIR] Parafraseos provisionales, NO citas textuales.
-// Validar autoría, año y contenido con la profesora guía antes de
-// mostrarlos a estudiantes. La metodología R5 queda pendiente de
-// incorporar (prototipo inicial).
-// TODO: Reemplazar por endpoint GET /api/critical-incidents/references.
-
-const REFERENCES: TheoryReference[] = [
-  {
-    id: 'ref-tripp',
-    author: 'David Tripp',
-    title: 'Critical Incidents in Teaching: Developing Professional Judgement',
-    year: 1993,
-    excerpt:
-      'Un incidente no es crítico por sí mismo: se vuelve crítico por el ' +
-      'significado que le damos al analizarlo. Suelen ser hechos cotidianos ' +
-      'que revelan motivos y estructuras de fondo de la práctica.',
-    relevantSteps: ['context', 'description', 'actors', 'relevance'],
-  },
-  {
-    id: 'ref-dewey',
-    author: 'John Dewey',
-    title: 'Cómo pensamos',
-    year: 1933,
-    excerpt:
-      'El pensamiento reflexivo parte de una situación que genera duda o ' +
-      'perplejidad y exige examinar con cuidado las propias creencias a la ' +
-      'luz de los fundamentos que las sustentan.',
-    relevantSteps: ['context', 'description', 'relevance'],
-  },
-  {
-    id: 'ref-schon',
-    author: 'Donald A. Schön',
-    title: 'The Reflective Practitioner: How Professionals Think in Action',
-    year: 1983,
-    excerpt:
-      'Distingue la reflexión en la acción, mientras ocurre la situación, ' +
-      'de la reflexión sobre la acción, que revisa lo vivido después para ' +
-      'reconstruir la propia práctica.',
-    relevantSteps: ['actors', 'relevance'],
-  },
-  {
-    id: 'ref-van-manen',
-    author: 'Max van Manen',
-    title: 'Linking ways of knowing with ways of being practical',
-    year: 1977,
-    excerpt:
-      'Propone tres niveles de reflexión: técnico (eficacia de los medios), ' +
-      'práctico (sentido de los fines y supuestos) y crítico (implicancias ' +
-      'éticas y sociales).',
-    relevantSteps: ['relevance'],
   },
 ];
 
@@ -422,17 +367,12 @@ export const criticalIncidentService = {
   },
 
   /**
-   * Obtiene las referencias bibliográficas pertinentes a un paso
-   * del formulario (panel lateral `TheoryReferenceSidebar`).
-   *
-   * Mock: filtra el arreglo local.
-   * Producción: GET /api/critical-incidents/references?step=
+   * Obtiene el marco teórico y las lecturas sugeridas de un taller (panel
+   * lateral `TheoryReferenceSidebar`). Salen de los documentos de la profesora.
    */
-  async getReferences(step: IncidentStep): Promise<TheoryReference[]> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.get<TheoryReference[]>('/api/critical-incidents/references', { params: { step } });
-
-    return REFERENCES.filter((ref) => ref.relevantSteps.includes(step));
+  async getTheory(workshopId: string): Promise<WorkshopTheory> {
+    assertWorkshopExists(workshopId);
+    return WORKSHOP_THEORY[workshopId];
   },
 
   /**
