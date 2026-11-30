@@ -31,6 +31,8 @@ Actualizado el 27 de noviembre de 2026.
 | CAM-03 y CAM-04 (principios) | ✅ Implementado | `LandingPage.tsx` | La retroalimentación entre pares no existe todavía (CAM-22). |
 | CAM-12 (títulos de los talleres) | ✅ Implementado | `WORKSHOP_DEFINITIONS` en `criticalIncidentService.ts`, con los títulos de los documentos recibidos el 30-11-2026. Difieren de los anotados en la reunión (talleres 2 a 4). | Confirmar los títulos. |
 | CAM-13 y CAM-15 (objetivo y producto) | 🟡 Parcial | Cada taller muestra su objetivo y su producto. | Mostrar el bloque Actividad y construir los formularios propios de cada producto (CAM-14). |
+| CAM-19 (marco de referencia a la derecha) | ✅ Implementado | Cada taller muestra el marco teórico de su documento en una columna a la derecha (pantalla ancha); en el celular, plegable al final. Textos en `views/critical-incidents/data/workshopTheory.ts`. | Confirmar: los marcos de los talleres 2, 3 y 4 citan autores que no están en sus lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). |
+| CAM-07 (bibliografía APA) | 🟡 Parcial | Cada taller muestra sus lecturas sugeridas en formato APA. | Mostrar la bibliografía completa en la pantalla del marco teórico. |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
 

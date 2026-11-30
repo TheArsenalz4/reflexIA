@@ -58,6 +58,18 @@ src/
 
 ---
 
+## Marco teórico por taller (30-11-2026)
+
+Reemplaza lo que más abajo dice sobre las referencias por paso. El panel lateral
+muestra ahora el **marco teórico del taller** y sus **lecturas sugeridas**,
+copiados de los documentos de la profesora
+(`views/critical-incidents/data/workshopTheory.ts`, método
+`criticalIncidentService.getTheory`). Las referencias provisionales se quitaron.
+
+- **Pantalla ancha:** columna a la derecha del asistente. No queda fija al hacer
+  scroll porque el `<main>` del layout tiene su propio overflow.
+- **Celular y tableta:** al final de la página, plegable.
+
 ## Registro de cambios por etapa
 
 ### Etapa 1 — Modelos e interfaces TypeScript
