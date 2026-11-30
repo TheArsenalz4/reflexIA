@@ -29,6 +29,8 @@ Actualizado el 27 de noviembre de 2026.
 | CAM-10 (9 intentos en 3 bloques y bloqueo) | ✅ Implementado, con un punto por confirmar | `utils/theoryQuizGrading.ts`, `theoryQuizService.ts`, `TheoryQuizView.tsx`, `ScoreCard.tsx`, `BlockedNotice.tsx` (PR #36 y #37). La mejor nota y el bloqueo se publican en el panel docente. | La habilitación manual del estudiante bloqueado (CAM-23, CU-20). La fórmula de la nota usa exigencia del 60 %, propuesta aún sin confirmar (PEND-01, D-03). |
 | CAM-01 y CAM-02 (pasos del ciclo) | ✅ Implementado con otro texto | `LandingPage.tsx`: el ciclo es Identificar → Analizar → Teorizar → Transformar, según el documento de la profesora recibido el 30-11-2026. | Confirmar las descripciones. |
 | CAM-03 y CAM-04 (principios) | ✅ Implementado | `LandingPage.tsx` | La retroalimentación entre pares no existe todavía (CAM-22). |
+| CAM-12 (títulos de los talleres) | ✅ Implementado | `WORKSHOP_DEFINITIONS` en `criticalIncidentService.ts`, con los títulos de los documentos recibidos el 30-11-2026. Difieren de los anotados en la reunión (talleres 2 a 4). | Confirmar los títulos. |
+| CAM-13 y CAM-15 (objetivo y producto) | 🟡 Parcial | Cada taller muestra su objetivo y su producto. | Mostrar el bloque Actividad y construir los formularios propios de cada producto (CAM-14). |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
 

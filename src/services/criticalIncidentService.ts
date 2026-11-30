@@ -66,11 +66,10 @@ type ResultStore = Record<string, { outcome: WorkshopOutcome; resolvedAt: string
 // TODO: Reemplazar por endpoint GET /api/critical-incidents/workshops.
 // Esta es la única fuente de la lista de talleres: la usan el asistente de
 // incidentes críticos y la lista de talleres (RepositoryView).
-// [POR DEFINIR] Temas, descripciones y plazos provisionales, tomados de la
-// lista de talleres que se hizo en HU-04 (AI_GUIDELINES §6 no los define).
-// Validar con la profesora guía, en particular si cada taller es una etapa
-// distinta del incidente o un incidente completo trabajado con el asistente
-// de 4 pasos. Los plazos los configurará el profesor guía (RF-06).
+// Título (`topic`), objetivo (`description`) y producto (`subtitle`) salen de
+// los documentos "Taller 1" a "Taller 4" de la profesora.
+// [POR DEFINIR] Los plazos son provisionales: los configurará el profesor
+// guía (RF-06). El formulario de cada taller todavía es el mismo de 4 pasos.
 
 const WORKSHOP_DEFINITIONS: Pick<
   Workshop,
@@ -80,44 +79,50 @@ const WORKSHOP_DEFINITIONS: Pick<
     id: 'workshop-1',
     number: 1,
     title: 'Taller 1',
-    topic: 'Contexto e inicio del incidente',
-    subtitle: 'Alumnos, infraestructura y conocimientos previos',
+    topic: 'Identificación del incidente crítico',
+    subtitle: 'Producto: Ficha del incidente',
     description:
-      'Describe el escenario donde ocurrió el evento significativo, ' +
-      'caracterizando el entorno educativo y las condiciones previas.',
+      'Evocar una experiencia de aula significativa y sacarla a la luz sin ' +
+      'juzgarla aún.',
     deadline: '2026-10-15',
   },
   {
     id: 'workshop-2',
     number: 2,
     title: 'Taller 2',
-    topic: 'Descripción del hecho y actores',
-    subtitle: 'Cronología y personas involucradas',
+    topic: 'Análisis del incidente crítico: de la descripción a la comprensión de la práctica',
+    subtitle: 'Producto: Matriz de análisis de contradicciones',
     description:
-      'Relata los acontecimientos objetivos sin juicios prematuros, ' +
-      'identificando a los actores y sus roles e influencias.',
+      'Analizar un incidente crítico ocurrido durante la práctica profesional, ' +
+      'identificando las causas, decisiones pedagógicas, factores contextuales ' +
+      'y creencias docentes involucradas, con el propósito de comprender su ' +
+      'impacto en los procesos de enseñanza y aprendizaje.',
     deadline: '2026-10-22',
   },
   {
     id: 'workshop-3',
     number: 3,
     title: 'Taller 3',
-    topic: 'Relevancia pedagógica y dilema',
-    subtitle: 'Fundamentación con Schön y literatura',
+    topic: 'Confrontación teórica y con pares y/o docentes',
+    subtitle: 'Producto: Mapa conceptual que vincula tu experiencia con 1 o 2 conceptos teóricos',
     description:
-      'Analiza el fondo pedagógico del incidente conectándolo con ' +
-      'conceptos teóricos de la reflexión profesional.',
+      'Iluminar el problema con teoría pedagógica para evitar que la reflexión ' +
+      'sea solo "sentido común".',
     deadline: '2026-10-29',
   },
   {
     id: 'workshop-4',
     number: 4,
     title: 'Taller 4',
-    topic: 'Propuesta de innovación y cambio',
-    subtitle: 'Actuación mejorada y transformación',
+    topic: 'De la reflexión a la transformación de la práctica docente',
+    subtitle:
+      'Producto: Diseño de Intervención Pedagógica Transformada (DIPT) y Matriz de Transformación Profesional',
     description:
-      'Diseña una alternativa de intervención transformadora que ' +
-      'responda al dilema detectado en la práctica.',
+      'Diseñar una intervención pedagógica transformada a partir del análisis ' +
+      'de un incidente crítico, integrando los aprendizajes obtenidos durante ' +
+      'el proceso reflexivo, los referentes teóricos estudiados y evidencias ' +
+      'de la práctica, con el propósito de mejorar la toma de decisiones ' +
+      'pedagógicas y fortalecer el desarrollo profesional docente.',
     deadline: '2026-11-05',
   },
 ];
