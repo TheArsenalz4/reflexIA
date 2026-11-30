@@ -73,17 +73,24 @@ copiados de los documentos de la profesora
 ## Ficha del incidente en el Taller 1 (30-11-2026)
 
 El Taller 1 tiene formulario propio (`views/critical-incidents/data/workshopForms.ts`).
+La pantalla muestra el **Objetivo** y la **Actividad** de su documento. El
+**Producto** no se repite aparte: sus seis preguntas son los pasos del
+asistente.
 
 | Paso | Se guarda en |
 |---|---|
-| ¿En qué contexto ocurrió? | `context` |
 | ¿Qué ocurrió? | `description` |
 | ¿Quiénes participaron? | `actors` |
 | ¿Por qué fue significativo? | `relevance` |
 | Emociones, estudiantes y banco de prompts | `answers` (`guiding-4` a `guiding-6`) |
 
-- "El Impulso" evalúa los cuatro campos del relato, y se puede pedir recién con
-  los siete pasos completos (la revisión de datos sensibles está en el último).
+- El Taller 1 no pide contexto: `context` se guarda vacío y no se exige ni se
+  evalúa (`getNarrativeSteps` en `models/criticalIncident.ts`). Si un borrador
+  anterior tenía contexto, al abrirlo se agrega al comienzo de "¿Qué ocurrió?".
+- "El Impulso" evalúa esos tres campos, y se puede pedir recién con los seis
+  pasos completos (la revisión de datos sensibles está en el último).
+- La rúbrica (6 criterios de 1 a 4) y su escala de notas **todavía no** están
+  cargadas: la nota sugerida sigue saliendo de los criterios genéricos.
 - Con más de 4 pasos, la barra solo muestra los números; el título del paso
   actual se lee en el formulario.
 - La configuración docente de preguntas no afecta a este taller.
