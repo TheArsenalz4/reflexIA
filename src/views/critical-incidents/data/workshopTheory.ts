@@ -8,23 +8,16 @@
  * No editar el contenido sin su visto bueno.
  */
 
+import {
+  BREVIS,
+  COLE,
+  DOMINGO,
+  HUMMES,
+  PERRENOUD,
+  SCHON,
+  SUPHASRI,
+} from '../../../models/bibliography'
 import type { WorkshopTheory } from '../../../models/criticalIncident'
-
-// Referencias en formato APA, tal como vienen en la bibliografía.
-const BREVIS =
-  'Brevis-Yéber, M., Mas-Torelló, O., & Ruiz-Bueno, C. (2022). Práctica docente reflexiva como estrategia para el fomento de las innovaciones en los centros escolares. Logos: Revista de Lingüística, Filosofía y Literatura, 32(2), 269–287. https://doi.org/10.15443/RL3216'
-const COLE =
-  'Cole, C., Hinchcliff, E. H., & Carling, R. C. (2022). Reflection as teachers: Our critical developments. Frontiers in Education, 7, 1037280. https://doi.org/10.3389/feduc.2022.1037280'
-const DOMINGO =
-  'Domingo, Á., & Gómez, M. V. (2014). La práctica reflexiva: Bases, modelos e instrumentos. Narcea.'
-const HUMMES =
-  'Hummes, V., & Seckel, M. J. (2024). Advancing teacher reflective competence: Integrating lesson study and didactic suitability criteria in training. Frontiers in Education, 9, 1331199. https://doi.org/10.3389/feduc.2024.1331199'
-const PERRENOUD =
-  'Perrenoud, P. (2004). Diez nuevas competencias para enseñar. Graó.'
-const SCHON =
-  'Schön, D. A. (1998). El profesional reflexivo: Cómo piensan los profesionales cuando actúan. Paidós. (Trabajo original publicado en 1983).'
-const SUPHASRI =
-  'Suphasri, P., & Chinokul, S. (2021). Reflective practice in teacher education: Issues, challenges, and considerations. PASAA: Journal of Language Teaching and Learning in Thailand, 62, 236–264. https://eric.ed.gov/?id=EJ1334998'
 
 /** Marco teórico por taller, indexado por `workshopId`. */
 export const WORKSHOP_THEORY: Record<string, WorkshopTheory> = {
