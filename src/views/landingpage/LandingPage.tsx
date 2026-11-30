@@ -142,7 +142,7 @@ export default function LandingPage() {
               to="/iniciar-sesion"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-base font-semibold text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:px-5"
             >
-              Explorar plataforma
+              Iniciar sesión
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -167,7 +167,7 @@ export default function LandingPage() {
                 <span className="text-primary">reflexión que transforma.</span>
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-texto/75 sm:text-lg">
-                ReflexIA es un proyecto de plataforma para acompañar a estudiantes
+                ReflexIA es una plataforma que acompaña a estudiantes
                 de pedagogía en el análisis de incidentes críticos y la creación
                 de propuestas de innovación, conectando la práctica con
                 fundamentos pedagógicos.
@@ -187,10 +187,6 @@ export default function LandingPage() {
                   Descubrir ReflexIA
                 </a>
               </div>
-              <p className="mt-4 text-sm text-texto/60">
-                Prototipo en desarrollo · La experiencia disponible puede
-                incluir funcionalidades de demostración.
-              </p>
             </div>
 
             <div className="relative mx-auto w-full max-w-lg">
@@ -328,7 +324,7 @@ export default function LandingPage() {
                 Un proceso compartido, con roles distintos
               </h2>
               <p className="mt-4 text-base leading-relaxed text-texto/70">
-                La plataforma se proyecta para apoyar tanto el trabajo
+                La plataforma apoya tanto el trabajo
                 individual del estudiante como el acompañamiento y seguimiento
                 del profesor guía.
               </p>
@@ -362,7 +358,7 @@ export default function LandingPage() {
                   Para profesores guía
                 </h3>
                 <p className="mt-2 text-base leading-relaxed text-texto/70">
-                  Un espacio proyectado para acompañar avances, revisar
+                  Un espacio para acompañar avances, revisar
                   reflexiones y orientar el trabajo de práctica profesional.
                 </p>
                 <Link
@@ -385,7 +381,7 @@ export default function LandingPage() {
                 Cada experiencia puede abrir una nueva posibilidad.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-white/80">
-                Explora el prototipo y conoce cómo se organiza el ciclo de
+                Ingresa con tu correo institucional y comienza tu ciclo de
                 reflexión profesional.
               </p>
             </div>
@@ -393,7 +389,7 @@ export default function LandingPage() {
               to="/iniciar-sesion"
               className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-base font-semibold text-primary transition-colors hover:bg-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
             >
-              Explorar el prototipo
+              Entrar a ReflexIA
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
