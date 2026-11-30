@@ -23,7 +23,7 @@ function reply(status: number, body: unknown) {
   return { ok: status < 400, status, json: async () => body };
 }
 
-const ME = { correo: 'Ana@ucen.cl', nombre: 'Ana', rol: 'student' };
+const ME = { id: 7, correo: 'Ana@ucen.cl', nombre: 'Ana', rol: 'student' };
 
 beforeEach(async () => {
   // Cerrar sesión ahora avisa al servidor: se espera antes de limpiar el mock.
@@ -38,7 +38,7 @@ describe('signInUser', () => {
 
     const session = await signInUser(' Ana@ucen.cl ', 'clave');
 
-    expect(session).toEqual({ user: { uid: 'ana@ucen.cl', email: 'ana@ucen.cl', name: 'Ana' }, role: 'student' });
+    expect(session).toEqual({ user: { uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana' }, role: 'student' });
     expect(getToken()).toBe('abc');
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Token abc');
   });

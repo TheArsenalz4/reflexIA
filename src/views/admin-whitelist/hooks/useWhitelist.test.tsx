@@ -40,7 +40,7 @@ const STUDENT = entry('2', 'ana@ucen.cl');
 /** Monta el hook con la sesión del administrador. */
 async function renderWhitelist() {
   const session: NonNullable<ContextType<typeof AuthContext>> = {
-    user: { uid: ADMIN.email, email: 'Admin@ucen.cl', name: 'Admin' },
+    user: { uid: ADMIN.email, id: 1, email: 'Admin@ucen.cl', name: 'Admin' },
     role: 'admin',
     status: 'authenticated',
     sessionNotice: null,

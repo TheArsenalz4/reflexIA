@@ -60,6 +60,8 @@ export interface AuthSession {
 
 /** Respuesta de `GET /auth/yo/`. */
 interface CurrentUserResponse {
+  /** Id en la whitelist; null en un superusuario que no está en ella. */
+  id: number | null
   correo: string
   nombre: string
   /** null en un superusuario de Django que no está en la whitelist. */
@@ -91,14 +93,15 @@ export async function restoreSession(): Promise<AuthSession | null> {
     throw new StudentAuthError('unavailable')
   }
 
-  // Sin rol no hay panel al cual entrar.
-  if (!data.rol) {
+  // Sin rol no hay panel al cual entrar. Quien tiene rol está en la
+  // whitelist, así que también tiene id.
+  if (!data.rol || data.id === null) {
     clearSession()
     return null
   }
 
   const email = data.correo.trim().toLowerCase()
-  const user: SessionUser = { uid: email, email, name: data.nombre }
+  const user: SessionUser = { uid: email, id: data.id, email, name: data.nombre }
   setCurrentUser(user)
   return { user, role: data.rol }
 }
