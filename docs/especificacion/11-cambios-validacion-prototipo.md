@@ -27,8 +27,39 @@ Actualizado el 27 de noviembre de 2026.
 |---|---|---|---|
 | CAM-09 (aprobar con 8 de 10) | ✅ Implementado | `DEFAULT_QUIZ_CONFIG.passingScore` (PR #36) | — |
 | CAM-10 (9 intentos en 3 bloques y bloqueo) | ✅ Implementado, con un punto por confirmar | `utils/theoryQuizGrading.ts`, `theoryQuizService.ts`, `TheoryQuizView.tsx`, `ScoreCard.tsx`, `BlockedNotice.tsx` (PR #36 y #37). La mejor nota y el bloqueo se publican en el panel docente. | La habilitación manual del estudiante bloqueado (CAM-23, CU-20). La fórmula de la nota usa exigencia del 60 %, propuesta aún sin confirmar (PEND-01, D-03). |
+| CAM-01 y CAM-02 (pasos del ciclo) | ✅ Implementado con otro texto | `LandingPage.tsx`: el ciclo es Identificar → Analizar → Teorizar → Transformar, según el documento de la profesora recibido el 30-11-2026. | Confirmar las descripciones. |
+| CAM-03 y CAM-04 (principios) | ✅ Implementado | `LandingPage.tsx` | La retroalimentación entre pares no existe todavía (CAM-22). |
+| CAM-12 (títulos de los talleres) | ✅ Implementado | `WORKSHOP_DEFINITIONS` en `criticalIncidentService.ts`, con los títulos de los documentos recibidos el 30-11-2026. Difieren de los anotados en la reunión (talleres 2 a 4). | Confirmar los títulos. |
+| CAM-13 y CAM-15 (objetivo y producto) | ✅ Implementado | Cada taller muestra su objetivo y su actividad, y su producto es lo que el estudiante llena en los pasos. | |
+| CAM-19 (marco de referencia a la derecha) | ✅ Implementado | Cada taller muestra el marco teórico de su documento en una columna a la derecha (pantalla ancha); en el celular, plegable al final. Textos en `views/critical-incidents/data/workshopTheory.ts`. | Confirmar: los marcos de los talleres 2, 3 y 4 citan autores que no están en sus lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). |
+| CAM-07 (bibliografía APA) | 🟡 Parcial | Cada taller muestra sus lecturas sugeridas en formato APA. | Mostrar la bibliografía completa en la pantalla del marco teórico. |
+| CAM-14 (pasos propios por taller) | ✅ Implementado | Formulario propio por taller (`views/critical-incidents/data/workshopForms.ts`): ficha (6 pasos), matriz de contradicciones (10), mapa y aportes de pares (6) y diseño de intervención (8). | El Impulso solo funciona en el Taller 1 y no aplica aún las rúbricas ni sus escalas. |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
+
+## Por validar con la profesora (30-11-2026)
+
+Salen de cargar su material en la aplicación. Lo marcado como del equipo no está
+en sus documentos.
+
+| N.º | Qué confirmar | Dónde se ve |
+|---|---|---|
+| 1 | Las descripciones de Identificar, Analizar, Teorizar y Transformar: las preguntas son suyas; el resto de cada frase lo resumió el equipo. | Página de inicio |
+| 2 | El propósito se copió tal cual y empieza con "La presente propuesta formativa…": ¿se mantiene ese tono en la web? | Página de inicio, "El proyecto" |
+| 3 | La página menciona la retroalimentación entre pares, que todavía no existe. | Página de inicio y taller |
+| 4 | Títulos de los talleres 2 a 4: los de sus documentos difieren de los anotados en la reunión. | Lista de talleres |
+| 5 | Los marcos teóricos citan autores que no están en las lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). | Columna derecha del taller |
+| 6 | Ficha del Taller 1: se dejaron solo las seis preguntas de su producto. Su rúbrica pide el contexto dentro de "Descripción del hecho": ¿basta con que vaya en "¿Qué ocurrió?"? | Taller 1, paso 1 |
+| 7 | Ficha: los títulos son sus preguntas (se quitó una coma en la de emociones y se acortó la del banco de prompts). Alternativa: titular con los nombres de los criterios. | Taller 1 |
+| 8 | Ficha: bajo cada pregunta solo aparece el recordatorio de no usar nombres (en el banco de prompts, su enunciado completo): ¿quiere alguna orientación? | Taller 1 |
+| 9 | Ficha: los ejemplos grises de las tres primeras preguntas son del equipo. | Taller 1 |
+| 10 | "El Impulso" revisa solo hecho, actores y relevancia, y se puede pedir recién con los 6 pasos completos. Su rúbrica define los criterios, pero no qué distingue un puntaje 1 de un 4. | Taller 1 |
+| 11 | El Taller 4 no trae escala de notas, y el Taller 2 no tiene criterio de banco de prompts (por eso su formulario no lo pide). | Rúbricas |
+| 12 | Las 30 preguntas no traen explicación de la respuesta, y hoy la aplicación la muestra al terminar. | Cuestionario |
+| 13 | El mapa conceptual del Taller 3 se escribe como texto: la plataforma no recibe imágenes ni archivos. | Taller 3, paso 1 |
+| 14 | Taller 3: su producto no nombra el banco de prompts, pero su rúbrica lo evalúa; el equipo agregó ese paso con el enunciado del Taller 1. | Taller 3, paso 6 |
+| 15 | La matriz de transformación y los "Cambios propuestos" del Taller 4 se llenan como un texto cada uno, no como tabla. | Taller 4, pasos 3 y 7 |
+| 16 | "El Impulso" no está disponible en los talleres 2 a 4 hasta aplicar sus rúbricas. | Talleres 2 a 4 |
 
 ## Decisiones citadas
 

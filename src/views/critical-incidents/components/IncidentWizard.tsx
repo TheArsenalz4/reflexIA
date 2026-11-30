@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { ArrowLeft, ArrowRight, Lock, Save, Shield } from 'lucide-react'
 
 import Button from '../../../components/Button'
-import { INCIDENT_STEPS } from '../../../models/criticalIncident'
 import { useIncidentWizard } from '../hooks/useIncidentWizard'
 import { useTheoryReferences } from '../hooks/useTheoryReferences'
 import { useSensitiveDataDetector } from '../hooks/useSensitiveDataDetector'
@@ -25,10 +24,13 @@ import ConfiguredIncidentStepForm from './ConfiguredIncidentStepForm'
    por lo que no carga datos mientras el acceso está
    bloqueado.
 
-   Distribución: en pantallas anchas (xl) el formulario
-   va a la izquierda y las referencias a la derecha, fijas
-   al hacer scroll. En el resto, una sola columna con las
-   referencias plegables justo debajo del formulario.
+   Distribución: en pantallas anchas (xl) las secciones
+   del taller van a la izquierda, en el orden que
+   configuró el docente, y el marco teórico a la derecha
+   (no queda fijo: el <main> del layout tiene su propio
+   overflow y "sticky" no funciona ahí). En el resto, una
+   sola columna con el marco teórico al final, plegable.
+   Si el docente desactiva esa sección, no aparece.
    ------------------------------------------------ */
 
 interface IncidentWizardProps {
@@ -49,14 +51,23 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     evaluationType === 'multiple-choice'
       ? configuration?.formSchema.questions.filter((question) => question.type === 'open-ended') ?? []
       : []
+  // Con formulario propio se revisan sus pasos, rotulados como los ve el estudiante.
+  const narrativeSections = wizard.ownForm
+    ? wizard.steps.map(
+        (step) =>
+          `${step.title}:\n${(wizard.values[step.id] ?? wizard.answers[step.id] ?? '').trim()}`,
+      )
+    : [
+        `Contexto:\n${(wizard.values.context ?? '').trim()}`,
+        `Descripción del incidente:\n${(wizard.values.description ?? '').trim()}`,
+        `Actores involucrados:\n${(wizard.values.actors ?? '').trim()}`,
+        `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
+        ...Object.entries(wizard.answers)
+          .filter(([key]) => key.startsWith('guiding-'))
+          .map(([key, value]) => `${wizard.steps.find((step) => step.id === key)?.title ?? key}:\n${value}`),
+      ]
   const narrativeToCheck = [
-    `Contexto:\n${(wizard.values.context ?? '').trim()}`,
-    `Descripción del incidente:\n${(wizard.values.description ?? '').trim()}`,
-    `Actores involucrados:\n${(wizard.values.actors ?? '').trim()}`,
-    `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
-    ...Object.entries(wizard.answers)
-      .filter(([key]) => key.startsWith('guiding-'))
-      .map(([key, value]) => `${key}:\n${value}`),
+    ...narrativeSections,
     ...openEndedQuestions.map(
       (question) =>
         `${question.prompt}:\n${(wizard.answers[`choice-${question.id}`] ?? '').trim()}`,
@@ -65,6 +76,8 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
   // "El Impulso": pide orientaciones a la IA y lleva el contador de intentos.
   // Guarda el borrador antes de pedir (no descuenta intentos) y avisa al
   // selector de talleres cuando se registra un intento.
+  // Los talleres sin campos del relato todavía no tienen "El Impulso".
+  const hasNarrativeFields = !wizard.ownForm || Object.keys(wizard.ownForm.fields).length > 0
   const impulse = useImpulse({
     workshopId,
     values: wizard.values,
@@ -72,24 +85,26 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
     hasPassedSensitiveCheck:
       sensitiveDetector.hasAnalyzed && sensitiveDetector.analyzedText === narrativeToCheck,
-    impulseAvailable: evaluationType === 'text',
+    impulseAvailable: evaluationType === 'text' && hasNarrativeFields,
+    unavailableReason: hasNarrativeFields
+      ? undefined
+      : 'El Impulso todavía no está disponible en este taller.',
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,
+    stepTitles: Object.fromEntries(wizard.steps.map((step) => [step.id, step.title])),
   })
   const orderedSections = [...(configuration?.sections ?? [])]
     .filter((section) => section.enabled)
     .sort((a, b) => a.order - b.order)
   const enabledSections = new Set(orderedSections.map((section) => section.id))
   const supportsSensitiveCheck = evaluationType === 'text' || openEndedQuestions.length > 0
-  const referenceStep = INCIDENT_STEPS.find((step) => step.id === wizard.currentStep.id)
-    ?? INCIDENT_STEPS[Math.min(wizard.currentIndex, INCIDENT_STEPS.length - 1)]
   const {
-    references,
-    isLoading: isLoadingReferences,
-    error: referencesError,
-    retry: retryReferences,
-  } = useTheoryReferences(referenceStep.id)
+    theory,
+    isLoading: isLoadingTheory,
+    error: theoryError,
+    retry: retryTheory,
+  } = useTheoryReferences(workshopId)
 
   // Limpia los resultados de detección sensible al cambiar de taller
   useEffect(() => {
@@ -149,17 +164,43 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     )
   }
 
+  const showTheory = enabledSections.has('theory-framework')
+
   return (
-    <div className="space-y-6">
+    <div
+      className={
+        showTheory
+          ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_clamp(20rem,26vw,30rem)] xl:items-start'
+          : 'grid gap-6'
+      }
+    >
+      <div className="min-w-0 space-y-6">
       {orderedSections.length === 0 && (
         <p className="rounded-xl border border-border bg-surface p-5 text-texto/70">
           El docente desactivó todas las secciones de este taller. Contacta a tu docente guía.
         </p>
       )}
 
-      {orderedSections.map((setting) => {
+      {orderedSections.filter((setting) => setting.id !== 'theory-framework').map((setting) => {
         switch (setting.id) {
           case 'objectives-context':
+            // Con formulario propio se muestran el objetivo y la actividad del documento.
+            if (wizard.ownForm) {
+              return (
+                <section key={setting.id} className="space-y-4 rounded-xl border border-border bg-surface p-4 md:p-6">
+                  <div className="space-y-1">
+                    <h2 className="font-heading text-lg font-semibold text-texto">Objetivo</h2>
+                    <p className="leading-relaxed text-texto/80">{wizard.workshop?.description}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="font-heading text-lg font-semibold text-texto">Actividad</h2>
+                    {wizard.ownForm.activity.map((paragraph) => (
+                      <p key={paragraph} className="leading-relaxed text-texto/80">{paragraph}</p>
+                    ))}
+                  </div>
+                </section>
+              )
+            }
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4 md:p-6">
                 <h2 className="font-heading text-lg font-semibold text-texto">Objetivo y contexto</h2>
@@ -268,21 +309,6 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                 )}
               </section>
             )
-          case 'theory-framework':
-            return (
-              <section key={setting.id} className="space-y-3 xl:max-w-2xl">
-                <h2 className="font-heading font-semibold text-texto">
-                  Marco teórico con lecturas que ayudarán a resolver el taller
-                </h2>
-                <TheoryReferenceSidebar
-                  stepTitle={referenceStep.title}
-                  references={references}
-                  isLoading={isLoadingReferences}
-                  error={referencesError}
-                  onRetry={retryReferences}
-                />
-              </section>
-            )
           case 'peer-feedback':
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
@@ -307,6 +333,8 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
               </section>
             )
           case 'prompt-bank':
+            // Con formulario propio, el banco de prompts ya es uno de sus pasos.
+            if (wizard.ownForm) return null
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
                 <h2 className="font-heading font-semibold text-texto">Banco de prompts y análisis</h2>
@@ -341,6 +369,18 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
             return wizard.discardDraft()
           }}
         />
+      )}
+      </div>
+
+      {showTheory && (
+        <div className="min-w-0">
+          <TheoryReferenceSidebar
+            theory={theory}
+            isLoading={isLoadingTheory}
+            error={theoryError}
+            onRetry={retryTheory}
+          />
+        </div>
       )}
     </div>
   )

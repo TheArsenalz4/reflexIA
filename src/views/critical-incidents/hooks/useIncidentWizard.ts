@@ -28,6 +28,7 @@ import {
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
+import { WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
 import { workshopStructureService } from '../../../services/workshopStructureService';
 import { innovationService } from '../../innovations/services/innovationService';
 import type { WorkshopWorkResponse } from '../../innovations/models/innovation';
@@ -59,6 +60,8 @@ export interface UseIncidentWizardReturn {
   // ── Pasos ──
   /** Pasos dinámicos derivados del formato y el esquema configurados. */
   steps: WorkshopFormStep[];
+  /** Formulario propio del taller, que reemplaza a la plantilla (null si no tiene). */
+  ownForm: WorkshopForm | null;
   /** Paso actual. */
   currentStep: WorkshopFormStep;
   /** Índice del paso actual (0-based). */
@@ -150,6 +153,24 @@ function buildConfiguredSteps(
       placeholder: '',
       order: index + 1,
     }));
+  }
+
+  // Taller con formulario propio (la Ficha del Taller 1): sus preguntas
+  // reemplazan a la plantilla.
+  const ownForm = WORKSHOP_FORMS[configuration.workshopId];
+  if (ownForm) {
+    const narrative: WorkshopFormStep[] = INCIDENT_STEPS.filter((step) => ownForm.fields[step.id]).map(
+      (step, index) => ({ ...step, ...ownForm.fields[step.id], order: index + 1 }),
+    );
+    // El id "guiding-N" hace que la respuesta se guarde y pase por la
+    // revisión de datos sensibles igual que las preguntas orientadoras.
+    const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
+      ...extra,
+      id: `guiding-${INCIDENT_STEPS.length + index}`,
+      placeholder: extra.placeholder ?? 'Desarrolla tu respuesta sin incluir nombres reales.',
+      order: narrative.length + index + 1,
+    }));
+    return [...narrative, ...extras];
   }
 
   const steps: WorkshopFormStep[] = INCIDENT_STEPS.map((step, index) => {
@@ -257,7 +278,8 @@ export function useIncidentWizard(
   const allStepsCompleted =
     steps.length > 0 &&
     steps.every((step) => stepCompletion[step.id]);
-  const canAdvance = stepCompletion[currentStepId];
+  // Se usa el paso visible: el id guardado puede no estar en este taller.
+  const canAdvance = currentStep ? stepCompletion[currentStep.id] : false;
   const stepError = showValidation && !canAdvance ? STEP_ERROR_MESSAGE : null;
 
   // ── Carga inicial ─────────────────────────
@@ -280,14 +302,30 @@ export function useIncidentWizard(
       setConfiguration(workshopConfiguration);
 
       if (draft) {
-        setValues({
+        const loaded = {
           context: draft.context,
           description: draft.description,
           actors: draft.actors,
           relevance: draft.relevance,
-        });
-        setAnswers(draft.answers ?? {});
+        };
+        const draftAnswers = { ...(draft.answers ?? {}) };
         const configuredSteps = buildConfiguredSteps(workshopConfiguration);
+        // Si el taller ya no pide algún campo del relato, lo escrito antes pasa
+        // al primer paso para que no se pierda ni quede oculto.
+        const unused = INCIDENT_STEPS.map((step) => step.id).filter(
+          (id) => !configuredSteps.some((step) => step.id === id) && loaded[id].trim(),
+        );
+        const firstStep = configuredSteps[0]?.id;
+        if (workshopConfiguration.evaluationType === 'text' && unused.length > 0 && firstStep) {
+          const isField = firstStep in loaded;
+          const current = isField ? loaded[firstStep as keyof typeof loaded] : draftAnswers[firstStep];
+          const merged = [...unused.map((id) => loaded[id]), current].filter(Boolean).join('\n\n');
+          if (isField) loaded[firstStep as keyof typeof loaded] = merged;
+          else draftAnswers[firstStep] = merged;
+          unused.forEach((id) => { loaded[id] = ''; });
+        }
+        setValues(loaded);
+        setAnswers(draftAnswers);
         setCurrentStepId(
           configuredSteps.some((step) => step.id === draft.currentStep)
             ? draft.currentStep
@@ -304,8 +342,8 @@ export function useIncidentWizard(
     } catch (cause) {
       console.error('No se pudo cargar la configuración del asistente:', cause);
       setLoadError(
-        'No se pudo cargar el taller o su configuración docente. ' +
-        'Verifica tu conexión, los permisos de Firestore y vuelve a intentarlo.',
+        'No se pudo cargar el taller. ' +
+        'Verifica tu conexión y vuelve a intentarlo.',
       );
     } finally {
       setIsLoading(false);
@@ -475,7 +513,7 @@ export function useIncidentWizard(
       editVersionRef.current += 1;
       setValues(EMPTY_VALUES);
       setAnswers({});
-      setCurrentStepId(EMPTY_DRAFT_FIELDS.currentStep);
+      setCurrentStepId(buildConfiguredSteps(configuration)[0]?.id ?? EMPTY_DRAFT_FIELDS.currentStep);
       setShowValidation(false);
       setIsDirty(false);
       setHasDraft(false);
@@ -485,7 +523,7 @@ export function useIncidentWizard(
     } catch {
       setSaveStatus('error');
     }
-  }, [workshopId]);
+  }, [configuration, workshopId]);
 
   const submitWork = useCallback(async () => {
     if (!allStepsCompleted || !configuration) {
@@ -515,6 +553,16 @@ export function useIncidentWizard(
           type: question.type,
         };
       });
+    } else if (WORKSHOP_FORMS[configuration.workshopId]) {
+      // Formulario propio: se envía cada pregunta con su respuesta.
+      responses = buildConfiguredSteps(configuration).map((step) => ({
+        prompt: step.title,
+        response:
+          step.id in content
+            ? content[step.id as keyof typeof content]
+            : snapshot.answers[step.id] ?? '',
+        type: 'open-ended' as const,
+      }));
     } else {
       responses = [
         ...([
@@ -580,6 +628,10 @@ export function useIncidentWizard(
 
     // Pasos
     steps,
+    ownForm:
+      configuration?.evaluationType === 'text'
+        ? WORKSHOP_FORMS[configuration.workshopId] ?? null
+        : null,
     currentStep,
     currentIndex,
     isFirstStep,

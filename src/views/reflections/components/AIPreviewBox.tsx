@@ -127,10 +127,10 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
             >
               {showRubricDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               {showRubricDetails
-                ? 'Ocultar desglose de los 12 criterios de la rúbrica'
-                : `Ver desglose de los 12 criterios analizados (${
+                ? `Ocultar desglose de los ${feedback.rubricBreakdown.length} criterios de la rúbrica`
+                : `Ver desglose de los ${feedback.rubricBreakdown.length} criterios analizados (${
                     feedback.rubricBreakdown.filter((c) => c.isMet).length
-                  }/12 cumplidos)`}
+                  }/${feedback.rubricBreakdown.length} cumplidos)`}
             </button>
 
             {showRubricDetails && (

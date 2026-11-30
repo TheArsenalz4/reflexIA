@@ -7,7 +7,7 @@
  * Responsabilidades:
  * - Listar los 4 talleres con su estado en el flujo lineal.
  * - Leer, guardar y descartar el borrador de un taller.
- * - Entregar las referencias bibliográficas del panel lateral.
+ * - Entregar el marco teórico de cada taller (panel lateral).
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
  * - Simular el resultado de un taller (solo mock; ver `simulateWorkshopResult`).
  *
@@ -29,14 +29,15 @@ import type {
   WorkshopAttempt,
   IncidentDraft,
   IncidentStep,
-  TheoryReference,
+  WorkshopTheory,
   SaveDraftPayload,
   SubmitWorkshopPayload,
   SubmitWorkshopResponse,
   FetchWorkshopsResponse,
 } from '../models/criticalIncident';
 
-import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../models/criticalIncident';
+import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { getUserStorageKey, readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { studentProgressService } from './studentProgressService';
@@ -66,11 +67,10 @@ type ResultStore = Record<string, { outcome: WorkshopOutcome; resolvedAt: string
 // TODO: Reemplazar por endpoint GET /api/critical-incidents/workshops.
 // Esta es la única fuente de la lista de talleres: la usan el asistente de
 // incidentes críticos y la lista de talleres (RepositoryView).
-// [POR DEFINIR] Temas, descripciones y plazos provisionales, tomados de la
-// lista de talleres que se hizo en HU-04 (AI_GUIDELINES §6 no los define).
-// Validar con la profesora guía, en particular si cada taller es una etapa
-// distinta del incidente o un incidente completo trabajado con el asistente
-// de 4 pasos. Los plazos los configurará el profesor guía (RF-06).
+// Título (`topic`), objetivo (`description`) y producto (`subtitle`) salen de
+// los documentos "Taller 1" a "Taller 4" de la profesora.
+// [POR DEFINIR] Los plazos son provisionales: los configurará el profesor
+// guía (RF-06). El formulario de cada taller todavía es el mismo de 4 pasos.
 
 const WORKSHOP_DEFINITIONS: Pick<
   Workshop,
@@ -80,101 +80,51 @@ const WORKSHOP_DEFINITIONS: Pick<
     id: 'workshop-1',
     number: 1,
     title: 'Taller 1',
-    topic: 'Contexto e inicio del incidente',
-    subtitle: 'Alumnos, infraestructura y conocimientos previos',
+    topic: 'Identificación del incidente crítico',
+    subtitle: 'Producto: Ficha del incidente',
     description:
-      'Describe el escenario donde ocurrió el evento significativo, ' +
-      'caracterizando el entorno educativo y las condiciones previas.',
+      'Evocar una experiencia de aula significativa y sacarla a la luz sin ' +
+      'juzgarla aún.',
     deadline: '2026-10-15',
   },
   {
     id: 'workshop-2',
     number: 2,
     title: 'Taller 2',
-    topic: 'Descripción del hecho y actores',
-    subtitle: 'Cronología y personas involucradas',
+    topic: 'Análisis del incidente crítico: de la descripción a la comprensión de la práctica',
+    subtitle: 'Producto: Matriz de análisis de contradicciones',
     description:
-      'Relata los acontecimientos objetivos sin juicios prematuros, ' +
-      'identificando a los actores y sus roles e influencias.',
+      'Analizar un incidente crítico ocurrido durante la práctica profesional, ' +
+      'identificando las causas, decisiones pedagógicas, factores contextuales ' +
+      'y creencias docentes involucradas, con el propósito de comprender su ' +
+      'impacto en los procesos de enseñanza y aprendizaje.',
     deadline: '2026-10-22',
   },
   {
     id: 'workshop-3',
     number: 3,
     title: 'Taller 3',
-    topic: 'Relevancia pedagógica y dilema',
-    subtitle: 'Fundamentación con Schön y literatura',
+    topic: 'Confrontación teórica y con pares y/o docentes',
+    subtitle: 'Producto: Mapa conceptual que vincula tu experiencia con 1 o 2 conceptos teóricos',
     description:
-      'Analiza el fondo pedagógico del incidente conectándolo con ' +
-      'conceptos teóricos de la reflexión profesional.',
+      'Iluminar el problema con teoría pedagógica para evitar que la reflexión ' +
+      'sea solo "sentido común".',
     deadline: '2026-10-29',
   },
   {
     id: 'workshop-4',
     number: 4,
     title: 'Taller 4',
-    topic: 'Propuesta de innovación y cambio',
-    subtitle: 'Actuación mejorada y transformación',
+    topic: 'De la reflexión a la transformación de la práctica docente',
+    subtitle:
+      'Producto: Diseño de Intervención Pedagógica Transformada (DIPT) y Matriz de Transformación Profesional',
     description:
-      'Diseña una alternativa de intervención transformadora que ' +
-      'responda al dilema detectado en la práctica.',
+      'Diseñar una intervención pedagógica transformada a partir del análisis ' +
+      'de un incidente crítico, integrando los aprendizajes obtenidos durante ' +
+      'el proceso reflexivo, los referentes teóricos estudiados y evidencias ' +
+      'de la práctica, con el propósito de mejorar la toma de decisiones ' +
+      'pedagógicas y fortalecer el desarrollo profesional docente.',
     deadline: '2026-11-05',
-  },
-];
-
-// ─────────────────────────────────────────────
-// Referencias bibliográficas (mock)
-// ─────────────────────────────────────────────
-// [POR DEFINIR] Parafraseos provisionales, NO citas textuales.
-// Validar autoría, año y contenido con la profesora guía antes de
-// mostrarlos a estudiantes. La metodología R5 queda pendiente de
-// incorporar (prototipo inicial).
-// TODO: Reemplazar por endpoint GET /api/critical-incidents/references.
-
-const REFERENCES: TheoryReference[] = [
-  {
-    id: 'ref-tripp',
-    author: 'David Tripp',
-    title: 'Critical Incidents in Teaching: Developing Professional Judgement',
-    year: 1993,
-    excerpt:
-      'Un incidente no es crítico por sí mismo: se vuelve crítico por el ' +
-      'significado que le damos al analizarlo. Suelen ser hechos cotidianos ' +
-      'que revelan motivos y estructuras de fondo de la práctica.',
-    relevantSteps: ['context', 'description', 'actors', 'relevance'],
-  },
-  {
-    id: 'ref-dewey',
-    author: 'John Dewey',
-    title: 'Cómo pensamos',
-    year: 1933,
-    excerpt:
-      'El pensamiento reflexivo parte de una situación que genera duda o ' +
-      'perplejidad y exige examinar con cuidado las propias creencias a la ' +
-      'luz de los fundamentos que las sustentan.',
-    relevantSteps: ['context', 'description', 'relevance'],
-  },
-  {
-    id: 'ref-schon',
-    author: 'Donald A. Schön',
-    title: 'The Reflective Practitioner: How Professionals Think in Action',
-    year: 1983,
-    excerpt:
-      'Distingue la reflexión en la acción, mientras ocurre la situación, ' +
-      'de la reflexión sobre la acción, que revisa lo vivido después para ' +
-      'reconstruir la propia práctica.',
-    relevantSteps: ['actors', 'relevance'],
-  },
-  {
-    id: 'ref-van-manen',
-    author: 'Max van Manen',
-    title: 'Linking ways of knowing with ways of being practical',
-    year: 1977,
-    excerpt:
-      'Propone tres niveles de reflexión: técnico (eficacia de los medios), ' +
-      'práctico (sentido de los fines y supuestos) y crítico (implicancias ' +
-      'éticas y sociales).',
-    relevantSteps: ['relevance'],
   },
 ];
 
@@ -247,11 +197,11 @@ function simulateImpulseLatency(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, IMPULSE_LATENCY_MS));
 }
 
-/** Exige que cada paso tenga el mínimo de caracteres para pedir un impulso. */
-function assertImpulseContent(content: Record<IncidentStep, string>): void {
+/** Exige que cada paso del taller tenga el mínimo de caracteres para pedir un impulso. */
+function assertImpulseContent(workshopId: string, content: Record<IncidentStep, string>): void {
   const { minCharactersPerField } = DEFAULT_WORKSHOP_CONFIG;
 
-  INCIDENT_STEPS.forEach((step) => {
+  getNarrativeSteps(workshopId).forEach((step) => {
     if (content[step.id].trim().length < minCharactersPerField) {
       throw new Error(
         `El paso "${step.title}" necesita al menos ${minCharactersPerField} caracteres ` +
@@ -417,17 +367,12 @@ export const criticalIncidentService = {
   },
 
   /**
-   * Obtiene las referencias bibliográficas pertinentes a un paso
-   * del formulario (panel lateral `TheoryReferenceSidebar`).
-   *
-   * Mock: filtra el arreglo local.
-   * Producción: GET /api/critical-incidents/references?step=
+   * Obtiene el marco teórico y las lecturas sugeridas de un taller (panel
+   * lateral `TheoryReferenceSidebar`). Salen de los documentos de la profesora.
    */
-  async getReferences(step: IncidentStep): Promise<TheoryReference[]> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.get<TheoryReference[]>('/api/critical-incidents/references', { params: { step } });
-
-    return REFERENCES.filter((ref) => ref.relevantSteps.includes(step));
+  async getTheory(workshopId: string): Promise<WorkshopTheory> {
+    assertWorkshopExists(workshopId);
+    return WORKSHOP_THEORY[workshopId];
   },
 
   /**
@@ -460,7 +405,7 @@ export const criticalIncidentService = {
       actors: payload.actors,
       relevance: payload.relevance,
     };
-    assertImpulseContent(content);
+    assertImpulseContent(workshopId, content);
 
     if (!getUserStorageKey(STORAGE_KEYS.ATTEMPTS)) {
       throw new Error(
