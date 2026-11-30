@@ -30,21 +30,29 @@ export default function StepWizard({
   canGoToStep,
   onGoToStep,
 }: StepWizardProps) {
-  // Con más de 4 pasos (la Ficha tiene 7) los títulos no caben en la barra:
-  // quedan solo los números, más juntos. El título del paso actual se lee en
-  // el formulario, justo debajo.
+  // Con más de 4 pasos (los talleres tienen de 6 a 10) los títulos no caben en la barra:
+  // quedan solo los números, más juntos. En celular van sin la línea que los
+  // une y pasan a una segunda fila si no caben (el Taller 2 tiene 10). El
+  // título del paso actual se lee en el formulario, justo debajo.
   const isCompact = steps.length > 4
 
   return (
     <nav aria-label="Pasos del registro del incidente">
-      <ol className="flex items-center">
+      <ol
+        className={
+          isCompact ? 'flex flex-wrap items-center gap-1 sm:flex-nowrap sm:gap-0' : 'flex items-center'
+        }
+      >
         {steps.map((step, index) => {
           const isCurrent = step.id === currentStepId
           const isDone = completion[step.id]
           const isReachable = canGoToStep(step.id)
 
           return (
-            <li key={step.id} className="flex flex-1 items-center last:flex-none">
+            <li
+              key={step.id}
+              className={`flex items-center last:flex-none ${isCompact ? 'sm:flex-1' : 'flex-1'}`}
+            >
               <button
                 type="button"
                 onClick={() => onGoToStep(step.id)}
@@ -91,7 +99,7 @@ export default function StepWizard({
 
               {index < steps.length - 1 && (
                 <span
-                  className={`h-0.5 flex-1 rounded-full ${isCompact ? 'mx-1' : 'mx-2'} ${
+                  className={`h-0.5 flex-1 rounded-full ${isCompact ? 'mx-1 hidden sm:block' : 'mx-2'} ${
                     isDone ? 'bg-accent-ia' : 'bg-border'
                   }`}
                   aria-hidden="true"
