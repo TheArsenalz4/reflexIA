@@ -47,6 +47,8 @@ export interface UseImpulseParams {
   hasPassedSensitiveCheck?: boolean;
   /** Solo el formato de relato libre genera impulsos pedagógicos actualmente. */
   impulseAvailable?: boolean;
+  /** Motivo a mostrar cuando no está disponible (si no, el del formato). */
+  unavailableReason?: string;
   /** Impide solicitar el impulso mientras existan respuestas adicionales incompletas. */
   hasCompleteNarrative?: boolean;
   /** Guarda el borrador; se llama justo antes de pedir el impulso. */
@@ -125,6 +127,7 @@ export function useImpulse({
   hasSensitiveData,
   hasPassedSensitiveCheck = false,
   impulseAvailable = true,
+  unavailableReason,
   hasCompleteNarrative = true,
   saveDraft,
   onAttemptRegistered,
@@ -218,7 +221,7 @@ export function useImpulse({
     if (isExhausted) {
       blockedReason = `Ya usaste los ${maxAttempts} intentos de revisión de este taller.`;
     } else if (!impulseAvailable) {
-      blockedReason =
+      blockedReason = unavailableReason ??
         'El Impulso está disponible para el formato de relato libre; este formato se completa y guarda sin generar orientaciones automáticas.';
     } else if (!hasCompleteNarrative) {
       blockedReason = 'Completa todos los pasos configurados para poder pedir un impulso.';

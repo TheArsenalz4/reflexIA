@@ -25,7 +25,6 @@ import {
   INCIDENT_STEPS,
   EMPTY_DRAFT_FIELDS,
   DEFAULT_WORKSHOP_CONFIG,
-  getNarrativeSteps,
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
@@ -160,7 +159,7 @@ function buildConfiguredSteps(
   // reemplazan a la plantilla.
   const ownForm = WORKSHOP_FORMS[configuration.workshopId];
   if (ownForm) {
-    const narrative: WorkshopFormStep[] = getNarrativeSteps(configuration.workshopId).map(
+    const narrative: WorkshopFormStep[] = INCIDENT_STEPS.filter((step) => ownForm.fields[step.id]).map(
       (step, index) => ({ ...step, ...ownForm.fields[step.id], order: index + 1 }),
     );
     // El id "guiding-N" hace que la respuesta se guarde y pase por la
@@ -168,7 +167,7 @@ function buildConfiguredSteps(
     const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
       ...extra,
       id: `guiding-${INCIDENT_STEPS.length + index}`,
-      placeholder: 'Desarrolla tu respuesta sin incluir nombres reales.',
+      placeholder: extra.placeholder ?? 'Desarrolla tu respuesta sin incluir nombres reales.',
       order: narrative.length + index + 1,
     }));
     return [...narrative, ...extras];
@@ -309,16 +308,24 @@ export function useIncidentWizard(
           actors: draft.actors,
           relevance: draft.relevance,
         };
-        // Si el taller ya no pide contexto, lo escrito antes pasa a la
-        // descripción para que no se pierda ni quede oculto.
-        const usesContext = getNarrativeSteps(workshopId).some((step) => step.id === 'context');
-        if (!usesContext && loaded.context.trim()) {
-          loaded.description = [loaded.context, loaded.description].filter(Boolean).join('\n\n');
-          loaded.context = '';
+        const draftAnswers = { ...(draft.answers ?? {}) };
+        const configuredSteps = buildConfiguredSteps(workshopConfiguration);
+        // Si el taller ya no pide algún campo del relato, lo escrito antes pasa
+        // al primer paso para que no se pierda ni quede oculto.
+        const unused = INCIDENT_STEPS.map((step) => step.id).filter(
+          (id) => !configuredSteps.some((step) => step.id === id) && loaded[id].trim(),
+        );
+        const firstStep = configuredSteps[0]?.id;
+        if (workshopConfiguration.evaluationType === 'text' && unused.length > 0 && firstStep) {
+          const isField = firstStep in loaded;
+          const current = isField ? loaded[firstStep as keyof typeof loaded] : draftAnswers[firstStep];
+          const merged = [...unused.map((id) => loaded[id]), current].filter(Boolean).join('\n\n');
+          if (isField) loaded[firstStep as keyof typeof loaded] = merged;
+          else draftAnswers[firstStep] = merged;
+          unused.forEach((id) => { loaded[id] = ''; });
         }
         setValues(loaded);
-        setAnswers(draft.answers ?? {});
-        const configuredSteps = buildConfiguredSteps(workshopConfiguration);
+        setAnswers(draftAnswers);
         setCurrentStepId(
           configuredSteps.some((step) => step.id === draft.currentStep)
             ? draft.currentStep

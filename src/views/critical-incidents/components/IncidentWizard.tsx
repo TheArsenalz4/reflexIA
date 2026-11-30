@@ -76,6 +76,8 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
   // "El Impulso": pide orientaciones a la IA y lleva el contador de intentos.
   // Guarda el borrador antes de pedir (no descuenta intentos) y avisa al
   // selector de talleres cuando se registra un intento.
+  // Los talleres sin campos del relato todavía no tienen "El Impulso".
+  const hasNarrativeFields = !wizard.ownForm || Object.keys(wizard.ownForm.fields).length > 0
   const impulse = useImpulse({
     workshopId,
     values: wizard.values,
@@ -83,7 +85,10 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
     hasPassedSensitiveCheck:
       sensitiveDetector.hasAnalyzed && sensitiveDetector.analyzedText === narrativeToCheck,
-    impulseAvailable: evaluationType === 'text',
+    impulseAvailable: evaluationType === 'text' && hasNarrativeFields,
+    unavailableReason: hasNarrativeFields
+      ? undefined
+      : 'El Impulso todavía no está disponible en este taller.',
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,
@@ -189,7 +194,9 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                   </div>
                   <div className="space-y-1">
                     <h2 className="font-heading text-lg font-semibold text-texto">Actividad</h2>
-                    <p className="leading-relaxed text-texto/80">{wizard.ownForm.activity}</p>
+                    {wizard.ownForm.activity.map((paragraph) => (
+                      <p key={paragraph} className="leading-relaxed text-texto/80">{paragraph}</p>
+                    ))}
                   </div>
                 </section>
               )
