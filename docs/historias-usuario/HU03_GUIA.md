@@ -67,15 +67,18 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 | Los cuatro textos | `GET/POST /reflexiones/` y `PATCH /reflexiones/<id>/` |
 | Impulsos y su historial | `POST /reflexiones/<id>/impulsos/` y `GET /retroalimentaciones/` |
 | Intentos usados y máximo | `intentos_usados` de la reflexión e `intentos_maximos` de `/talleres/` |
-| Paso actual y `answers` | `localStorage` (el backend no los guarda) |
+| Respuestas de las preguntas del taller (`answers`) | `respuestas` en `/reflexiones/` (B-10) |
+| Paso actual | `localStorage` (el backend no lo guarda) |
 | Resultado del taller | `localStorage`, simulado (pendiente de `/evaluaciones/`) |
 
 - **Descartar** un borrador vacía los textos: el estudiante no puede eliminar reflexiones.
 - **Plantilla:** el estudiante recibe siempre la plantilla por defecto; la configuración docente llega con B-9.
 - Los borradores antiguos guardados en el navegador no se migran.
-- **Formularios por taller:** las preguntas que no son del relato van en `answers`,
-  así que en los talleres 2 a 4 **ninguna respuesta llega todavía al backend**
-  (pendiente de B-10).
+- **Servidor sin la migración de B-10:** las respuestas se conservan en el
+  navegador y el trabajo no se envía incompleto.
+- **Enviar el trabajo** guarda lo escrito y pasa la reflexión a `submitted`; ya no
+  usa Firestore. Por eso la pantalla de publicación de innovaciones no recibe
+  estos trabajos (pendiente de F-8).
 - **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
 
 ## Marco teórico por taller (30-11-2026)

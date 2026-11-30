@@ -12,9 +12,9 @@
  * - Simular el resultado de un taller (solo mock; ver `simulateWorkshopResult`).
  *
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
- * en la API de Django (`/reflexiones/`). El paso actual y las respuestas a
- * preguntas configuradas (`answers`) siguen en localStorage, porque el backend
- * no los tiene; en otro computador no se recuperan. Los impulsos los genera el
+ * en la API de Django (`/reflexiones/`), igual que las respuestas a las preguntas
+ * de cada taller (`answers`, campo `respuestas`). El paso actual sigue en
+ * localStorage, porque el backend no lo tiene. Los impulsos los genera el
  * navegador (simulados) y se guardan con `POST /reflexiones/<id>/impulsos/`,
  * donde el servidor descuenta el intento. Los resultados de los talleres
  * todavía son simulados en localStorage.
@@ -58,7 +58,10 @@ const STORAGE_KEYS = {
   RESULTS: 'reflexia_incident_results',
 } as const;
 
-/** Datos de un borrador que el backend no guarda; quedan en el navegador. */
+/**
+ * Datos de un borrador que quedan en el navegador. `answers` solo se conserva
+ * aquí mientras el servidor no confirme que las guardó en `respuestas`.
+ */
 type DraftExtras = Pick<IncidentDraft, 'currentStep' | 'answers' | 'isAutoSaved' | 'savedAt'>;
 
 /**
@@ -77,6 +80,8 @@ interface ApiTexts {
 
 /** Reflexión tal como la entrega `/reflexiones/`. */
 interface ApiReflection extends ApiTexts {
+  /** Preguntas propias del taller; ausente si el servidor aún no las guarda. */
+  respuestas?: Record<string, string>;
   id: number;
   numero_taller: number;
   intentos_usados: number;
@@ -219,8 +224,17 @@ function hasText(texts: ApiTexts): boolean {
     .some((text) => text.trim() !== '');
 }
 
+/** true si alguna respuesta de las preguntas del taller tiene contenido. */
+function hasAnswers(answers: Record<string, string> | undefined): boolean {
+  return Object.values(answers ?? {}).some((answer) => answer.trim() !== '');
+}
+
 /** Crea la reflexión del taller. La API pide el id del taller, no su número. */
-async function createReflection(workshopId: string, texts: ApiTexts): Promise<ApiReflection> {
+async function createReflection(
+  workshopId: string,
+  texts: ApiTexts,
+  respuestas?: Record<string, string>,
+): Promise<ApiReflection> {
   const user = getCurrentUser();
   if (!user) {
     throw new Error('Tu sesión no está activa. Inicia sesión nuevamente e inténtalo otra vez.');
@@ -235,7 +249,7 @@ async function createReflection(workshopId: string, texts: ApiTexts): Promise<Ap
 
   return apiRequest<ApiReflection>('/reflexiones/', {
     method: 'POST',
-    body: { estudiante: user.id, taller: taller.id, ...texts },
+    body: { estudiante: user.id, taller: taller.id, ...texts, ...(respuestas && { respuestas }) },
   });
 }
 
@@ -448,7 +462,9 @@ export const criticalIncidentService = {
       ]),
     );
     const drafts = Object.fromEntries(
-      reflections.filter(hasText).map((r) => [`workshop-${r.numero_taller}`, true]),
+      reflections
+        .filter((r) => hasText(r) || hasAnswers(r.respuestas))
+        .map((r) => [`workshop-${r.numero_taller}`, true]),
     );
     const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
 
@@ -462,14 +478,16 @@ export const criticalIncidentService = {
    * Obtiene el borrador guardado de un taller.
    * Retorna `null` si el estudiante aún no tiene borrador.
    *
-   * Los textos vienen de GET /reflexiones/; el paso actual y `answers`, del
-   * navegador.
+   * Los textos y las respuestas vienen de GET /reflexiones/; el paso actual,
+   * del navegador.
    */
   async getDraft(workshopId: string): Promise<IncidentDraft | null> {
     const reflection = await findReflection(workshopId);
     const extras = (readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {})[workshopId];
-    const hasAnswers = Object.values(extras?.answers ?? {}).some((a) => a.trim() !== '');
-    if (!reflection || (!hasText(reflection) && !hasAnswers)) return null;
+    if (!reflection) return null;
+    // Lo escrito antes de que el servidor guardara respuestas sigue en el navegador.
+    const answers = hasAnswers(reflection.respuestas) ? reflection.respuestas : extras?.answers;
+    if (!hasText(reflection) && !hasAnswers(answers)) return null;
 
     return {
       workshopId,
@@ -477,7 +495,7 @@ export const criticalIncidentService = {
       description: reflection.descripcion,
       actors: reflection.actores,
       relevance: reflection.relevancia,
-      answers: extras?.answers,
+      answers,
       currentStep: extras?.currentStep ?? 'context',
       savedAt: reflection.fecha_actualizacion,
       isAutoSaved: extras?.isAutoSaved ?? false,
@@ -488,8 +506,8 @@ export const criticalIncidentService = {
    * Guarda (crea o reemplaza) el borrador de un taller.
    *
    * Regla de negocio (RF-03): guardar un borrador NO descuenta intentos
-   * de revisión. Por eso solo envía los cuatro textos con POST o PATCH a
-   * /reflexiones/ y nunca toca los intentos.
+   * de revisión. Por eso solo envía los cuatro textos y las respuestas con POST
+   * o PATCH a /reflexiones/ y nunca toca los intentos ni el estado.
    *
    * `isAutoSaved` distingue el guardado automático del manual; no forma
    * parte de `SaveDraftPayload` porque no es contenido del estudiante.
@@ -505,17 +523,20 @@ export const criticalIncidentService = {
       relevancia: payload.relevance,
     };
 
+    const respuestas = payload.answers;
     const existing = await findReflection(payload.workshopId);
     const saved = existing
       ? await apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
           method: 'PATCH',
-          body: texts,
+          body: { ...texts, ...(respuestas && { respuestas }) },
         })
-      : await createReflection(payload.workshopId, texts);
+      : await createReflection(payload.workshopId, texts, respuestas);
 
+    // Si el servidor no devuelve el campo, no las guardó: quedan en el navegador.
+    const storedOnServer = saved.respuestas !== undefined;
     const extras: DraftExtras = {
       currentStep: payload.currentStep,
-      answers: payload.answers,
+      answers: storedOnServer ? undefined : respuestas,
       isAutoSaved,
       savedAt: saved.fecha_actualizacion,
     };
@@ -533,7 +554,32 @@ export const criticalIncidentService = {
       actors: saved.actores,
       relevance: saved.relevancia,
       ...extras,
+      answers: respuestas,
     };
+  },
+
+  /**
+   * Envía el trabajo al docente: guarda lo escrito y deja la reflexión como
+   * enviada (`submitted`). No descuenta intentos. Si el servidor no puede
+   * recibir las respuestas del taller, no la envía incompleta.
+   */
+  async submitWork(payload: SaveDraftPayload): Promise<IncidentDraft> {
+    const draft = await criticalIncidentService.saveDraft(payload);
+    const reflection = await findReflection(payload.workshopId);
+
+    if (!reflection || (hasAnswers(payload.answers) && reflection.respuestas === undefined)) {
+      throw new Error(
+        'El servidor todavía no puede recibir todas las respuestas de este taller. ' +
+          'Tu borrador quedó guardado en este navegador; avisa a tu profesor guía.',
+      );
+    }
+
+    await apiRequest(`/reflexiones/${reflection.id}/`, {
+      method: 'PATCH',
+      body: { estado: 'submitted' },
+    });
+    void studentProgressService.sync();
+    return draft;
   },
 
   /**
@@ -541,12 +587,15 @@ export const criticalIncidentService = {
    * No falla si el taller no tenía borrador.
    *
    * El backend no deja al estudiante eliminar reflexiones (borraría sus
-   * impulsos y devolvería los intentos): se vacían los cuatro textos.
+   * impulsos y devolvería los intentos): se vacían los textos y las respuestas.
    */
   async clearDraft(workshopId: string): Promise<void> {
     const existing = await findReflection(workshopId);
     if (existing) {
-      await apiRequest(`/reflexiones/${existing.id}/`, { method: 'PATCH', body: EMPTY_TEXTS });
+      await apiRequest(`/reflexiones/${existing.id}/`, {
+        method: 'PATCH',
+        body: { ...EMPTY_TEXTS, respuestas: {} },
+      });
     }
 
     const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
