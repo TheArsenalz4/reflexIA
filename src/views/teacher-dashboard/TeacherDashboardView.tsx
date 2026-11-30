@@ -33,6 +33,9 @@ export default function TeacherDashboardView() {
   // Toda la lógica y los datos del panel.
   const dashboard = useTeacherDashboard()
 
+  // El cuestionario todavía no guarda sus resultados en el servidor.
+  const hasTheoryData = dashboard.students.some((student) => student.activities[0].attemptsUsed > 0)
+
   // Mensaje cuando la tabla no tiene filas: sin estudiantes o filtro sin coincidencias.
   const emptyMessage = dashboard.isEmpty
     ? 'Aún no hay estudiantes en seguimiento.'
@@ -53,6 +56,11 @@ export default function TeacherDashboardView() {
         {dashboard.generatedAt && (
           <p className="mt-1 text-sm text-texto/60">
             Actualizado el {updatedFormatter.format(new Date(dashboard.generatedAt))}
+          </p>
+        )}
+        {!dashboard.isLoading && !dashboard.error && dashboard.students.length > 0 && !hasTheoryData && (
+          <p className="mt-1 text-sm text-texto/60">
+            Aún no hay resultados del marco teórico en el servidor, por eso figura sin entregar.
           </p>
         )}
       </header>

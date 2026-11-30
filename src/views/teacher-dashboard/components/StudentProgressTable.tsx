@@ -80,11 +80,24 @@ function SituationBadge({ situation }: { situation: StudentSituation }) {
   )
 }
 
+/** Estado de la actividad; lo enviado sin nota se muestra "Por revisar". */
+function ActivityStatus({ activity }: { activity: StudentActivityProgress }) {
+  if (!activity.isPendingReview) return <PerformanceBadge status={activity.status} />
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-texto">
+      <span className="shrink-0 text-primary" aria-hidden="true">
+        <Clock size={16} />
+      </span>
+      Por revisar
+    </span>
+  )
+}
+
 /** Celda de una actividad: estado, nota (si tiene) e intentos usados. */
 function ActivityCell({ activity }: { activity: StudentActivityProgress }) {
   return (
     <span className="inline-flex flex-col items-end gap-0.5 md:items-start">
-      <PerformanceBadge status={activity.status} />
+      <ActivityStatus activity={activity} />
       {activity.grade !== null && (
         <span className="text-xs text-texto/70">Nota {activity.grade.toFixed(1)}</span>
       )}
@@ -106,7 +119,7 @@ function MobileActivityRow({ activity }: { activity: StudentActivityProgress }) 
           Intentos {activity.attemptsUsed} de {activity.maxAttempts}
         </p>
       </div>
-      <PerformanceBadge status={activity.status} />
+      <ActivityStatus activity={activity} />
     </li>
   )
 }

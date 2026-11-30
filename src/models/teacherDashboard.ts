@@ -64,6 +64,8 @@ export interface StudentActivityProgress {
   maxAttempts: number;
   /** Fecha límite en formato YYYY-MM-DD (null si no tiene plazo). */
   deadline: string | null;
+  /** true si el estudiante lo envió y el docente todavía no lo califica. */
+  isPendingReview?: boolean;
 }
 
 /** Fila del seguimiento: un estudiante con su avance en las 5 actividades. */
