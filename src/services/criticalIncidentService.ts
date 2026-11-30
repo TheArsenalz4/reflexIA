@@ -11,9 +11,11 @@
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
  * - Simular el resultado de un taller (solo mock; ver `simulateWorkshopResult`).
  *
- * Estado actual: **mock local con localStorage**.
- * Cuando el backend esté disponible, se reemplazan las funciones
- * internas por llamadas Axios/Fetch sin cambiar la firma pública.
+ * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
+ * en la API de Django (`/reflexiones/`). El paso actual y las respuestas a
+ * preguntas configuradas (`answers`) siguen en localStorage, porque el backend
+ * no los tiene; en otro computador no se recuperan. Los impulsos y resultados
+ * todavía son simulados en localStorage.
  *
  * Regla R4 (AI_GUIDELINES §9): las vistas y componentes NO llaman
  * a la API directamente; lo hacen a través de este servicio.
@@ -40,6 +42,8 @@ import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../models/criticalIncid
 import { generateImpulse } from '../utils/impulseGenerator';
 import { getUserStorageKey, readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { studentProgressService } from './studentProgressService';
+import { apiRequest } from './apiClient';
+import { getCurrentUser } from './session';
 
 // ─────────────────────────────────────────────
 // Claves de localStorage (mock temporal)
@@ -51,8 +55,31 @@ const STORAGE_KEYS = {
   RESULTS: 'reflexia_incident_results',
 } as const;
 
-/** Borradores indexados por `workshopId` (uno por taller). */
-type DraftStore = Record<string, IncidentDraft>;
+/** Datos de un borrador que el backend no guarda; quedan en el navegador. */
+type DraftExtras = Pick<IncidentDraft, 'currentStep' | 'answers' | 'isAutoSaved' | 'savedAt'>;
+
+/**
+ * Datos locales de los borradores, indexados por `workshopId`.
+ * `studentProgressService` también lee esta clave para saber si hay borrador.
+ */
+type DraftStore = Record<string, DraftExtras>;
+
+/** Los cuatro textos de una reflexión, con los nombres del backend. */
+interface ApiTexts {
+  contexto: string;
+  descripcion: string;
+  actores: string;
+  relevancia: string;
+}
+
+/** Reflexión tal como la entrega `/reflexiones/`. */
+interface ApiReflection extends ApiTexts {
+  id: number;
+  numero_taller: number;
+  fecha_actualizacion: string;
+}
+
+const EMPTY_TEXTS: ApiTexts = { contexto: '', descripcion: '', actores: '', relevancia: '' };
 
 /** Intentos de envío indexados por `workshopId`. */
 type AttemptStore = Record<string, WorkshopAttempt[]>;
@@ -189,6 +216,49 @@ function assertWorkshopExists(workshopId: string): void {
   }
 }
 
+/** El número del taller que corresponde a un `workshopId` ("workshop-2" → 2). */
+function workshopNumber(workshopId: string): number {
+  assertWorkshopExists(workshopId);
+  return WORKSHOP_DEFINITIONS.find((w) => w.id === workshopId)!.number;
+}
+
+/** Reflexiones del estudiante con sesión abierta (la API solo le entrega las suyas). */
+function fetchReflections(): Promise<ApiReflection[]> {
+  return apiRequest<ApiReflection[]>('/reflexiones/');
+}
+
+/** La reflexión del taller, o undefined si todavía no existe. */
+async function findReflection(workshopId: string): Promise<ApiReflection | undefined> {
+  const number = workshopNumber(workshopId);
+  return (await fetchReflections()).find((r) => r.numero_taller === number);
+}
+
+/** true si algún texto de la reflexión tiene contenido. */
+function hasText(texts: ApiTexts): boolean {
+  return [texts.contexto, texts.descripcion, texts.actores, texts.relevancia]
+    .some((text) => text.trim() !== '');
+}
+
+/** Crea la reflexión del taller. La API pide el id del taller, no su número. */
+async function createReflection(workshopId: string, texts: ApiTexts): Promise<ApiReflection> {
+  const user = getCurrentUser();
+  if (!user) {
+    throw new Error('Tu sesión no está activa. Inicia sesión nuevamente e inténtalo otra vez.');
+  }
+
+  const number = workshopNumber(workshopId);
+  const talleres = await apiRequest<{ id: number; numero: number }[]>('/talleres/');
+  const taller = talleres.find((t) => t.numero === number);
+  if (!taller) {
+    throw new Error(`El taller ${number} no está cargado en el servidor. Avisa a tu profesor guía.`);
+  }
+
+  return apiRequest<ApiReflection>('/reflexiones/', {
+    method: 'POST',
+    body: { estudiante: user.id, taller: taller.id, ...texts },
+  });
+}
+
 /**
  * Construye la lista de talleres con su estado en el flujo lineal.
  *
@@ -199,7 +269,8 @@ function assertWorkshopExists(workshopId: string): void {
  * aprobación de HU-04 NO se calcula aquí (ver `useTheoryGate`).
  */
 function buildWorkshops(
-  drafts: DraftStore,
+  // Solo importa qué talleres tienen borrador (las claves).
+  drafts: Record<string, unknown>,
   attempts: AttemptStore,
   results: ResultStore,
 ): Workshop[] {
@@ -317,14 +388,14 @@ export const criticalIncidentService = {
   /**
    * Obtiene los 4 talleres con su estado y la configuración vigente.
    *
-   * Mock: calcula el estado desde los borradores e intentos locales.
-   * Producción: GET /api/critical-incidents/workshops
+   * Los borradores salen de GET /reflexiones/; los intentos y resultados
+   * todavía son locales.
    */
   async fetchWorkshops(): Promise<FetchWorkshopsResponse> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.get<FetchWorkshopsResponse>('/api/critical-incidents/workshops');
-
-    const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
+    const reflections = await fetchReflections();
+    const drafts = Object.fromEntries(
+      reflections.filter(hasText).map((r) => [`workshop-${r.numero_taller}`, true]),
+    );
     const attempts = readUserStorage<AttemptStore>(STORAGE_KEYS.ATTEMPTS) ?? {};
     const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
 
@@ -338,75 +409,92 @@ export const criticalIncidentService = {
    * Obtiene el borrador guardado de un taller.
    * Retorna `null` si el estudiante aún no tiene borrador.
    *
-   * Mock: lee de localStorage.
-   * Producción: GET /api/critical-incidents/workshops/:workshopId/draft
+   * Los textos vienen de GET /reflexiones/; el paso actual y `answers`, del
+   * navegador.
    */
   async getDraft(workshopId: string): Promise<IncidentDraft | null> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.get<IncidentDraft | null>(`/api/critical-incidents/workshops/${workshopId}/draft`);
+    const reflection = await findReflection(workshopId);
+    const extras = (readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {})[workshopId];
+    const hasAnswers = Object.values(extras?.answers ?? {}).some((a) => a.trim() !== '');
+    if (!reflection || (!hasText(reflection) && !hasAnswers)) return null;
 
-    assertWorkshopExists(workshopId);
-
-    const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
-    return drafts[workshopId] ?? null;
+    return {
+      workshopId,
+      context: reflection.contexto,
+      description: reflection.descripcion,
+      actors: reflection.actores,
+      relevance: reflection.relevancia,
+      answers: extras?.answers,
+      currentStep: extras?.currentStep ?? 'context',
+      savedAt: reflection.fecha_actualizacion,
+      isAutoSaved: extras?.isAutoSaved ?? false,
+    };
   },
 
   /**
    * Guarda (crea o reemplaza) el borrador de un taller.
    *
    * Regla de negocio (RF-03): guardar un borrador NO descuenta intentos
-   * de revisión. Por eso esta función solo escribe en la clave de
-   * borradores y nunca lee ni modifica la de intentos.
+   * de revisión. Por eso solo envía los cuatro textos con POST o PATCH a
+   * /reflexiones/ y nunca toca los intentos.
    *
    * `isAutoSaved` distingue el guardado automático del manual; no forma
    * parte de `SaveDraftPayload` porque no es contenido del estudiante.
-   *
-   * Mock: persiste en localStorage.
-   * Producción: PUT /api/critical-incidents/workshops/:workshopId/draft
    */
   async saveDraft(
     payload: SaveDraftPayload,
     isAutoSaved = false,
   ): Promise<IncidentDraft> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.put<IncidentDraft>(`/api/critical-incidents/workshops/${payload.workshopId}/draft`, { ...payload, isAutoSaved });
-
-    assertWorkshopExists(payload.workshopId);
-
-    const draft: IncidentDraft = {
-      workshopId: payload.workshopId,
-      context: payload.context,
-      description: payload.description,
-      actors: payload.actors,
-      relevance: payload.relevance,
-      answers: payload.answers,
-      currentStep: payload.currentStep,
-      savedAt: new Date().toISOString(),
-      isAutoSaved,
+    const texts: ApiTexts = {
+      contexto: payload.context,
+      descripcion: payload.description,
+      actores: payload.actors,
+      relevancia: payload.relevance,
     };
 
+    const existing = await findReflection(payload.workshopId);
+    const saved = existing
+      ? await apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
+          method: 'PATCH',
+          body: texts,
+        })
+      : await createReflection(payload.workshopId, texts);
+
+    const extras: DraftExtras = {
+      currentStep: payload.currentStep,
+      answers: payload.answers,
+      isAutoSaved,
+      savedAt: saved.fecha_actualizacion,
+    };
     const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
-    drafts[payload.workshopId] = draft;
+    drafts[payload.workshopId] = extras;
     writeUserStorage(STORAGE_KEYS.DRAFTS, drafts);
 
     // Avisa al panel docente del avance (no espera ni interrumpe al estudiante).
     void studentProgressService.sync();
 
-    return draft;
+    return {
+      workshopId: payload.workshopId,
+      context: saved.contexto,
+      description: saved.descripcion,
+      actors: saved.actores,
+      relevance: saved.relevancia,
+      ...extras,
+    };
   },
 
   /**
    * Descarta el borrador de un taller.
    * No falla si el taller no tenía borrador.
    *
-   * Mock: elimina la entrada de localStorage.
-   * Producción: DELETE /api/critical-incidents/workshops/:workshopId/draft
+   * El backend no deja al estudiante eliminar reflexiones (borraría sus
+   * impulsos y devolvería los intentos): se vacían los cuatro textos.
    */
   async clearDraft(workshopId: string): Promise<void> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // await axios.delete(`/api/critical-incidents/workshops/${workshopId}/draft`);
-
-    assertWorkshopExists(workshopId);
+    const existing = await findReflection(workshopId);
+    if (existing) {
+      await apiRequest(`/reflexiones/${existing.id}/`, { method: 'PATCH', body: EMPTY_TEXTS });
+    }
 
     const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
     delete drafts[workshopId];
