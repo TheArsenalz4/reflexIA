@@ -53,7 +53,7 @@ export const STATUS_LABELS: Record<WhitelistStatus, string> = {
  * componente global `Table`, que exige `Record<string, unknown>`.
  */
 export type WhitelistEntry = {
-  /** Identificador único; en Firestore corresponde al correo normalizado. */
+  /** Identificador único que entrega la API. */
   id: string;
   /** Correo institucional en minúsculas (e.g. "usuario@ucen.cl"). */
   email: string;

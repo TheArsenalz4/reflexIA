@@ -2,9 +2,8 @@
  * Pruebas de la T3 del Lab 9 (CU-08): el servicio guarda la nota de cada
  * intento con el tope del bloque y rechaza los envíos que no corresponden.
  *
- * El almacenamiento por usuario se reemplaza por un Map en memoria y el
- * aviso al panel docente por una función vacía, así las pruebas no
- * necesitan navegador ni Firebase.
+ * El almacenamiento por usuario se reemplaza por un Map en memoria, así las
+ * pruebas no necesitan navegador.
  *
  * `jest.mock` se ejecuta antes que los `import` (Jest lo sube al inicio del
  * archivo). Por eso el Map se llama `mockStorage`: Jest solo permite usar
@@ -28,10 +27,6 @@ jest.mock('../utils/userStorage', () => {
     },
   };
 });
-
-jest.mock('./studentProgressService', () => ({
-  studentProgressService: { sync: jest.fn(async () => undefined) },
-}));
 
 const ATTEMPTS_KEY = 'reflexia_theory_attempts';
 const APPROVAL_KEY = 'reflexia_theory_approval';

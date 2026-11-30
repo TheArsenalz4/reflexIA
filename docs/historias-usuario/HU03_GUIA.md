@@ -77,8 +77,8 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 - **Servidor sin la migración de B-10:** las respuestas se conservan en el
   navegador y el trabajo no se envía incompleto.
 - **Enviar el trabajo** guarda lo escrito y pasa la reflexión a `submitted`; ya no
-  usa Firestore. Por eso la pantalla de publicación de innovaciones no recibe
-  estos trabajos (pendiente de F-8).
+  usa Firestore. La publicación en la biblioteca de innovaciones está pendiente
+  (B-9).
 - **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
 
 ## Marco teórico por taller (30-11-2026)

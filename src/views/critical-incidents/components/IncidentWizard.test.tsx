@@ -14,10 +14,6 @@ import userEvent from '@testing-library/user-event';
 import { setCurrentUser, setToken } from '../../../services/session';
 import IncidentWizard from './IncidentWizard';
 
-jest.mock('../../../services/studentProgressService', () => ({
-  studentProgressService: { sync: jest.fn(async () => undefined) },
-}));
-
 jest.mock('../../../services/openRouterService', () => ({
   openRouterService: {
     detectSensitiveData: jest.fn(async (text: string) => ({
