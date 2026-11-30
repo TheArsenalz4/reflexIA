@@ -132,6 +132,7 @@ export default function ReflectionsView() {
               <FeedbackEditor
                 review={review}
                 status={selected.review.status}
+                workshopId={selected.workshopId}
                 suggestedGrade={selected.aiFeedback?.suggestedGrade}
                 onRequestValidate={() => setIsValidateOpen(true)}
               />

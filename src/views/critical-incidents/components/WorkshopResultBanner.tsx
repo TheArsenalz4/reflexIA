@@ -26,7 +26,7 @@ function nextStepMessage(grade: number, hasNext: boolean): string {
     return hasNext ? 'Ya puedes continuar con el siguiente taller.' : 'Completaste el último taller.'
   }
   const improve = 'Revisa los comentarios, mejora tu trabajo y vuelve a enviarlo.'
-  return hasNext ? `El siguiente taller se abre con un 7,0. ${improve}` : improve
+  return hasNext ? `El siguiente taller se abre con un 7.0. ${improve}` : improve
 }
 
 export default function WorkshopResultBanner({
@@ -57,7 +57,7 @@ export default function WorkshopResultBanner({
         <div className="space-y-1">
           <p className="font-heading font-semibold text-texto">
             {isApproved ? 'Taller aprobado' : 'Taller reprobado'} · Nota{' '}
-            {result.grade.toFixed(1).replace('.', ',')}
+            {result.grade.toFixed(1)}
           </p>
           <p className="text-texto/80">{nextStepMessage(result.grade, hasNext)}</p>
         </div>

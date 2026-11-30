@@ -220,3 +220,11 @@ export function getWorkshopQuestions(workshopId: string): { key: string; title: 
   }))
   return [...narrative, ...form.extras.map((extra, index) => ({ key: extraAnswerKey(index), title: extra.title }))]
 }
+
+/** Título con que el taller pregunta un paso del relato (el genérico si no lo renombra). */
+export function getStepTitle(workshopId: string, step: IncidentStep): string {
+  return (
+    WORKSHOP_FORMS[workshopId]?.fields[step]?.title ??
+    INCIDENT_STEPS.find((info) => info.id === step)!.title
+  )
+}
