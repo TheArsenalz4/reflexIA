@@ -1,26 +1,22 @@
 /**
  * Pruebas del inicio de sesión contra la API de Django (HU-08).
  *
- * `fetch` y `localStorage` se reemplazan por versiones en memoria, así las
- * pruebas no necesitan navegador ni el backend encendido.
+ * `fetch` se reemplaza por una función simulada, así las pruebas no
+ * necesitan el backend encendido. `localStorage` es el de jsdom, que Jest
+ * entrega como si fuera el del navegador.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { restoreSession, signInUser, signOutUser } from './authService';
 import { getCurrentUser, getToken, setToken } from './session';
 
-const storage = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => storage.get(key) ?? null,
-  setItem: (key: string, value: string) => storage.set(key, value),
-  removeItem: (key: string) => storage.delete(key),
-});
-
-const fetchMock = vi.fn();
-vi.stubGlobal('fetch', fetchMock);
+// jsdom no trae fetch: se reemplaza por una función que cada prueba programa.
+const fetchMock = jest.fn<(...args: any[]) => Promise<unknown>>();
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 // La dirección de la API es obligatoria (apiClient.getApiBaseUrl).
-vi.stubEnv('VITE_API_URL', 'http://api.test/api');
+// En las pruebas, config/env lee process.env (config/env.jest.ts).
+process.env.VITE_API_URL = 'http://api.test/api';
 
 /** Respuesta de la API con el código y el contenido indicados. */
 function reply(status: number, body: unknown) {
@@ -33,6 +29,7 @@ beforeEach(async () => {
   // Cerrar sesión ahora avisa al servidor: se espera antes de limpiar el mock.
   await signOutUser();
   fetchMock.mockReset();
+  localStorage.clear();
 });
 
 describe('signInUser', () => {

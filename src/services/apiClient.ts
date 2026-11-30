@@ -11,6 +11,7 @@
  * URL de Render en producción). Nunca se escribe en el código.
  */
 
+import { env } from '../config/env'
 import { clearSession, getToken } from './session'
 
 /** Mensaje cuando falta la variable de entorno con la dirección de la API. */
@@ -28,7 +29,7 @@ export const MISSING_API_URL_MESSAGE =
  * @throws {ApiError} `configuracion` si `VITE_API_URL` no está definida.
  */
 export function getApiBaseUrl(): string {
-  const url = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+  const url = (env.apiUrl ?? '').trim().replace(/\/+$/, '')
   if (!url) {
     throw new ApiError(0, 'configuracion', MISSING_API_URL_MESSAGE)
   }

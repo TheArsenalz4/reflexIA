@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { formatGrade } from './formatGrade';
 
 describe('formatGrade: notas con un decimal y coma (T4)', () => {
-  it.each([
+  it.each<[number, string]>([
     [6.25, '6,3'],
     [5, '5,0'],
     [4.0, '4,0'],

@@ -1,6 +1,7 @@
 import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react'
 
 import Button from '../../../components/Button'
+import { env } from '../../../config/env'
 import type { Workshop, WorkshopOutcome } from '../../../models/criticalIncident'
 
 /* ------------------------------------------------
@@ -31,7 +32,7 @@ export default function DevWorkshopResultToggle({
   onSimulate,
   onReset,
 }: DevWorkshopResultToggleProps) {
-  if (!import.meta.env.DEV || !workshop) return null
+  if (!env.isDev || !workshop) return null
 
   const isLocked = workshop.status === 'locked'
   const isCompleted = workshop.status === 'completed'
