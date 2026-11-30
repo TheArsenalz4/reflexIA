@@ -14,7 +14,9 @@
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
  * en la API de Django (`/reflexiones/`). El paso actual y las respuestas a
  * preguntas configuradas (`answers`) siguen en localStorage, porque el backend
- * no los tiene; en otro computador no se recuperan. Los impulsos y resultados
+ * no los tiene; en otro computador no se recuperan. Los impulsos los genera el
+ * navegador (simulados) y se guardan con `POST /reflexiones/<id>/impulsos/`,
+ * donde el servidor descuenta el intento. Los resultados de los talleres
  * todavía son simulados en localStorage.
  *
  * Regla R4 (AI_GUIDELINES §9): las vistas y componentes NO llaman
@@ -31,6 +33,7 @@ import type {
   WorkshopAttempt,
   IncidentDraft,
   IncidentStep,
+  AIFeedback,
   TheoryReference,
   SaveDraftPayload,
   SubmitWorkshopPayload,
@@ -40,7 +43,7 @@ import type {
 
 import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../models/criticalIncident';
 import { generateImpulse } from '../utils/impulseGenerator';
-import { getUserStorageKey, readUserStorage, writeUserStorage } from '../utils/userStorage';
+import { readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { studentProgressService } from './studentProgressService';
 import { apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
@@ -51,7 +54,6 @@ import { getCurrentUser } from './session';
 
 const STORAGE_KEYS = {
   DRAFTS: 'reflexia_incident_drafts',
-  ATTEMPTS: 'reflexia_incident_attempts',
   RESULTS: 'reflexia_incident_results',
 } as const;
 
@@ -76,13 +78,41 @@ interface ApiTexts {
 interface ApiReflection extends ApiTexts {
   id: number;
   numero_taller: number;
+  intentos_usados: number;
   fecha_actualizacion: string;
 }
 
+/** Taller tal como lo entrega `/talleres/` (solo lo que se usa aquí). */
+interface ApiWorkshop {
+  id: number;
+  numero: number;
+  intentos_maximos: number;
+}
+
+/** Impulso guardado, como lo entrega `/retroalimentaciones/` al estudiante. */
+interface ApiFeedback {
+  id: number;
+  reflexion: number;
+  propuesta_ia: string;
+  detalle_ia: { pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[] };
+  relato: Partial<ApiTexts>;
+  /** null en una retroalimentación que no nació de un impulso. */
+  numero_intento: number | null;
+  fecha: string;
+}
+
+/** Nombre de cada paso del asistente en el backend. */
+const API_STEPS: Record<IncidentStep, keyof ApiTexts> = {
+  context: 'contexto',
+  description: 'descripcion',
+  actors: 'actores',
+  relevance: 'relevancia',
+};
+
 const EMPTY_TEXTS: ApiTexts = { contexto: '', descripcion: '', actores: '', relevancia: '' };
 
-/** Intentos de envío indexados por `workshopId`. */
-type AttemptStore = Record<string, WorkshopAttempt[]>;
+/** Intentos de revisión usados y permitidos, indexados por `workshopId`. */
+type UsageStore = Record<string, { used: number; max: number }>;
 
 /** Resultado de cada taller completado, indexado por `workshopId`. */
 type ResultStore = Record<string, { outcome: WorkshopOutcome; resolvedAt: string }>;
@@ -247,7 +277,7 @@ async function createReflection(workshopId: string, texts: ApiTexts): Promise<Ap
   }
 
   const number = workshopNumber(workshopId);
-  const talleres = await apiRequest<{ id: number; numero: number }[]>('/talleres/');
+  const talleres = await apiRequest<ApiWorkshop[]>('/talleres/');
   const taller = talleres.find((t) => t.numero === number);
   if (!taller) {
     throw new Error(`El taller ${number} no está cargado en el servidor. Avisa a tu profesor guía.`);
@@ -257,6 +287,71 @@ async function createReflection(workshopId: string, texts: ApiTexts): Promise<Ap
     method: 'POST',
     body: { estudiante: user.id, taller: taller.id, ...texts },
   });
+}
+
+/** Paso del asistente que corresponde a un nombre del backend. */
+function stepFromApi(name: keyof ApiTexts): IncidentStep {
+  return (Object.keys(API_STEPS) as IncidentStep[]).find((step) => API_STEPS[step] === name)!;
+}
+
+/** El impulso en el formato que pide el backend (tarea B-I2). */
+function toImpulseBody(feedback: AIFeedback) {
+  return {
+    propuesta_ia: feedback.generalComment,
+    detalle_ia: {
+      pistas: feedback.hints.map((hint) => ({
+        id: hint.id,
+        paso: API_STEPS[hint.step],
+        mensaje: hint.message,
+      })),
+      nota_sugerida: feedback.suggestedGrade,
+      justificacion_nota: feedback.gradeJustification,
+      rubrica: (feedback.rubricBreakdown ?? []).map((criterion) => ({
+        paso: API_STEPS[criterion.step],
+        clave: criterion.key,
+        etiqueta: criterion.label,
+        cumplido: criterion.isMet,
+        puntos: criterion.points,
+        puntos_maximos: criterion.maxPoints,
+      })),
+    },
+  };
+}
+
+/**
+ * Convierte un impulso guardado en un intento del asistente.
+ *
+ * El backend no entrega al estudiante la nota sugerida ni su justificación:
+ * quedan vacías. Ninguna pantalla del estudiante las muestra.
+ */
+function toAttempt(workshopId: string, stored: ApiFeedback): WorkshopAttempt {
+  const attemptNumber = stored.numero_intento!;
+  return {
+    attemptNumber,
+    workshopId,
+    content: {
+      context: stored.relato.contexto ?? '',
+      description: stored.relato.descripcion ?? '',
+      actors: stored.relato.actores ?? '',
+      relevance: stored.relato.relevancia ?? '',
+    },
+    feedback: {
+      id: String(stored.id),
+      workshopId,
+      attemptNumber,
+      hints: (stored.detalle_ia.pistas ?? []).map((hint) => ({
+        id: hint.id,
+        step: stepFromApi(hint.paso),
+        message: hint.mensaje,
+      })),
+      generalComment: stored.propuesta_ia,
+      suggestedGrade: 0,
+      gradeJustification: '',
+      createdAt: stored.fecha,
+    },
+    status: 'reviewed',
+    submittedAt: stored.fecha,
+  };
 }
 
 /**
@@ -271,14 +366,14 @@ async function createReflection(workshopId: string, texts: ApiTexts): Promise<Ap
 function buildWorkshops(
   // Solo importa qué talleres tienen borrador (las claves).
   drafts: Record<string, unknown>,
-  attempts: AttemptStore,
+  usage: UsageStore,
   results: ResultStore,
 ): Workshop[] {
   const { maxAttemptsPerWorkshop } = DEFAULT_WORKSHOP_CONFIG;
   const workshops: Workshop[] = [];
 
   WORKSHOP_DEFINITIONS.forEach((definition, index) => {
-    const workshopAttempts = attempts[definition.id] ?? [];
+    const used = usage[definition.id];
     const result = results[definition.id];
     const previousCompleted =
       index === 0 || workshops[index - 1].status === 'completed';
@@ -293,8 +388,8 @@ function buildWorkshops(
       ...definition,
       status,
       bestScore: null,
-      attemptsUsed: workshopAttempts.length,
-      maxAttempts: maxAttemptsPerWorkshop,
+      attemptsUsed: used?.used ?? 0,
+      maxAttempts: used?.max ?? maxAttemptsPerWorkshop,
       outcome: result ? result.outcome : null,
       completedAt: result ? result.resolvedAt : null,
     });
@@ -334,14 +429,12 @@ function assertImpulseContent(content: Record<IncidentStep, string>): void {
 
 /**
  * Lee el estado actual y comprueba que el taller admite pedir un impulso:
- * no está bloqueado y aún le quedan intentos de revisión.
+ * no está bloqueado y aún le quedan intentos de revisión. El servidor vuelve
+ * a revisar el límite al guardar.
  */
-function loadRequestableWorkshop(workshopId: string) {
-  const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
-  const attempts = readUserStorage<AttemptStore>(STORAGE_KEYS.ATTEMPTS) ?? {};
-  const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
-
-  const workshop = buildWorkshops(drafts, attempts, results).find((w) => w.id === workshopId);
+async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
+  const { workshops } = await criticalIncidentService.fetchWorkshops();
+  const workshop = workshops.find((w) => w.id === workshopId);
   if (!workshop) {
     throw new Error(`El taller "${workshopId}" no existe.`);
   }
@@ -356,8 +449,7 @@ function loadRequestableWorkshop(workshopId: string) {
         'No puedes pedir más impulsos.',
     );
   }
-
-  return { workshop, drafts, attempts, results };
+  return workshop;
 }
 
 // ─────────────────────────────────────────────
@@ -388,19 +480,30 @@ export const criticalIncidentService = {
   /**
    * Obtiene los 4 talleres con su estado y la configuración vigente.
    *
-   * Los borradores salen de GET /reflexiones/; los intentos y resultados
-   * todavía son locales.
+   * Los borradores y los intentos usados salen de GET /reflexiones/, y el
+   * máximo de intentos de GET /talleres/. Los resultados todavía son locales.
    */
   async fetchWorkshops(): Promise<FetchWorkshopsResponse> {
-    const reflections = await fetchReflections();
+    const [reflections, talleres] = await Promise.all([
+      fetchReflections(),
+      apiRequest<ApiWorkshop[]>('/talleres/'),
+    ]);
+    const usage: UsageStore = Object.fromEntries(
+      talleres.map((taller) => [
+        `workshop-${taller.numero}`,
+        {
+          used: reflections.find((r) => r.numero_taller === taller.numero)?.intentos_usados ?? 0,
+          max: taller.intentos_maximos,
+        },
+      ]),
+    );
     const drafts = Object.fromEntries(
       reflections.filter(hasText).map((r) => [`workshop-${r.numero_taller}`, true]),
     );
-    const attempts = readUserStorage<AttemptStore>(STORAGE_KEYS.ATTEMPTS) ?? {};
     const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
 
     return {
-      workshops: buildWorkshops(drafts, attempts, results),
+      workshops: buildWorkshops(drafts, usage, results),
       config: DEFAULT_WORKSHOP_CONFIG,
     };
   },
@@ -522,23 +625,19 @@ export const criticalIncidentService = {
    * Pide un impulso de la IA sobre el texto de los 4 pasos y registra el
    * intento (HU-02 / RF-02).
    *
-   * Regla de negocio (RF-06): cada solicitud descuenta 1 intento de revisión.
-   * Se rechaza si el taller está bloqueado, si ya no quedan intentos o si
-   * algún paso tiene menos del mínimo de caracteres. Un rechazo NO descuenta.
-   * A diferencia de `saveDraft`, que nunca toca los intentos.
+   * Regla de negocio (RF-06): cada solicitud descuenta 1 intento de revisión,
+   * y lo descuenta el servidor. Se rechaza si el taller está bloqueado, si ya
+   * no quedan intentos o si algún paso tiene menos del mínimo de caracteres.
+   * Un rechazo NO descuenta. A diferencia de `saveDraft`, que nunca toca los
+   * intentos.
    *
-   * Esta función no guarda ni borra el borrador: quien la llama debe
-   * guardarlo antes con `saveDraft`.
-   *
-   * Mock: el impulso lo genera `generateImpulse` tras una espera simulada.
-   * Producción: POST /api/critical-incidents/workshops/:workshopId/impulses
+   * El impulso lo genera `generateImpulse` (simulado) y se guarda con
+   * POST /reflexiones/<id>/impulsos/. Antes se aseguran los textos en el
+   * servidor, porque este guarda una copia del relato evaluado.
    */
   async requestImpulse(
     payload: Omit<SubmitWorkshopPayload, 'attemptNumber'>,
   ): Promise<SubmitWorkshopResponse> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.post<SubmitWorkshopResponse>(`/api/critical-incidents/workshops/${payload.workshopId}/impulses`, payload);
-
     const { workshopId } = payload;
     assertWorkshopExists(workshopId);
 
@@ -550,57 +649,68 @@ export const criticalIncidentService = {
     };
     assertImpulseContent(content);
 
-    if (!getUserStorageKey(STORAGE_KEYS.ATTEMPTS)) {
-      throw new Error(
-        'No pudimos registrar tu intento porque la sesión no está activa. Inicia sesión nuevamente e inténtalo otra vez.',
-      );
-    }
-
     // Falla rápido si no se puede pedir, antes de esperar a la IA.
-    loadRequestableWorkshop(workshopId);
+    const workshop = await loadRequestableWorkshop(workshopId);
     await simulateImpulseLatency();
 
-    // Se vuelve a leer tras la espera: los intentos pudieron cambiar.
-    const { workshop, drafts, attempts, results } = loadRequestableWorkshop(workshopId);
-
-    const attemptNumber = workshop.attemptsUsed + 1;
-    const feedback = generateImpulse({ workshopId, attemptNumber, content });
-    const attempt: WorkshopAttempt = {
-      attemptNumber,
-      workshopId,
-      content,
-      feedback,
-      status: 'reviewed',
-      submittedAt: feedback.createdAt,
+    const texts: ApiTexts = {
+      contexto: content.context,
+      descripcion: content.description,
+      actores: content.actors,
+      relevancia: content.relevance,
     };
+    const existing = await findReflection(workshopId);
+    const reflection = existing
+      ? await apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
+          method: 'PATCH',
+          body: texts,
+        })
+      : await createReflection(workshopId, texts);
 
-    attempts[workshopId] = [...(attempts[workshopId] ?? []), attempt];
-    writeUserStorage(STORAGE_KEYS.ATTEMPTS, attempts);
+    const generated = generateImpulse({
+      workshopId,
+      attemptNumber: reflection.intentos_usados + 1,
+      content,
+    });
+    const response = await apiRequest<{
+      retroalimentacion: ApiFeedback;
+      intentos_usados: number;
+      intentos_maximos: number;
+    }>(`/reflexiones/${reflection.id}/impulsos/`, {
+      method: 'POST',
+      body: toImpulseBody(generated),
+    });
 
     // Avisa al panel docente del intento de revisión usado.
     void studentProgressService.sync();
 
-    const updatedWorkshop =
-      buildWorkshops(drafts, attempts, results).find((w) => w.id === workshopId) ?? workshop;
-
-    return { attempt, feedback, workshop: updatedWorkshop };
+    const attempt = toAttempt(workshopId, response.retroalimentacion);
+    return {
+      attempt,
+      feedback: attempt.feedback!,
+      workshop: {
+        ...workshop,
+        attemptsUsed: response.intentos_usados,
+        maxAttempts: response.intentos_maximos,
+      },
+    };
   },
 
   /**
    * Obtiene los intentos de revisión de un taller, del más antiguo al más
    * reciente. Cada uno trae el impulso que se entregó.
    *
-   * Mock: lee de localStorage.
-   * Producción: GET /api/critical-incidents/workshops/:workshopId/attempts
+   * Salen de GET /retroalimentaciones/ (la API solo entrega las propias).
    */
   async getAttempts(workshopId: string): Promise<WorkshopAttempt[]> {
-    // TODO: Reemplazar por llamada Axios al backend
-    // return axios.get<WorkshopAttempt[]>(`/api/critical-incidents/workshops/${workshopId}/attempts`);
+    const reflection = await findReflection(workshopId);
+    if (!reflection) return [];
 
-    assertWorkshopExists(workshopId);
-
-    const attempts = readUserStorage<AttemptStore>(STORAGE_KEYS.ATTEMPTS) ?? {};
-    return attempts[workshopId] ?? [];
+    const stored = await apiRequest<ApiFeedback[]>('/retroalimentaciones/');
+    return stored
+      .filter((item) => item.reflexion === reflection.id && item.numero_intento !== null)
+      .sort((a, b) => a.numero_intento! - b.numero_intento!)
+      .map((item) => toAttempt(workshopId, item));
   },
 
   /**
@@ -619,11 +729,10 @@ export const criticalIncidentService = {
   ): Promise<void> {
     assertWorkshopExists(workshopId);
 
-    const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
-    const attempts = readUserStorage<AttemptStore>(STORAGE_KEYS.ATTEMPTS) ?? {};
     const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
 
-    const workshop = buildWorkshops(drafts, attempts, results).find(
+    // El bloqueo solo depende de los resultados.
+    const workshop = buildWorkshops({}, {}, results).find(
       (w) => w.id === workshopId,
     );
     if (workshop?.status === 'locked') {
