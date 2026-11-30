@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **125 pruebas en 12 archivos, todas pasan**, sin errores de tipos.
+Al cierre de este documento: **151 pruebas en 15 archivos, todas pasan**, sin errores de tipos.
 
 ---
 
@@ -40,10 +40,18 @@ Al cierre de este documento: **125 pruebas en 12 archivos, todas pasan**, sin er
 |---|---|---|---|
 | `src/services/apiClient.test.ts` | La dirección sale solo de `VITE_API_URL` y, si falta, el error explica cómo configurarla sin intentar conectarse. Arma la petición: URL, `Accept`, token en `Authorization`, sin token al iniciar sesión, token explícito al cerrar sesión y cuerpo JSON. Interpreta la respuesta: JSON, `204` sin cuerpo, formato `{error, mensaje, campos}` → `ApiError`, mensaje general y `sin_conexion`. Un `401` cierra la sesión, indica si venció, y no cierra una sesión nueva por una respuesta atrasada. | 16 | F-1, F-2 |
 | `src/services/authService.test.ts` | `signInUser`: guarda el token y devuelve el usuario (con su `id`) y el rol, rechaza correos que no son `@ucen.cl` sin llamar a la API, muestra los intentos que quedan, la cuenta bloqueada (`429`), un correo fuera de la whitelist o sin rol (no deja token) y el servidor caído. `restoreSession`: sin token no consulta, con token vencido cierra la sesión y sin conexión conserva el token. | 10 | HU-08, F-2 |
-| `src/services/criticalIncidentService.test.ts` | Borradores contra `/reflexiones/`: crea la reflexión con el `id` del estudiante y del taller, modifica la existente sin enviar intentos ni estado, lee los textos del servidor, no hay borrador si está vacía, descartar vacía los textos sin eliminarla y el taller figura en curso. Impulsos: guarda el impulso completo, no lo pide sin intentos y arma el historial desde las retroalimentaciones. | 9 | HU-02, HU-03, F-6 |
 | `src/services/workshopStructureService.test.ts` | El estudiante recibe la plantilla por defecto del taller sin leer Firestore, y un taller inexistente se rechaza. | 2 | HU-09, F-6 |
 | `src/context/AuthContext.test.tsx` | `AuthProvider` real: si la sesión vence en la revisión periódica, la cierra y deja el aviso para el login; si revocan el acceso (`403`), la cierra sin ese aviso; un corte de conexión no la cierra. | 3 | F-2 |
 | `src/views/auth/LoginView.test.tsx` | Muestra el formulario. Avisa mientras se escribe un correo que no es `@ucen.cl` y, al enviarlo, no intenta entrar. Cada rol llega a su panel. Mensajes de credenciales incorrectas (sin revelar si el correo existe), intentos restantes, cuenta bloqueada y servidor caído. Con sesión abierta redirige. Avisa que la sesión venció y, al volver a entrar, regresa a la página anterior solo si es de su panel. | 15 | P-2, F-2 |
+
+### Talleres y revisión docente (HU-02, HU-03)
+
+| Archivo | Qué prueba | Pruebas | Tarea |
+|---|---|---|---|
+| `src/views/critical-incidents/components/IncidentWizard.test.tsx` | Sobre la pantalla del taller: guardar un borrador no cambia el contador de intentos; pedir un impulso sí lo baja. | 2 | P-4 |
+| `src/services/criticalIncidentService.test.ts` | Borradores contra `/reflexiones/`: crea y modifica sin enviar intentos ni estado, descarta sin eliminar y marca el taller en curso. Respuestas de cada taller: se envían y recuperan, se conservan en el navegador si el servidor no las guarda, y el trabajo no se envía incompleto. Nota y desbloqueo: el taller siguiente se abre solo con 7,0 y el estudiante recibe lo que validó el docente. Impulsos: guarda el impulso completo, no lo pide sin intentos y arma el historial. | 20 | F-6, B-10, F-7 |
+| `src/services/reflectionService.test.ts` | Revisión docente: muestra solo lo enviado, rotula cada respuesta con su pregunta y permite revisar sin impulso. Guardar no publica nada; validar guarda primero la nota y después el comentario, corrige una nota existente y no queda validada si la nota falla. | 12 | F-7 |
+| `src/utils/impulseGenerator.test.ts` | La justificación de la IA nombra los pasos con las preguntas del taller. | 1 | HU-02 |
 
 ### Whitelist (HU-01)
 
@@ -66,7 +74,6 @@ Al cierre de este documento: **125 pruebas en 12 archivos, todas pasan**, sin er
 | Archivo | Qué debe probar | Responsable | Depende de |
 |---|---|---|---|
 | `src/views/theory-verification/TheoryQuizView.test.tsx` | Con `fetch` simulado, muestra las preguntas y, al enviar, la nota que devolvió la API. | Estudiante 3 (P-3) | F-5 |
-| `src/views/critical-incidents/…test.tsx` | Guardar un borrador no cambia el contador de intentos; pedir un impulso sí lo baja. | Estudiante 4 (P-4) | F-6 |
 | `src/views/innovations/InnovationsView.test.tsx` | Muestra las innovaciones que devuelve la API y filtra por categoría. | Estudiante 4 (P-5) | F-8 |
 
 Al terminar cada una, muevan su fila a la sección que corresponde y actualicen el total.
