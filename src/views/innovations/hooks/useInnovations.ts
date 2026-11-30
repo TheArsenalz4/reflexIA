@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { InnovationCase } from '../models/innovation';
-import { WORKSHOP_TITLES } from '../models/innovation';
-import { innovationExamples } from '../data/innovationExamples';
+import { ApiError } from '../../../services/apiClient';
+import { innovationService } from '../../../services/innovationService';
+import { CATEGORY_LABELS, type InnovationCase, type InnovationCategory } from '../models/innovation';
 
 /** Quita tildes y mayúsculas para que la búsqueda no dependa de ellas. */
 function normalizeSearchText(value: string): string {
@@ -12,54 +12,77 @@ function normalizeSearchText(value: string): string {
     .toLocaleLowerCase('es');
 }
 
-/** Etiquetas de todos los ejemplos, sin repetir y en orden alfabético. */
-const tags = [...new Set(innovationExamples.flatMap((example) => example.tags))].sort((a, b) =>
-  a.localeCompare(b, 'es'),
-);
-
-/** Estado de la biblioteca: búsqueda, filtros y caso abierto. */
+/** Estado de la biblioteca: carga, búsqueda, filtro y caso abierto. */
 export function useInnovations() {
+  const [innovations, setInnovations] = useState<InnovationCase[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [selectedWorkshop, setSelectedWorkshop] = useState('');
-  const [selectedTag, setSelectedTag] = useState('');
+  /** `null` significa "todas las categorías". */
+  const [selectedCategory, setSelectedCategory] = useState<InnovationCategory | null>(null);
   const [selectedCase, setSelectedCase] = useState<InnovationCase | null>(null);
 
-  /** Ejemplos que cumplen la búsqueda y los dos filtros a la vez. */
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setInnovations(await innovationService.fetchPublished());
+    } catch (cause) {
+      console.error('No se pudo cargar la biblioteca de innovaciones:', cause);
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'No se pudieron cargar las innovaciones. Inténtalo nuevamente.',
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** Solo las categorías que tienen al menos un caso. */
+  const categories = useMemo(
+    () => [...new Set(innovations.map((item) => item.category))],
+    [innovations],
+  );
+
+  /** Casos que cumplen la búsqueda y la categoría a la vez. */
   const filteredCases = useMemo(() => {
     const normalizedQuery = normalizeSearchText(query.trim());
-    return innovationExamples.filter((item) => {
-      const matchesWorkshop = !selectedWorkshop || item.workshopId === selectedWorkshop;
-      const matchesTag = !selectedTag || item.tags.includes(selectedTag);
+    return innovations.filter((item) => {
+      const matchesCategory = !selectedCategory || item.category === selectedCategory;
       const searchableContent = normalizeSearchText([
         item.title,
-        WORKSHOP_TITLES[item.workshopId],
+        CATEGORY_LABELS[item.category],
         item.summary,
-        item.productType,
-        item.work,
+        item.context,
         ...item.tags,
       ].join(' '));
-      return matchesWorkshop && matchesTag &&
-        (!normalizedQuery || searchableContent.includes(normalizedQuery));
+      return matchesCategory && (!normalizedQuery || searchableContent.includes(normalizedQuery));
     });
-  }, [query, selectedTag, selectedWorkshop]);
+  }, [innovations, query, selectedCategory]);
 
   const clearFilters = useCallback(() => {
     setQuery('');
-    setSelectedWorkshop('');
-    setSelectedTag('');
+    setSelectedCategory(null);
   }, []);
 
   return {
+    categories,
     filteredCases,
-    tags,
+    isLoading,
+    error,
+    isEmpty: !isLoading && error === null && innovations.length === 0,
     query,
-    selectedWorkshop,
-    selectedTag,
+    selectedCategory,
     selectedCase,
     setQuery,
-    setSelectedWorkshop,
-    setSelectedTag,
+    setSelectedCategory,
     setSelectedCase,
+    retry: load,
     clearFilters,
   };
 }
