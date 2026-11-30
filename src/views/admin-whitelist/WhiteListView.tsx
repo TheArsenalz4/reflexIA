@@ -5,6 +5,7 @@ import Button from '../../components/Button'
 import { INSTITUTIONAL_DOMAIN, type WhitelistEntry } from '../../models/whitelist'
 import ActionNotice from './components/ActionNotice'
 import AddEmailModal from './components/AddEmailModal'
+import DeleteAccessModal from './components/DeleteAccessModal'
 import FilterBar from './components/FilterBar'
 import RevokeAccessModal from './components/RevokeAccessModal'
 import UploadModal from './components/UploadModal'
@@ -15,28 +16,37 @@ import { useWhitelist } from './hooks/useWhitelist'
 /* ------------------------------------------------
    WhiteListView — HU-01 / RF-01, RNF-02
    Gestión de los correos institucionales autorizados:
-   carga masiva, revisión de estado, filtros y
-   revocación inmediata de accesos.
+   carga masiva, revisión de estado, filtros,
+   revocación inmediata y eliminación definitiva
+   de accesos (CAM-24).
    Se monta dentro de AdminLayout (R6).
 
    Flujo de capas: WhiteListView → useWhitelist (lógica)
-   → whitelistService (Firestore). La vista solo conecta
+   → whitelistService (API de Django, /usuarios/). La vista solo conecta
    los datos del hook con los componentes; el único
    estado propio es qué ventana (modal) está abierta.
    ------------------------------------------------ */
 export default function WhiteListView() {
   // Toda la lógica y los datos de la pantalla.
   const whitelist = useWhitelist()
-  // Qué ventana está abierta: carga masiva, autorizar correo o revocar.
+  // Qué ventana está abierta: carga masiva, autorizar correo, revocar o eliminar.
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [isAddOpen, setIsAddOpen] = useState(false)
   // Correo que se quiere revocar (null = ventana de revocar cerrada).
   const [entryToRevoke, setEntryToRevoke] = useState<WhitelistEntry | null>(null)
+  // Correo que se quiere eliminar definitivamente (null = ventana cerrada).
+  const [entryToDelete, setEntryToDelete] = useState<WhitelistEntry | null>(null)
 
   /** Cierra la ventana de confirmación y revoca el acceso. */
   function handleConfirmRevoke(entry: WhitelistEntry) {
     setEntryToRevoke(null)
     whitelist.revokeAccess(entry)
+  }
+
+  /** Cierra la ventana de confirmación y elimina definitivamente el correo. */
+  function handleConfirmDelete(entry: WhitelistEntry) {
+    setEntryToDelete(null)
+    whitelist.deleteEntry(entry)
   }
 
   // Mensaje de la tabla vacía: distinto si hay filtros o si la lista está vacía de verdad.
@@ -128,6 +138,7 @@ export default function WhiteListView() {
               isPending={whitelist.isPending}
               onRevoke={setEntryToRevoke}
               onRestore={whitelist.restoreAccess}
+              onDelete={setEntryToDelete}
             />
           </section>
         </>
@@ -149,6 +160,11 @@ export default function WhiteListView() {
         entry={entryToRevoke}
         onCancel={() => setEntryToRevoke(null)}
         onConfirm={handleConfirmRevoke}
+      />
+      <DeleteAccessModal
+        entry={entryToDelete}
+        onCancel={() => setEntryToDelete(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   )

@@ -22,16 +22,18 @@ Los tres correos cumplen el dominio `@ucen.cl` exigido por RNF-02.
 
 ## Alta de cada usuario
 
-Para entrar se necesitan **dos registros**, ambos en `/admin/` del backend
-(con el superusuario de Django):
+Para entrar se necesitan **dos registros**:
 
-1. **Usuarios autorizados:** el correo, su rol y estado `Activo`. Es la whitelist.
-2. **Usuarios** (de Django): una cuenta cuyo **nombre de usuario** sea el mismo
-   correo, en minúsculas, con una contraseña.
+1. **Usuario autorizado** (la whitelist): el correo, su rol y estado `Activo`.
+   Se crea desde la aplicación (`/admin/whitelist`, **Autorizar correo** o
+   **Carga masiva**) o en `/admin/` del backend → **Usuarios autorizados**.
+2. **Cuenta de Django**, con el correo en minúsculas como nombre de usuario. El
+   backend la crea sola al autorizar el correo (tarea B-4), **sin contraseña**:
+   la pone el superusuario en `/admin/` → **Usuarios**.
 
-Autorizar un correo no crea su cuenta todavía (tarea B-4 del backend). Un
-superusuario que no esté en la whitelist no tiene rol y no puede entrar a la
-aplicación.
+El primer administrador se crea en `/admin/` del backend, porque la aplicación
+exige haber iniciado sesión como administrador. Un superusuario que no esté en
+la whitelist no tiene rol y no puede entrar a la aplicación.
 
 ## Credenciales
 
@@ -45,10 +47,5 @@ Las contraseñas **no se guardan en este archivo, el código fuente ni Git**:
 
 1. Inicia sesión en la aplicación con `admin@ucen.cl`: debe llevarte a `/admin/whitelist`.
 2. Comprueba que el estudiante y el profesor guía entran a su área.
-3. Revoca a un usuario en **Usuarios autorizados** y comprueba que pierde el
+3. Desde `/admin/whitelist`, revoca a un usuario y comprueba que pierde el
    acceso (como máximo en un minuto, o al volver a la pestaña).
-
-La vista `/admin/whitelist` de la aplicación todavía lee Cloud Firestore y no
-funciona hasta conectarla a la API (tarea F-3). Mientras tanto, la whitelist se
-administra en `/admin/` del backend. Cuando F-3 esté lista, **Autorizar correo**
-y **Carga masiva** volverán a funcionar desde la aplicación.
