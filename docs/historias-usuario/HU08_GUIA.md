@@ -26,19 +26,20 @@
 
 - `src/services/apiClient.ts`: puerta de entrada a la API (token y formato de errores).
 - `src/services/session.ts`: token (en `localStorage`) y usuario en memoria.
-- `src/services/authService.ts`: inicio, restauración y cierre de sesión. Pruebas en `authService.test.ts`.
+- `src/services/authService.ts`: inicio, restauración y cierre de sesión (este último borra la sesión local y avisa al servidor con `POST /auth/salir/`). Pruebas en `authService.test.ts`.
 - `src/context/AuthContext.tsx` y `src/hooks/useAuth.ts`: estado de la sesión para toda la app.
 - `src/components/RequireStudent.tsx`: guarda de rutas.
 - `src/views/auth/LoginView.tsx`: formulario.
 - `src/utils/userStorage.ts`: separa los datos locales por usuario (hoy, por correo).
-- `vite.config.ts`: redirige `/api` al backend en desarrollo.
+- `.env`: `VITE_API_URL` con la dirección de la API. Es obligatoria: si falta, `apiClient` responde con un error que explica cómo definirla.
 
 ---
 
 ## Cómo levantarlo
 
 1. Levanta el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` con `python manage.py migrate` y `python manage.py runserver`.
-2. Levanta el frontend con `npm run dev`.
+2. En el `.env` del frontend define `VITE_API_URL=http://localhost:8000/api` (ver `.env.example`).
+3. Levanta el frontend con `npm run dev` y ábrelo en `http://localhost:5173`. Usa `localhost` y no `127.0.0.1`: es el origen que el backend autoriza por CORS.
 
 ## Alta de usuarios
 

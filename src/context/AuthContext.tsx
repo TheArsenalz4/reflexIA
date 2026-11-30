@@ -153,9 +153,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return result.role
   }, [])
 
-  /** Cierra la sesión. El aviso de `onSessionEnd` limpia el estado. */
+  /**
+   * Cierra la sesión. El aviso de `onSessionEnd` limpia el estado en cuanto
+   * se borra la sesión local; el aviso al servidor sigue en segundo plano.
+   */
   const signOut = useCallback(async () => {
-    signOutUser()
+    await signOutUser()
   }, [])
 
   /** Vuelve a ejecutar la verificación (sube el contador del useEffect). */

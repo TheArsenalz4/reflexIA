@@ -19,6 +19,9 @@ vi.stubGlobal('localStorage', {
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
 
+// La dirección de la API es obligatoria (apiClient.getApiBaseUrl).
+vi.stubEnv('VITE_API_URL', 'http://api.test/api');
+
 /** Respuesta de la API con el código y el contenido indicados. */
 function reply(status: number, body: unknown) {
   return { ok: status < 400, status, json: async () => body };
@@ -26,8 +29,9 @@ function reply(status: number, body: unknown) {
 
 const ME = { correo: 'Ana@ucen.cl', nombre: 'Ana', rol: 'student' };
 
-beforeEach(() => {
-  signOutUser();
+beforeEach(async () => {
+  // Cerrar sesión ahora avisa al servidor: se espera antes de limpiar el mock.
+  await signOutUser();
   fetchMock.mockReset();
 });
 
