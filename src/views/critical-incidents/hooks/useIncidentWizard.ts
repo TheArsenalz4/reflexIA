@@ -304,8 +304,8 @@ export function useIncidentWizard(
     } catch (cause) {
       console.error('No se pudo cargar la configuración del asistente:', cause);
       setLoadError(
-        'No se pudo cargar el taller o su configuración docente. ' +
-        'Verifica tu conexión, los permisos de Firestore y vuelve a intentarlo.',
+        'No se pudo cargar el taller. ' +
+        'Verifica tu conexión y vuelve a intentarlo.',
       );
     } finally {
       setIsLoading(false);

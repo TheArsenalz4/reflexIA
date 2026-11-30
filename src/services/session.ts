@@ -15,6 +15,11 @@
 export interface SessionUser {
   /** Identificador estable de la cuenta. Hoy es el correo en minúsculas. */
   uid: string
+  /**
+   * Id del usuario en la whitelist del backend. Es el que la API pide como
+   * `estudiante` al crear una reflexión.
+   */
+  id: number
   email: string
   name: string
 }

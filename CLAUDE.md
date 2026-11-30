@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. El inicio de sesión usa la API de Django del repositorio hermano `reflexIA_BackEnd`; **Firebase está en retirada** (no agregar usos nuevos): la administración de la whitelist ya usa la API (`/usuarios/`); el seguimiento docente y otros datos aún apuntan a Cloud Firestore y no funcionan hasta migrarlos a esa API; los talleres de incidentes críticos y cuestionarios diagnósticos emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
+ReflexIA es una aplicación web (React 18 + TypeScript + Vite + Tailwind v3) de práctica profesional pedagógica. El inicio de sesión usa la API de Django del repositorio hermano `reflexIA_BackEnd`; **Firebase está en retirada** (no agregar usos nuevos): la administración de la whitelist ya usa la API (`/usuarios/`); el seguimiento docente y otros datos aún apuntan a Cloud Firestore y no funcionan hasta migrarlos a esa API; los borradores e impulsos de los talleres ya usan la API (F-6); los cuestionarios diagnósticos y los resultados simulados de los talleres emplean persistencia en `localStorage` particionada de forma segura por UID mediante `utils/userStorage.ts`.
 
 Contexto, requisitos (RF/RNF) y reglas del equipo, que debes respetar en todo cambio:
 
@@ -48,11 +48,11 @@ npx jest -t "nombre de la prueba"          # Por nombre
 
 - Las vistas y componentes nunca llaman al servicio directamente, solo a través de hooks (regla R4).
 - `models/theoryQuiz.ts`, `models/whitelist.ts`, `models/criticalIncident.ts` y `models/reflection.ts` son los contratos entre features.
-- Claves base de talleres: `reflexia_theory_attempts`, `reflexia_theory_approval`, `reflexia_incident_drafts`, `reflexia_incident_attempts`, `reflexia_reflection_reviews`, etc. Todas se particionan por el identificador del usuario (hoy, su correo) con `utils/userStorage.ts`.
+- Claves base de talleres: `reflexia_theory_attempts`, `reflexia_theory_approval`, `reflexia_incident_drafts` (solo el paso actual y `answers`), `reflexia_incident_results`, `reflexia_reflection_reviews`, etc. Todas se particionan por el identificador del usuario (hoy, su correo) con `utils/userStorage.ts`.
 
 **Dependencia HU-03 (incidentes) → HU-04 (marco teórico).** Los talleres solo se desbloquean si el estudiante aprobó el marco teórico. Se consulta en un único punto: `views/critical-incidents/hooks/useTheoryGate.ts`, invocando a `theoryQuizService.getApprovalStatus()`.
 
-**Invariante de HU-03.** Guardar un borrador **nunca** descuenta intentos de revisión: `criticalIncidentService.saveDraft` solo escribe la clave de borradores. Lo que sí descuenta 1 intento es pedir un impulso a la IA (`criticalIncidentService.requestImpulse`, HU-02).
+**Invariante de HU-03.** Guardar un borrador **nunca** descuenta intentos de revisión: `criticalIncidentService.saveDraft` solo envía los cuatro textos a `/reflexiones/`. Lo que sí descuenta 1 intento es pedir un impulso a la IA (`criticalIncidentService.requestImpulse`, HU-02), y lo descuenta el servidor (`POST /reflexiones/<id>/impulsos/`).
 
 **Panel docente (datos reales).** Cada estudiante publica un resumen de su avance (solo números y estados, nunca el texto de los relatos) en `progress/{correo}` mediante `services/studentProgressService.ts`, que los servicios de talleres y marco teórico llaman con `sync()` cuando algo cambia. La colección `profiles` (nombre) se carga a mano. La colección `evaluations` (notas y resultados, que solo escriben los docentes) la escribe `services/studentEvaluationService.ts` cuando el profesor valida una reflexión, y también admite carga manual. Los borradores, relatos y la aprobación siguen en `localStorage`. Las reglas están en `firestore.rules`; los campos a cargar, en [`docs/configuracion/panel-docente-datos.md`](./docs/configuracion/panel-docente-datos.md).
 
@@ -69,7 +69,7 @@ npx jest -t "nombre de la prueba"          # Por nombre
 
 - **HU-01 (Whitelist):** Conectada a la API de Django (`/usuarios/`, F-3) con 3 roles (`student`, `teacher`, `admin`), 5 métricas de resumen, carga masiva con bloqueo preventivo, revocar/restablecer y **eliminar definitivamente** (CAM-24: se confirma escribiendo el correo y borra en cascada sus intentos, reflexiones y notas). Autorizar un correo crea su cuenta en el backend, sin contraseña: la pone el administrador en `/admin/` de Django. Detalle en [`HU01_GUIA.md`](./docs/historias-usuario/HU01_GUIA.md).
 - **HU-02 (Retroalimentación con IA):** Panel docente en `/docente/reflexiones` para revisar, editar y validar los impulsos, y panel "El Impulso" en el asistente del estudiante con contador de intentos. Los relatos y los impulsos son simulados; la nota oficial que asigna el docente se guarda en Firestore.
-- **HU-03 (Incidentes críticos):** Asistente paso a paso con referencias bibliográficas y autoguardado de borradores.
+- **HU-03 (Incidentes críticos):** Asistente paso a paso con referencias bibliográficas y autoguardado de borradores. Textos, impulsos e intentos van a la API (F-6). El estudiante usa la **plantilla de taller por defecto**: la configuración docente (HU-09) no le llega hasta que el backend la guarde (B-9).
 - **HU-04 (Marco teórico):** Banco de 30 preguntas (10 por intento), temporizador y resultados; aprobación con 8 de 10, 9 intentos en bloques con nota máxima 7,0 / 5,0 / 4,0 y bloqueo al agotarlos (DEC-15); bloqueo condicional de talleres. Falta que el docente pueda habilitar al estudiante bloqueado.
 - **HU-05 (Datos sensibles):** Detección en frontend vía OpenRouter con rotación automática de modelos gratuitos.
 - **HU-06 (Plazos e intentos):** Panel docente en `/docente/plazos` con límites de intentos y fechas de entrega.

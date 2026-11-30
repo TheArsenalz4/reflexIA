@@ -24,6 +24,8 @@ La HU tiene **dos caras**, que se conectan por el mismo tipo de dato (`AIFeedbac
 
 ---
 
+> **Conexión con la API (F-6).** Los impulsos del estudiante y sus intentos ya no se guardan en `localStorage`: `requestImpulse` guarda los textos, genera el impulso en el navegador y lo envía a `POST /reflexiones/<id>/impulsos/`, donde el servidor descuenta el intento. El historial sale de `GET /retroalimentaciones/`. La pantalla del profesor sigue con reflexiones de ejemplo hasta F-7.
+
 ## Criterios de aceptación y dónde se cumplen
 
 | Criterio (RF-02, RF-06, RNF-05) | Dónde |

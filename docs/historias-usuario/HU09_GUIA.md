@@ -26,6 +26,8 @@ estado entre talleres. La vista permite:
 - Guardar los cambios o borrar la configuración del taller para volver a la
   plantilla predeterminada.
 
+> **Estado actual (F-6).** El asistente del estudiante **ya no lee esta configuración**: usa la plantilla por defecto hasta que el backend la guarde (B-9). El editor docente sigue apuntando a Firestore y no funciona sin esa migración.
+
 ## Persistencia en Firestore
 
 No hay un servidor HTTP propio en el proyecto. El servicio

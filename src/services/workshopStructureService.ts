@@ -199,14 +199,17 @@ export const workshopStructureService = {
     return configuration;
   },
 
+  /**
+   * Plantilla del taller que usa el estudiante.
+   *
+   * Mientras el backend no guarde la estructura configurable (B-9), siempre se
+   * entrega la plantilla por defecto: ya no se lee Firestore, porque sin
+   * sesión de Firebase la lectura se rechaza y el taller no abriría. Lo que
+   * configure el docente no llega al estudiante.
+   */
   async fetchStudentConfiguration(workshopId: string): Promise<WorkshopStudentConfiguration> {
     requireWorkshopId(workshopId);
-    const database = requireFirestore();
-    const snapshot = await getDoc(doc(database, WORKSHOP_CONFIGURATIONS_COLLECTION, workshopId));
-    if (!snapshot.exists()) {
-      return toStudentWorkshopConfiguration(createDefaultWorkshopConfiguration(workshopId));
-    }
-    return readStudentConfiguration(snapshot.data(), workshopId);
+    return toStudentWorkshopConfiguration(createDefaultWorkshopConfiguration(workshopId));
   },
 
   async saveConfiguration(
