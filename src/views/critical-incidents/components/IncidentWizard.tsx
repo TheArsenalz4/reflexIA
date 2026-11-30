@@ -89,7 +89,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
       sensitiveDetector.hasAnalyzed && sensitiveDetector.analyzedText === narrativeToCheck,
     impulseAvailable: evaluationType === 'text' && hasNarrativeFields && !isLocked,
     unavailableReason: isLocked
-      ? 'Este taller ya tiene nota 7,0.'
+      ? 'Este taller ya tiene nota 7.0.'
       : hasNarrativeFields
         ? undefined
         : 'El Impulso todavía no está disponible en este taller.',
@@ -161,7 +161,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
             {wizard.workshop.title} bloqueado
           </h2>
           <p className="text-texto/70">
-            Este taller se abre cuando tengas un 7,0 en el taller anterior.
+            Este taller se abre cuando tengas un 7.0 en el taller anterior.
           </p>
         </div>
       </div>
@@ -333,7 +333,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
                   <h2 className="font-heading font-semibold text-texto">Rúbrica y escala de evaluación</h2>
                   <p className="mt-1 text-sm text-texto/70">
                     La revisión oficial corresponde al docente guía y utiliza la escala institucional
-                    de 1,0 a 7,0. Los intentos se consumen solo al pedir un impulso.
+                    de 1.0 a 7.0. Los intentos se consumen solo al pedir un impulso.
                   </p>
                 </div>
                 {evaluationType === 'text' && <ImpulsePanel impulse={impulse} />}

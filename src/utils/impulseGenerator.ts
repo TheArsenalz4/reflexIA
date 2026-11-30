@@ -27,6 +27,7 @@ import {
   type RubricCriterionResult,
 } from '../models/criticalIncident';
 import type { ReflectionContent } from '../models/reflection';
+import { getStepTitle } from '../views/critical-incidents/data/workshopForms';
 
 // ─────────────────────────────────────────────
 // Reglas por paso
@@ -228,9 +229,9 @@ function evaluateRubricAndGrade(workshopId: string, content: ReflectionContent):
       });
 
       if (isMet) {
-        achievedStrengths.push(`${info.title}: ${rule.label.toLowerCase()}`);
+        achievedStrengths.push(`${getStepTitle(workshopId, info.id)}: ${rule.label.toLowerCase()}`);
       } else {
-        missingAspects.push(`${info.title}: ${rule.label.toLowerCase()}`);
+        missingAspects.push(`${getStepTitle(workshopId, info.id)}: ${rule.label.toLowerCase()}`);
       }
     }
   }

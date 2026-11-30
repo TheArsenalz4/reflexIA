@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { INCIDENT_STEPS, type AIFeedback } from '../../../models/criticalIncident'
+import { getStepTitle } from '../../critical-incidents/data/workshopForms'
 import { formatDateTime } from '../../../utils/formatDateTime'
 import { getPerformanceStatus } from '../../../utils/performanceStatus'
 
@@ -179,7 +180,7 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
             {groups.map(({ step, hints }) => (
               <div key={step.id} className="rounded-lg bg-surface/60 p-3 border border-border/50">
                 <h5 className="font-heading text-xs font-bold text-texto uppercase tracking-wider">
-                  {step.title}
+                  {getStepTitle(feedback.workshopId, step.id)}
                 </h5>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-sm leading-relaxed text-texto">
                   {hints.map((hint) => (

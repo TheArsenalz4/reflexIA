@@ -418,7 +418,7 @@ async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
   }
   if (workshop.status === 'locked') {
     throw new Error(
-      'Este taller aún está bloqueado. Necesitas un 7,0 en el taller anterior.',
+      'Este taller aún está bloqueado. Necesitas un 7.0 en el taller anterior.',
     );
   }
   if (workshop.attemptsUsed >= workshop.maxAttempts) {
