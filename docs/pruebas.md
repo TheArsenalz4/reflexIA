@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **158 pruebas en 16 archivos, todas pasan**, sin errores de tipos.
+Al cierre de este documento: **159 pruebas en 16 archivos, todas pasan**, sin errores de tipos.
 
 ---
 
@@ -40,7 +40,7 @@ Al cierre de este documento: **158 pruebas en 16 archivos, todas pasan**, sin er
 |---|---|---|---|
 | `src/services/apiClient.test.ts` | La dirección sale solo de `VITE_API_URL` y, si falta, el error explica cómo configurarla sin intentar conectarse. Arma la petición: URL, `Accept`, token en `Authorization`, sin token al iniciar sesión, token explícito al cerrar sesión y cuerpo JSON. Interpreta la respuesta: JSON, `204` sin cuerpo, formato `{error, mensaje, campos}` → `ApiError`, mensaje general y `sin_conexion`. Un `401` cierra la sesión, indica si venció, y no cierra una sesión nueva por una respuesta atrasada. | 16 | F-1, F-2 |
 | `src/services/authService.test.ts` | `signInUser`: guarda el token y devuelve el usuario (con su `id`) y el rol, rechaza correos que no son `@ucen.cl` sin llamar a la API, muestra los intentos que quedan, la cuenta bloqueada (`429`), un correo fuera de la whitelist o sin rol (no deja token) y el servidor caído. `restoreSession`: sin token no consulta, con token vencido cierra la sesión y sin conexión conserva el token. | 10 | HU-08, F-2 |
-| `src/services/workshopStructureService.test.ts` | El estudiante recibe la plantilla por defecto del taller sin leer Firestore, y un taller inexistente se rechaza. | 2 | HU-09, F-6 |
+| `src/services/workshopStructureService.test.ts` | El estudiante recibe la plantilla por defecto del taller, un taller inexistente se rechaza y guardar avisa que todavía no se puede. | 3 | HU-09, F-6 |
 | `src/context/AuthContext.test.tsx` | `AuthProvider` real: si la sesión vence en la revisión periódica, la cierra y deja el aviso para el login; si revocan el acceso (`403`), la cierra sin ese aviso; un corte de conexión no la cierra. | 3 | F-2 |
 | `src/views/auth/LoginView.test.tsx` | Muestra el formulario. Avisa mientras se escribe un correo que no es `@ucen.cl` y, al enviarlo, no intenta entrar. Cada rol llega a su panel. Mensajes de credenciales incorrectas (sin revelar si el correo existe), intentos restantes, cuenta bloqueada y servidor caído. Con sesión abierta redirige. Avisa que la sesión venció y, al volver a entrar, regresa a la página anterior solo si es de su panel. | 15 | P-2, F-2 |
 

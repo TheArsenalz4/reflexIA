@@ -142,7 +142,7 @@ La whitelist vive en el backend (`UsuarioAutorizado` en `reflexIA_BackEnd`). Sol
 
 Los errores de la API llegan en el formato `{ error, mensaje, campos }`; el hook muestra el mensaje del campo o el general. Un 404 se traduce a `not-found`.
 
-El panel docente (`/docente`) todavía lee la colección `whitelist` de Firestore, porque `/usuarios/` es solo para el administrador. La tarea F-8 lo cambiará por `/estudiantes/` (B-8).
+El panel docente (`/docente`) no usa `/usuarios/`, que es solo para el administrador: lee `/estudiantes/`.
 
 ---
 

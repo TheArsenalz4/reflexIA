@@ -13,7 +13,7 @@ src/
 ├── services/
 │   └── theoryQuizService.ts      # Banco de 30 preguntas, evaluación y persistencia
 ├── utils/
-│   └── userStorage.ts            # Almacenamiento local aislado por UID de Firebase
+│   └── userStorage.ts            # Almacenamiento local aislado por usuario
 └── views/
     └── theory-verification/
         ├── components/

@@ -54,21 +54,14 @@ Un superusuario que no esté en la whitelist no puede entrar a la aplicación, p
 
 ---
 
-## Estado de la migración desde Firebase
+## Migración desde Firebase
 
-El inicio de sesión ya no usa Firebase Authentication. **Todo lo que todavía lee o escribe en Firestore dejó de funcionar**, porque sus reglas exigían una sesión de Firebase:
-
-- Panel docente `/docente`, notas y nombres.
-
-La vista `/admin/whitelist` ya usa la API (`/usuarios/`, F-3).
-- Publicación del avance del estudiante (falla en silencio).
-- Estructura de talleres configurable.
-- Envío y publicación de trabajos en la biblioteca de innovaciones.
-
-Cada una se recupera al conectarla a la API.
+Terminada: el proyecto ya no usa Firebase ni Cloud Firestore. Quedan
+pendientes en el backend la estructura configurable de talleres (oculta) y la
+publicación de innovaciones (la biblioteca muestra solo ejemplos), ambas en B-9.
 
 ## Pendientes
 
 - Activación de cuenta por correo y creación de contraseña (CAM-05).
 - Producción: servir la API en el mismo dominio o habilitar CORS en el backend y definir `VITE_API_URL`.
-- Los borradores e intentos guardados en el navegador con el identificador de Firebase ya no se muestran.
+- Los borradores e intentos guardados en el navegador antes del cambio de login ya no se muestran.

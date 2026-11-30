@@ -3,7 +3,8 @@
 ## Conexión con la API (F-7, 30-11-2026)
 
 Reemplaza lo que más abajo dice sobre reflexiones de ejemplo, Firestore y
-`localStorage` en la revisión docente.
+`localStorage` en la revisión docente. Firebase se quitó del proyecto: las
+secciones antiguas quedan solo como registro.
 
 | Dato | Dónde queda |
 |---|---|
