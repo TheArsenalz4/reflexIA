@@ -121,7 +121,7 @@ export default function FeedbackEditor({
 
         <p className="text-xs text-texto/70 leading-relaxed">
           Se estableció explícitamente que la IA <strong>no califica</strong> a los estudiantes. Ingresa
-          a continuación la nota real oficial en escala chilena (1.0 a 7.0, aprobatoria desde 4.0).
+          a continuación la nota real oficial en escala chilena (1.0 a 7.0, aprobatoria desde 4.0). El taller siguiente se le abre al estudiante solo con 7.0.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] items-start">

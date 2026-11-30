@@ -24,6 +24,7 @@ let calls: Call[] = [];
 let reflections: Record<string, unknown>[] = [];
 let feedbacks: Record<string, unknown>[] = [];
 let maxAttempts = 3;
+let evaluations: Record<string, unknown>[] = [];
 /** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
 let storesAnswers = true;
 
@@ -66,6 +67,7 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   let data: unknown = reflections;
   if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: maxAttempts }];
   if (path === '/retroalimentaciones/') data = feedbacks;
+  if (path === '/evaluaciones/') data = evaluations;
   if (method === 'POST') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
   if (path.endsWith('/impulsos/')) {
@@ -105,6 +107,7 @@ beforeEach(() => {
   feedbacks = [];
   maxAttempts = 3;
   storesAnswers = true;
+  evaluations = [];
 });
 
 describe('borradores contra la API', () => {
@@ -241,6 +244,61 @@ describe('respuestas de los formularios y envío (B-10)', () => {
       'todavía no puede recibir',
     );
     expect(writes().some((call) => call.body?.estado === 'submitted')).toBe(false);
+  });
+});
+
+describe('nota del taller y desbloqueo (F-7)', () => {
+  const grade = (nota: number) => ({
+    numero_taller: 1,
+    nota,
+    resultado: nota >= 4 ? 'approved' : 'failed',
+    fecha: '2026-11-30T15:00:00-03:00',
+  });
+
+  it.each([3.5, 6.9])('con %s el taller siguiente sigue bloqueado', async (nota) => {
+    evaluations = [grade(nota)];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0]).toMatchObject({ status: 'completed', bestScore: nota });
+    expect(workshops[1].status).toBe('locked');
+  });
+
+  it('con 7,0 se abre solo el taller siguiente', async () => {
+    evaluations = [grade(7)];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0]).toMatchObject({ status: 'completed', outcome: 'approved' });
+    expect(workshops[1].status).toBe('available');
+    expect(workshops[2].status).toBe('locked');
+  });
+
+  it('entrega el comentario y las observaciones que validó el docente', async () => {
+    evaluations = [grade(6)];
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [
+      feedback(1, {
+        estado: 'validated',
+        comentario_docente: 'Buen trabajo.',
+        revision_docente: {
+          pistas: [{ id: 'p1', paso: 'actores', mensaje: 'Precisa los roles.' }],
+          notas_calificacion: 'Falta teoría.',
+        },
+      }),
+    ];
+
+    const result = await criticalIncidentService.getResult('workshop-1');
+
+    expect(result).toMatchObject({ grade: 6, comment: 'Buen trabajo.', gradeNotes: 'Falta teoría.' });
+    expect(result?.hints[0]).toMatchObject({ step: 'actors', message: 'Precisa los roles.' });
+  });
+
+  it('sin nota no hay resultado, aunque haya impulsos', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [feedback(1)];
+
+    expect(await criticalIncidentService.getResult('workshop-1')).toBeNull();
   });
 });
 

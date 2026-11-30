@@ -46,6 +46,12 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
 /** Contenido enviado por el estudiante: los 4 campos del asistente. */
 export type ReflectionContent = WorkshopAttempt['content'];
 
+/** Una pregunta del taller con lo que respondió el estudiante. */
+export interface ReflectionSection {
+  title: string;
+  text: string;
+}
+
 /**
  * Versión de la retroalimentación que maneja el profesor.
  *
@@ -96,14 +102,16 @@ export interface Reflection {
   workshopId: string;
   /** Número ordinal del taller (1–4). */
   workshopNumber: number;
-  /** Número de intento de revisión con que se envió (1–3). */
+  /** Impulsos que pidió el estudiante antes de enviar (0 si ninguno). */
   attemptNumber: number;
   /** Contenido enviado por el estudiante. */
   content: ReflectionContent;
-  /** Marca temporal ISO 8601 del envío. */
+  /** Cada pregunta del taller con su respuesta, en el orden del formulario. */
+  sections: ReflectionSection[];
+  /** Marca temporal ISO 8601 de la última vez que se guardó el trabajo enviado. */
   submittedAt: string;
-  /** Propuesta original de la IA. No se modifica: sirve para auditar. */
-  aiFeedback: AIFeedback;
+  /** Propuesta original de la IA, o null si no pidió impulsos. No se modifica. */
+  aiFeedback: AIFeedback | null;
   /** Estado de la revisión docente y su versión editable. */
   review: ReflectionReview;
 }

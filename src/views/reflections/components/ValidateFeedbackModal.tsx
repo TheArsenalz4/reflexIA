@@ -37,7 +37,7 @@ export default function ValidateFeedbackModal({
   const hintCount = reflection.review.hints.length
   const wasEdited = reflection.review.status === 'edited'
   const assignedGrade = reflection.review.assignedGrade
-  const suggestedGrade = reflection.aiFeedback.suggestedGrade
+  const suggestedGrade = reflection.aiFeedback?.suggestedGrade ?? null
 
   return (
     <Modal
@@ -64,8 +64,7 @@ export default function ValidateFeedbackModal({
       <div className="space-y-4 text-base leading-relaxed text-texto">
         <p>
           Vas a oficializar la evaluación y retroalimentación de{' '}
-          <strong>{getStudentLabel(reflection)}</strong> (Taller {reflection.workshopNumber}, intento{' '}
-          {reflection.attemptNumber}).
+          <strong>{getStudentLabel(reflection)}</strong> (Taller {reflection.workshopNumber}).
         </p>
 
         {/* Resumen de Calificación */}
@@ -92,7 +91,7 @@ export default function ValidateFeedbackModal({
               <Sparkles size={14} className="text-accent-ia" />
               Nota sugerida por IA (orientativa):
             </span>
-            <span>{suggestedGrade.toFixed(1)} / 7.0</span>
+            <span>{suggestedGrade !== null ? `${suggestedGrade.toFixed(1)} / 7.0` : 'No hay'}</span>
           </div>
 
           {reflection.review.gradeNotes && (

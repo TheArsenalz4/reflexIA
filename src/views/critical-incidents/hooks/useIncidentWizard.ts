@@ -28,7 +28,7 @@ import {
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
-import { WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
+import { extraAnswerKey, WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
 import { workshopStructureService } from '../../../services/workshopStructureService';
 
 // ─────────────────────────────────────────────
@@ -164,7 +164,7 @@ function buildConfiguredSteps(
     // revisión de datos sensibles igual que las preguntas orientadoras.
     const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
       ...extra,
-      id: `guiding-${INCIDENT_STEPS.length + index}`,
+      id: extraAnswerKey(index),
       placeholder: extra.placeholder ?? 'Desarrolla tu respuesta sin incluir nombres reales.',
       order: narrative.length + index + 1,
     }));
