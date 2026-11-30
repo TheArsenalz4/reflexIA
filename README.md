@@ -10,13 +10,13 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 |---|---|---|---|---|
 | **RF-01** | [HU-01](./docs/historias-usuario/HU01_GUIA.md) | Administrador | ✅ **Implementado** | Gestión autónoma de la lista de correos autorizados en Cloud Firestore mediante altas individuales, cargas masivas con vista previa, filtros de búsqueda, revocación inmediata y resumen de métricas para 3 roles (`student`, `teacher`, `admin`). |
 | **RF-02** | [HU-02](./docs/historias-usuario/HU02_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de revisión en `/docente/reflexiones` para ver la propuesta de la IA, editar los impulsos y validarlos, y panel "El Impulso" en el asistente del estudiante con contador de intentos. Los impulsos y las reflexiones son simulados en frontend. |
-| **RF-03** | [HU-03](./docs/historias-usuario/HU03_GUIA.md) | Estudiante | ✅ **Implementado** | Asistente paso a paso (*Step Wizard*) con referencias teóricas en pantalla para guiar el registro, análisis y autoguardado de borradores locales particionados por usuario. |
+| **RF-03** | [HU-03](./docs/historias-usuario/HU03_GUIA.md) | Estudiante | ✅ **Implementado** | Asistente paso a paso (*Step Wizard*) con referencias teóricas en pantalla para guiar el registro, análisis y autoguardado de borradores en la API de Django. |
 | **RF-04** | [HU-04](./docs/historias-usuario/HU04_GUIA.md) | Estudiante | ✅ **Implementado** | Evaluación diagnóstica del marco teórico con banco de 30 preguntas, temporizador dinámico, calificación inmediata en Tailwind CSS y bloqueo automático de los talleres prácticos hasta aprobar. |
 | **RF-05** | [HU-05](./docs/historias-usuario/HU05_GUIA.md) | Asistente IA | ✅ **Implementado** | Detección automática en frontend de nombres propios, escuelas y datos sensibles en relatos mediante la API de OpenRouter con rotación de modelos gratuitos y destaque visual sin alterar el texto. |
 | **RF-06** | [HU-06](./docs/historias-usuario/HU06_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de control en `/docente/plazos` para definir fechas límite y límites de intentos de revisión por actividad (marco teórico y talleres 1 a 4). |
 | **RF-07** | [HU-07](./docs/historias-usuario/HU07_GUIA.md) | Estudiante y Docente | ✅ **Implementado** | Biblioteca de trabajos reales con nota oficial ≥ 6,0, revisión y anonimización docente, filtros por taller y etiquetas. |
 | **RF-08** | [HU-08](./docs/historias-usuario/HU08_GUIA.md) | Todos los roles | ✅ **Implementado** | Inicio de sesión contra la API de Django con autorización por whitelist, con redirección inteligente por rol a `/estudiante`, `/docente` o `/admin`. |
-| **HU-09** | [HU-09](./docs/historias-usuario/HU09_GUIA.md) | Profesor guía y estudiante | 🟡 **Integración parcial** | Editor docente conectado al asistente del estudiante para texto o relato, preguntas de alternativas y respuestas abiertas; admite importar preguntas de alternativas desde CSV. |
+| **HU-09** | [HU-09](./docs/historias-usuario/HU09_GUIA.md) | Profesor guía y estudiante | 🟡 **Integración parcial** | Editor docente con importación de preguntas desde CSV. El asistente del estudiante usa la plantilla por defecto hasta que el backend guarde la estructura (B-9). |
 
 ---
 
@@ -76,7 +76,7 @@ src/
 | `/docente/reflexiones` | TeacherLayout | ReflectionsView | ✅ Listo | Revisión, edición y validación de la retroalimentación de la IA |
 | `/docente` | TeacherLayout | TeacherDashboardView | ✅ Listo (datos de Firestore) | Seguimiento semanal de estudiantes: resumen, filtros por situación y avance en marco teórico y talleres. Ver [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md) |
 | `/docente/plazos` | TeacherLayout | DeadlinesView | ✅ Listo | Regulación del ritmo de trabajo: plazos e intentos |
-| `/docente/estructura-talleres` | TeacherLayout | WorkshopStructureView | 🟡 Configuración docente | Editor independiente, persistencia y vista previa de los talleres 1 a 4; la vista de estudiante aún usa el asistente HU-03 vigente |
+| `/docente/estructura-talleres` | TeacherLayout | WorkshopStructureView | 🟡 Configuración docente | Editor independiente, persistencia y vista previa de los talleres 1 a 4; su configuración no llega al estudiante hasta B-9 |
 | `/docente/innovaciones` | TeacherLayout | InnovationsView | ✅ Listo | Revisión, evaluación, anonimización y publicación de trabajos elegibles; consulta compartida |
 | `/estudiante` | StudentLayout | StudentDashboardView | ✅ Listo | Dashboard "Mi progreso reflexivo" |
 | `/estudiante/marco-teorico` | StudentLayout | TheoryQuizView | ✅ Listo | Evaluación diagnóstica obligatoria del marco teórico |

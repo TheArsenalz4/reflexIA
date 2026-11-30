@@ -58,6 +58,23 @@ src/
 
 ---
 
+## Conexión con la API (F-6)
+
+Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borradores e impulsos.
+
+| Dato | Dónde queda |
+|---|---|
+| Los cuatro textos | `GET/POST /reflexiones/` y `PATCH /reflexiones/<id>/` |
+| Impulsos y su historial | `POST /reflexiones/<id>/impulsos/` y `GET /retroalimentaciones/` |
+| Intentos usados y máximo | `intentos_usados` de la reflexión e `intentos_maximos` de `/talleres/` |
+| Paso actual y `answers` | `localStorage` (el backend no los guarda) |
+| Resultado del taller | `localStorage`, simulado (pendiente de `/evaluaciones/`) |
+
+- **Descartar** un borrador vacía los textos: el estudiante no puede eliminar reflexiones.
+- **Plantilla:** el estudiante recibe siempre la plantilla por defecto; la configuración docente llega con B-9.
+- Los borradores antiguos guardados en el navegador no se migran.
+- **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
+
 ## Registro de cambios por etapa
 
 ### Etapa 1 — Modelos e interfaces TypeScript
