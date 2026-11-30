@@ -29,7 +29,7 @@ Vincula cada necesidad con su requisito, historia, pantalla, módulo de código 
 | RF-07 | HU-FE-07 / HU-BE-07 | HU-07 |
 | RF-08 | (en HU-FE-01) | HU-08 |
 
-Las historias de back-end de los laboratorios describen el sistema objetivo (API, NER, cron). En el repositorio esa lógica vive en los servicios del frontend y en Firestore (ver GAP-05 a GAP-08).
+Las historias de back-end de los laboratorios describen el sistema objetivo (API, NER, cron). Esa lógica se está llevando a la API del backend (`reflexIA_BackEnd`, DEC-16); lo que aún no está ahí vive en los servicios del frontend (ver GAP-05 a GAP-08).
 
 ## 3. Cobertura por actor
 

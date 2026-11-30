@@ -33,6 +33,6 @@ Vocabulario común para requisitos, reglas y casos de uso. Cuando un término ti
 | **Profesor guía** | Docente responsable de la asignatura de práctica profesional. |
 | **Administrador** | Coordinador que gestiona la whitelist. Puede ser el mismo profesor guía. |
 | **Colores de desempeño** | Gris: no entregado (1,0). Rojo: reprobado (< 4,0). Azul: aprobado (4,0 a 4,9). Verde esmeralda: sobresaliente (5,0 a 7,0). El rojo se usa solo con este sentido. |
-| **UID** | Identificador de Firebase con que se particiona el almacenamiento local de cada usuario. |
+| **UID** | Identificador del usuario con sesión abierta (hoy, su correo en minúsculas) con que se particiona el almacenamiento local de cada usuario. |
 | **HU** | Historia de usuario. |
 | **RF / RNF / RN** | Requisito funcional / no funcional / regla de negocio. |

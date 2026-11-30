@@ -308,5 +308,7 @@ participan en el enrutamiento y composición, pero son componentes, no hooks.
 - **Lucide React:** iconografía vectorial usada dentro de la interfaz.
 - **Tailwind CSS:** composición visual responsiva y coherente con los tokens del
   proyecto.
-- **Firebase:** Authentication y Firestore se consumen a través de servicios;
-  no son hooks ni componentes React del proyecto.
+- **API de ReflexIA (Django):** se consume a través de servicios
+  (`apiClient.ts`); no es un hook ni un componente React del proyecto. Los
+  datos que aún están en Firestore se consumen igual, desde sus servicios,
+  mientras se migran a la API.

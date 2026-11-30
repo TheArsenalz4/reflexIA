@@ -13,16 +13,18 @@ El administrador puede:
 - **Autorizar** un correo individual especificando su perfil.
 - Hacer una **carga masiva** desde un archivo CSV/TXT o pegando una lista, con **vista previa** en tiempo real antes de confirmar.
 - **Revocar** un acceso de forma inmediata y **restablecerlo** cuando sea necesario.
+- **Eliminar definitivamente** a un usuario (CAM-24), confirmando con su correo.
 
 Criterios de aceptación y dónde se cumplen:
 
 | Criterio | Dónde |
 |---|---|
-| La autenticación se restringe a correos con dominio `@ucen.cl` | `utils/institutionalEmail.ts` (`validateInstitutionalEmail`), usado al autorizar, en la carga masiva y en `whitelistService.checkAccess` |
-| El correo debe estar registrado previamente en la whitelist | `whitelistService.checkAccess` y reglas de Firestore (`firestore.rules`) |
+| La autenticación se restringe a correos con dominio `@ucen.cl` | `utils/institutionalEmail.ts` (`validateInstitutionalEmail`), usado al autorizar, en la carga masiva y en el login; el backend lo vuelve a validar |
+| El correo debe estar registrado previamente en la whitelist | El backend: `GET /api/auth/yo/` responde 403 a un correo que no está o está revocado (HU-08) |
 | El acceso se parametriza por perfiles institucionales | `models/whitelist.ts` (`WHITELIST_ROLES = ['student', 'teacher', 'admin']`) y `RoleSelector` |
 | El administrador puede hacer cargas masivas y revocar accesos de inmediato | `UploadModal` + `useBulkUpload` + `whitelistService.importEntries`; `RevokeAccessModal` + `whitelistService.revokeAccess` |
-| Persistencia real y segura | `services/whitelistService.ts` conectado directamente a la colección `whitelist` de **Cloud Firestore** |
+| Eliminar definitivamente, con más pasos de confirmación (CAM-24) | `DeleteAccessModal` + `whitelistService.deleteEntry` |
+| Persistencia real y segura | `services/whitelistService.ts` contra la API de Django (`/api/usuarios/`, solo administradores) |
 
 ---
 
@@ -33,8 +35,9 @@ src/
 ├── models/
 │   └── whitelist.ts                 # Tipos, perfiles ('student' | 'teacher' | 'admin'), estados y métricas
 ├── services/
-│   ├── firebase.ts                  # Inicialización y configuración pública de Firebase
-│   └── whitelistService.ts          # Integración directa con Cloud Firestore + listeners reactivos
+│   ├── apiClient.ts                 # Peticiones a la API de Django con el token de la sesión
+│   ├── whitelistService.ts          # Whitelist contra /usuarios/ (traduce los campos del backend)
+│   └── whitelistService.test.ts     # Pruebas con fetch simulado
 ├── utils/
 │   └── institutionalEmail.ts        # Normaliza y valida correos @ucen.cl (compartido con RF-08)
 ├── components/
@@ -55,6 +58,8 @@ src/
             ├── AddEmailModal.tsx            # Formulario modal de alta individual
             ├── UploadModal.tsx              # Modal de carga masiva con bloqueo preventivo ante errores
             ├── RevokeAccessModal.tsx        # Confirmación de revocación
+            ├── DeleteAccessModal.tsx        # Eliminación definitiva: advertencia y correo escrito
+            ├── DeleteAccessModal.test.tsx   # Pruebas de la confirmación
             ├── RoleSelector.tsx             # Selector de perfil con iconos semánticos
             └── fieldStyles.ts               # Clases visuales compartidas
 ```
@@ -87,12 +92,18 @@ Cinco tarjetas en la parte superior (adaptables desde 2 columnas en móvil hasta
 Columnas: **Correo**, **Perfil**, **Estado**, **Fecha de alta** y **Acciones**.
 - En escritorio se renderiza como tabla de alta densidad; en móvil cambia automáticamente a vista de tarjetas accesibles.
 - Cada rol cuenta con su distintivo visual e icono institucional (`ShieldCheck` para Admin, `Presentation` para Docente, `GraduationCap` para Estudiante).
-- **Revocación:** Solicita confirmación modal. El cambio se persiste de inmediato en Firestore y, gracias al listener `watchAccess`, la sesión activa del usuario revocado se cierra en el acto.
+- **Revocación:** Solicita confirmación modal. El cambio se guarda de inmediato en la API: desde ese momento el backend rechaza cada petición de ese correo, y su sesión se cierra como máximo en un minuto o al volver a la pestaña. Conserva su información.
 - **Restablecimiento:** Acción en un clic que vuelve el estado a activo.
+- **Eliminación definitiva (CAM-24):** botón **Eliminar** en cada fila. Abre `DeleteAccessModal`, que:
+  1. Advierte que no se puede deshacer y que el backend borra en cascada su cuenta, sus intentos del marco teórico, sus reflexiones (con la retroalimentación) y sus notas. Las innovaciones que publicó se conservan, sin autor.
+  2. Recomienda **Revocar** si solo se quiere impedir el ingreso, porque deja registro.
+  3. Pide escribir el correo exacto: el botón de confirmar queda desactivado hasta que coincida (sin importar mayúsculas ni espacios).
+
+  El administrador no puede eliminar su propia cuenta. Si otro administrador ya lo había eliminado, se avisa y se quita de la lista.
 
 ### Autorización individual y Carga masiva
 
-- **Alta individual:** Valida formato institucional `@ucen.cl`. Si el correo ya existía como revocado, lo reactiva con el perfil seleccionado.
+- **Alta individual:** Valida formato institucional `@ucen.cl`. Si el correo ya existía como revocado, lo reactiva con el perfil seleccionado. El backend crea su cuenta **sin contraseña**: la pone el administrador en `/admin/` de Django → **Usuarios** (mientras no exista la activación por correo, CAM-05).
 - **Carga masiva (CSV/TXT o texto copiado):**
   1. Selección de perfil de destino.
   2. Carga de archivo o pegado directo con opción de descargar la plantilla oficial (`plantilla-whitelist.csv`).
@@ -101,36 +112,48 @@ Columnas: **Correo**, **Perfil**, **Estado**, **Fecha de alta** y **Acciones**.
 
 ---
 
-## Arquitectura de Datos y Cloud Firestore
+## Datos: API de Django (`/api/usuarios/`)
 
-A diferencia de versiones preliminares basadas en almacenamiento local, la whitelist está integrada con **Cloud Firestore** en la colección `whitelist`.
+La whitelist vive en el backend (`UsuarioAutorizado` en `reflexIA_BackEnd`). Solo el rol `admin` puede leerla y modificarla; el backend aplica los permisos.
 
-### Estructura del documento (`whitelist/{email}`)
+| Acción | Petición |
+|---|---|
+| Listar | `GET /usuarios/` (el frontend la ordena de la más reciente a la más antigua) |
+| Autorizar | `POST /usuarios/` con `{ correo, rol }`. Si responde 400 en `correo` (ya existe), se busca en la lista: activo → aviso; revocado → se reactiva |
+| Carga masiva | Un `GET` y luego un `POST` o `PATCH` por correo, de a 5 a la vez. Si uno falla, los anteriores quedan guardados y la lista se recarga |
+| Revocar / restablecer | `PATCH /usuarios/<id>/` con `estado` y `fecha_revocacion` |
+| Eliminar definitivamente | `DELETE /usuarios/<id>/` (responde 204) |
+
+### Registro que devuelve la API
 
 ```json
 {
-  "email": "usuario@ucen.cl",
-  "role": "student",
-  "status": "active",
-  "addedAt": "2026-10-05T12:00:00.000Z",
-  "revokedAt": null
+  "id": 4,
+  "correo": "usuario@ucen.cl",
+  "nombre": "",
+  "rol": "student",
+  "estado": "active",
+  "fecha_registro": "2026-11-29T01:11:59.942723-03:00",
+  "fecha_revocacion": null
 }
 ```
 
-- **ID del documento:** Correo electrónico en minúsculas y sin espacios.
-- **Seguridad en Firestore (`firestore.rules`):**
-  - Solo los usuarios administradores (o con claim `admin: true` o con correo `admin@ucen.cl`) tienen permisos de escritura y lectura de la colección completa.
-  - Los estudiantes y profesores normales solo tienen permiso para leer su propio documento (`whitelist/{su_correo}`) para validar su acceso.
+`whitelistService` lo traduce a `WhitelistEntry`: `correo` → `email`, `rol` → `role`, `estado` → `status`, `fecha_registro` → `addedAt`, `fecha_revocacion` → `revokedAt`, y el `id` numérico pasa a texto.
+
+Los errores de la API llegan en el formato `{ error, mensaje, campos }`; el hook muestra el mensaje del campo o el general. Un 404 se traduce a `not-found`.
+
+El panel docente (`/docente`) no usa `/usuarios/`, que es solo para el administrador: lee `/estudiantes/`.
 
 ---
 
 ## Integración con HU-08 (Inicio de Sesión)
 
-La whitelist constituye la fuente de verdad de la autorización de acceso para la aplicación:
+La whitelist es la fuente de verdad de la autorización. Desde DEC-16 vive en la API de Django (`UsuarioAutorizado` en `reflexIA_BackEnd`):
 1. El usuario ingresa sus credenciales en `/iniciar-sesion`.
-2. Firebase Authentication valida usuario y contraseña.
-3. El servicio consulta `whitelistService.checkAccess(email)`:
-   - Si no figura en Firestore → Acceso denegado (`not-registered`).
-   - Si figura con `status: "revoked"` → Acceso denegado (`revoked`).
-   - Si figura con `status: "active"` → Acceso permitido; se extrae su `role` y se redirige a `/estudiante`, `/docente` o `/admin`.
-4. Mediante `whitelistService.watchAccess`, cualquier cambio de estado en la base de datos se refleja de inmediato en el cliente.
+2. `POST /api/auth/token/` valida usuario y contraseña y entrega un token.
+3. `GET /api/auth/yo/` comprueba la whitelist:
+   - Si el correo no figura o está revocado → la API responde 403 y se deniega el acceso.
+   - Si figura activo → devuelve su rol y se redirige a `/estudiante`, `/docente` o `/admin`.
+4. La sesión vuelve a consultar la API cada minuto y al volver a la pestaña; además, la API rechaza cada petición de un correo revocado.
+
+Desde F-3, la vista de administración (`/admin/whitelist`) trabaja contra `/api/usuarios/`. El primer administrador se crea en `/admin/` del backend ([`whitelist.md`](../configuracion/whitelist.md)).

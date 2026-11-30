@@ -1,4 +1,4 @@
-import { GraduationCap, Presentation, RotateCcw, ShieldCheck, UserX } from 'lucide-react'
+import { GraduationCap, Presentation, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react'
 
 import Button from '../../../components/Button'
 import Table, { type Column } from '../../../components/Table'
@@ -13,7 +13,8 @@ import {
 /* ------------------------------------------------
    WhitelistTable — HU-01 / RF-01
    Correos autorizados con su perfil, estado y
-   acciones para revocar o restablecer el acceso.
+   acciones para revocar, restablecer o eliminar
+   definitivamente el acceso (CAM-24).
    Usa la tabla global (tarjetas en móvil).
    ------------------------------------------------ */
 
@@ -29,6 +30,8 @@ interface WhitelistTableProps {
   onRevoke: (entry: WhitelistEntry) => void
   /** Restablece el acceso directamente (no necesita confirmación). */
   onRestore: (entry: WhitelistEntry) => void
+  /** Abre la confirmación para eliminar definitivamente. */
+  onDelete: (entry: WhitelistEntry) => void
 }
 
 /** Formato de fecha en español de Chile (e.g. "5 oct 2026"). */
@@ -88,6 +91,7 @@ export default function WhitelistTable({
   isPending,
   onRevoke,
   onRestore,
+  onDelete,
 }: WhitelistTableProps) {
   const columns: Column<WhitelistEntry>[] = [
     {
@@ -117,30 +121,43 @@ export default function WhitelistTable({
     {
       key: 'id',
       label: 'Acciones',
-      render: (_, row) =>
-        row.status === 'active' ? (
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<UserX size={16} />}
-            isLoading={isPending(row.id)}
-            onClick={() => onRevoke(row)}
-            aria-label={`Revocar acceso de ${row.email}`}
-          >
-            Revocar
-          </Button>
-        ) : (
+      render: (_, row) => (
+        <div className="flex flex-wrap justify-end gap-2 md:justify-start">
+          {row.status === 'active' ? (
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<UserX size={16} />}
+              isLoading={isPending(row.id)}
+              onClick={() => onRevoke(row)}
+              aria-label={`Revocar acceso de ${row.email}`}
+            >
+              Revocar
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<RotateCcw size={16} />}
+              isLoading={isPending(row.id)}
+              onClick={() => onRestore(row)}
+              aria-label={`Restablecer acceso de ${row.email}`}
+            >
+              Restablecer
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
-            icon={<RotateCcw size={16} />}
-            isLoading={isPending(row.id)}
-            onClick={() => onRestore(row)}
-            aria-label={`Restablecer acceso de ${row.email}`}
+            icon={<Trash2 size={16} />}
+            disabled={isPending(row.id)}
+            onClick={() => onDelete(row)}
+            aria-label={`Eliminar definitivamente a ${row.email}`}
           >
-            Restablecer
+            Eliminar
           </Button>
-        ),
+        </div>
+      ),
     },
   ]
 

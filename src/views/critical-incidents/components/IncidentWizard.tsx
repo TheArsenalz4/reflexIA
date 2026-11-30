@@ -38,9 +38,11 @@ interface IncidentWizardProps {
   workshopId: string
   /** Se llama tras guardar o descartar el borrador del taller. */
   onDraftChange?: () => void
+  /** true si el taller ya tiene 7,0: se puede leer pero no modificar ni enviar. */
+  isLocked?: boolean
 }
 
-export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWizardProps) {
+export default function IncidentWizard({ workshopId, onDraftChange, isLocked = false }: IncidentWizardProps) {
   // Lógica del formulario por pasos y del borrador.
   const wizard = useIncidentWizard(workshopId, onDraftChange)
   // Detección de datos sensibles con IA (HU-05).
@@ -85,10 +87,12 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
     hasPassedSensitiveCheck:
       sensitiveDetector.hasAnalyzed && sensitiveDetector.analyzedText === narrativeToCheck,
-    impulseAvailable: evaluationType === 'text' && hasNarrativeFields,
-    unavailableReason: hasNarrativeFields
-      ? undefined
-      : 'El Impulso todavía no está disponible en este taller.',
+    impulseAvailable: evaluationType === 'text' && hasNarrativeFields && !isLocked,
+    unavailableReason: isLocked
+      ? 'Este taller ya tiene nota 7.0.'
+      : hasNarrativeFields
+        ? undefined
+        : 'El Impulso todavía no está disponible en este taller.',
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,
@@ -157,7 +161,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
             {wizard.workshop.title} bloqueado
           </h2>
           <p className="text-texto/70">
-            Este taller se desbloquea cuando completes el taller anterior.
+            Este taller se abre cuando tengas un 7.0 en el taller anterior.
           </p>
         </div>
       </div>
@@ -226,6 +230,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                   value={wizard.currentValue}
                   onChange={(answer) => wizard.setFieldValue(wizard.currentStep.id, answer)}
                   error={wizard.stepError}
+                  readOnly={isLocked}
                 />
 
                 <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
@@ -237,6 +242,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                   >
                     Atrás
                   </Button>
+                  {!(isLocked && wizard.isLastStep) && (
                   <Button
                     icon={
                       wizard.isLastStep
@@ -275,9 +281,10 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                           : 'Enviar trabajo a revisión'
                       : 'Siguiente'}
                   </Button>
+                  )}
                 </div>
 
-                {supportsSensitiveCheck &&
+                {!isLocked && supportsSensitiveCheck &&
                   (sensitiveDetector.hasAnalyzed ||
                     sensitiveDetector.isAnalyzing ||
                     sensitiveDetector.analysisError) && (
@@ -304,7 +311,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                 )}
                 {!supportsSensitiveCheck && wizard.submissionStatus === 'sent' && (
                   <p role="status" className="rounded-lg border border-accent-ia/30 bg-accent-ia/5 p-3 text-sm text-texto">
-                    Trabajo enviado al docente para revisión y posible publicación anonimizada.
+                    Trabajo enviado al docente para revisión.
                   </p>
                 )}
               </section>
@@ -326,7 +333,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                   <h2 className="font-heading font-semibold text-texto">Rúbrica y escala de evaluación</h2>
                   <p className="mt-1 text-sm text-texto/70">
                     La revisión oficial corresponde al docente guía y utiliza la escala institucional
-                    de 1,0 a 7,0. Los intentos se consumen solo al pedir un impulso.
+                    de 1.0 a 7.0. Los intentos se consumen solo al pedir un impulso.
                   </p>
                 </div>
                 {evaluationType === 'text' && <ImpulsePanel impulse={impulse} />}
@@ -352,7 +359,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
         }
       })}
 
-      {enabledSections.has('incident-form') && (
+      {enabledSections.has('incident-form') && !isLocked && (
         <DraftManager
           saveStatus={wizard.saveStatus}
           savedAt={wizard.savedAt}

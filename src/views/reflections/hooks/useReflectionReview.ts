@@ -199,7 +199,8 @@ export function useReflectionReview(
 
   // ¿El borrador es distinto de la propuesta original de la IA? (habilita "Restaurar propuesta")
   const differsFromProposal = useMemo(() => {
-    if (!reflection) return false;
+    // Sin impulsos no hay propuesta con la que comparar ni a la que volver.
+    if (!reflection?.aiFeedback) return false;
     const hintsChanged = !sameHints(draftHints, reflection.aiFeedback.hints);
     const commentChanged = draftComment !== reflection.aiFeedback.generalComment;
     const gradeMatchesAi = parsedGrade !== null && parsedGrade === reflection.aiFeedback.suggestedGrade;
@@ -262,9 +263,8 @@ export function useReflectionReview(
 
   /** Aplica la nota sugerida por la IA al borrador de la nota real. */
   const applySuggestedGrade = useCallback(() => {
-    if (reflection) {
-      setDraftGrade(reflection.aiFeedback.suggestedGrade.toFixed(1));
-    }
+    const suggested = reflection?.aiFeedback?.suggestedGrade;
+    if (suggested != null) setDraftGrade(suggested.toFixed(1));
   }, [reflection]);
 
   /** Descarta los cambios: el borrador vuelve a lo último guardado. */
@@ -278,7 +278,7 @@ export function useReflectionReview(
 
   /** Vuelve a la propuesta original de la IA. */
   const restoreProposal = useCallback(() => {
-    if (!reflection) return;
+    if (!reflection?.aiFeedback) return;
     setDraftHints(cloneHints(reflection.aiFeedback.hints));
     setDraftComment(reflection.aiFeedback.generalComment);
     setDraftGrade(reflection.aiFeedback.suggestedGrade.toFixed(1));

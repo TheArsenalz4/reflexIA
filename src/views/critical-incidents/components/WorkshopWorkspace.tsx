@@ -4,9 +4,10 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useWorkshops } from '../../../hooks/useWorkshops'
 import type { Workshop } from '../../../models/criticalIncident'
 import { workshopRoute } from '../../../utils/routes'
-import { useWorkshopResultSimulator } from '../dev/useWorkshopResultSimulator'
+import { useWorkshopResult } from '../hooks/useWorkshopResult'
+import Button from '../../../components/Button'
+import { UNLOCK_GRADE } from '../../../models/criticalIncident'
 import WorkshopSelector from './WorkshopSelector'
-import DevWorkshopResultToggle from './DevWorkshopResultToggle'
 import WorkshopResultBanner from './WorkshopResultBanner'
 import IncidentWizard from './IncidentWizard'
 
@@ -17,8 +18,9 @@ import IncidentWizard from './IncidentWizard'
    la sección Talleres: así la lista puede abrir uno concreto, al
    recargar no se pierde y el botón "atrás" funciona.
    Solo se monta cuando el marco teórico está aprobado.
-   Un taller con resultado, aprobado o reprobado, muestra
-   su aviso y desbloquea el siguiente.
+   Un taller con nota muestra el resultado y los comentarios
+   del docente. El siguiente se abre solo con 7,0, y un taller
+   con 7,0 queda en solo lectura.
    ------------------------------------------------ */
 
 /** Taller al que se redirige cuando el de la URL no existe: el que tiene un
@@ -38,12 +40,12 @@ export default function WorkshopWorkspace() {
 
   const { workshops, isLoading, error, retry, refresh } = useWorkshops()
 
-  /* Solo desarrollo: simula la notificación del resultado del taller. */
-  const simulator = useWorkshopResultSimulator(refresh)
-
   const selectedWorkshop =
     workshops.find((w) => w.id === requestedWorkshopId) ?? null
   const selectedWorkshopId = selectedWorkshop ? selectedWorkshop.id : null
+
+  /* Nota y comentarios del docente, si el taller ya fue calificado. */
+  const workshopResult = useWorkshopResult(selectedWorkshopId)
 
   /* Al cambiar de taller se actualizan los estados del selector. Se hace
      en un efecto para que corra después de que el asistente anterior se
@@ -73,23 +75,19 @@ export default function WorkshopWorkspace() {
         onRetry={retry}
       />
 
-      {!error && (
-        <DevWorkshopResultToggle
-          workshop={selectedWorkshop}
-          isBusy={simulator.isBusy}
-          error={simulator.error}
-          onSimulate={(outcome) => {
-            if (selectedWorkshop) simulator.simulate(selectedWorkshop.id, outcome)
-          }}
-          onReset={() => {
-            if (selectedWorkshop) simulator.reset(selectedWorkshop.id)
-          }}
-        />
+      {workshopResult.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+          <p className="text-texto">{workshopResult.error}</p>
+          <Button variant="outline" size="sm" onClick={() => void workshopResult.retry()}>
+            Reintentar
+          </Button>
+        </div>
       )}
 
-      {selectedWorkshop?.status === 'completed' && selectedWorkshop.outcome && (
+      {selectedWorkshop && workshopResult.result && (
         <WorkshopResultBanner
-          outcome={selectedWorkshop.outcome}
+          workshopId={selectedWorkshop.id}
+          result={workshopResult.result}
           hasNext={selectedWorkshop.number < workshops.length}
         />
       )}
@@ -99,6 +97,7 @@ export default function WorkshopWorkspace() {
           key={selectedWorkshopId}
           workshopId={selectedWorkshopId}
           onDraftChange={refresh}
+          isLocked={(selectedWorkshop?.bestScore ?? 0) >= UNLOCK_GRADE}
         />
       )}
     </div>

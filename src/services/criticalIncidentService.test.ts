@@ -1,0 +1,347 @@
+/**
+ * Pruebas de F-6: los borradores del taller se guardan en `/reflexiones/`.
+ *
+ * `fetch` se reemplaza por un servidor falso en memoria y el aviso al panel
+ * docente por una función vacía.
+ */
+
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import { criticalIncidentService } from './criticalIncidentService';
+import { setCurrentUser, setToken } from './session';
+
+interface Call {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | undefined;
+}
+
+let calls: Call[] = [];
+let reflections: Record<string, unknown>[] = [];
+let feedbacks: Record<string, unknown>[] = [];
+let maxAttempts = 3;
+let evaluations: Record<string, unknown>[] = [];
+/** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
+let storesAnswers = true;
+
+/** Un impulso como lo entrega la API a un estudiante. */
+function feedback(numero: number, extra: Record<string, unknown> = {}) {
+  return {
+    id: 90 + numero,
+    reflexion: 5,
+    propuesta_ia: `Comentario ${numero}`,
+    detalle_ia: { pistas: [{ id: 'p1', paso: 'actores', mensaje: '¿Quién influyó?' }] },
+    relato: { contexto: 'Aula' },
+    numero_intento: numero,
+    fecha: '2026-11-30T11:00:00-03:00',
+    ...extra,
+  };
+}
+
+/** Una reflexión como la entrega la API. */
+function reflection(extra: Record<string, unknown> = {}) {
+  return {
+    id: 5,
+    numero_taller: 1,
+    contexto: '',
+    descripcion: '',
+    actores: '',
+    relevancia: '',
+    respuestas: {},
+    intentos_usados: 0,
+    fecha_actualizacion: '2026-11-30T10:00:00-03:00',
+    ...extra,
+  };
+}
+
+const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
+  const method = init.method ?? 'GET';
+  const path = url.replace('http://api.test/api', '');
+  const body = init.body ? JSON.parse(init.body as string) : undefined;
+  calls.push({ method, path, body });
+
+  let data: unknown = reflections;
+  if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: maxAttempts }];
+  if (path === '/retroalimentaciones/') data = feedbacks;
+  if (path === '/evaluaciones/') data = evaluations;
+  if (method === 'POST') data = reflection(body);
+  if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
+  if (path.endsWith('/impulsos/')) {
+    data = {
+      retroalimentacion: feedback(1, { propuesta_ia: body.propuesta_ia }),
+      intentos_usados: 1,
+      intentos_maximos: maxAttempts,
+    };
+  }
+  // Al pasar por JSON, un campo `undefined` desaparece de la respuesta.
+  const json = JSON.stringify(data, (key, value) =>
+    key === 'respuestas' && !storesAnswers ? undefined : value,
+  );
+  return { ok: true, status: method === 'POST' ? 201 : 200, json: async () => JSON.parse(json) };
+});
+globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+const DRAFT = {
+  workshopId: 'workshop-1',
+  context: 'Aula',
+  description: 'Hecho',
+  actors: 'Actores',
+  relevance: 'Relevancia',
+  currentStep: 'actors',
+};
+
+/** Peticiones que modifican datos. */
+const writes = () => calls.filter((call) => call.method !== 'GET');
+
+beforeEach(() => {
+  process.env.VITE_API_URL = 'http://api.test/api';
+  localStorage.clear();
+  setToken('abc');
+  setCurrentUser({ uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana' });
+  calls = [];
+  reflections = [];
+  feedbacks = [];
+  maxAttempts = 3;
+  storesAnswers = true;
+  evaluations = [];
+});
+
+describe('borradores contra la API', () => {
+  it('crea la reflexión con el id del estudiante y del taller', async () => {
+    const draft = await criticalIncidentService.saveDraft(DRAFT);
+
+    expect(writes()).toEqual([
+      {
+        method: 'POST',
+        path: '/reflexiones/',
+        body: {
+          estudiante: 7,
+          taller: 11,
+          contexto: 'Aula',
+          descripcion: 'Hecho',
+          actores: 'Actores',
+          relevancia: 'Relevancia',
+        },
+      },
+    ]);
+    expect(draft.context).toBe('Aula');
+    expect(draft.currentStep).toBe('actors');
+  });
+
+  it('modifica la reflexión que ya existe y no envía intentos ni estado', async () => {
+    reflections = [reflection({ contexto: 'Antes' })];
+
+    await criticalIncidentService.saveDraft(DRAFT);
+
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]).toMatchObject({ method: 'PATCH', path: '/reflexiones/5/' });
+    expect(Object.keys(writes()[0].body!).sort()).toEqual(
+      ['actores', 'contexto', 'descripcion', 'relevancia'],
+    );
+  });
+
+  it('lee los textos del servidor y el paso actual del navegador', async () => {
+    await criticalIncidentService.saveDraft(DRAFT);
+    reflections = [reflection({ contexto: 'Desde el servidor' })];
+
+    const draft = await criticalIncidentService.getDraft('workshop-1');
+
+    expect(draft).toMatchObject({ context: 'Desde el servidor', currentStep: 'actors' });
+  });
+
+  it('no hay borrador si la reflexión está vacía o no existe', async () => {
+    expect(await criticalIncidentService.getDraft('workshop-1')).toBeNull();
+    reflections = [reflection()];
+    expect(await criticalIncidentService.getDraft('workshop-1')).toBeNull();
+  });
+
+  it('descartar vacía los textos y nunca elimina la reflexión', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await criticalIncidentService.clearDraft('workshop-1');
+
+    expect(writes()).toEqual([
+      {
+        method: 'PATCH',
+        path: '/reflexiones/5/',
+        body: { contexto: '', descripcion: '', actores: '', relevancia: '', respuestas: {} },
+      },
+    ]);
+  });
+
+  it('marca el taller en curso según las reflexiones del servidor', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0].status).toBe('in-progress');
+    expect(workshops[1].status).toBe('locked');
+  });
+});
+
+describe('respuestas de los formularios y envío (B-10)', () => {
+  const ANSWERS = { 'guiding-4': 'Lo que planifiqué' };
+  const WITH_ANSWERS = { ...DRAFT, answers: ANSWERS };
+
+  /** Copia local del borrador del taller 1. */
+  const localDraft = () =>
+    JSON.parse(localStorage.getItem('reflexia_incident_drafts:ana@ucen.cl')!)['workshop-1'];
+
+  it('las envía al servidor y deja de guardarlas en el navegador', async () => {
+    const draft = await criticalIncidentService.saveDraft(WITH_ANSWERS);
+
+    expect(writes()[0].body).toMatchObject({ respuestas: ANSWERS });
+    expect(draft.answers).toEqual(ANSWERS);
+    expect(localDraft().answers).toBeUndefined();
+  });
+
+  it('las conserva en el navegador si el servidor no las guarda', async () => {
+    storesAnswers = false;
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await criticalIncidentService.saveDraft(WITH_ANSWERS);
+
+    expect(localDraft().answers).toEqual(ANSWERS);
+    expect((await criticalIncidentService.getDraft('workshop-1'))?.answers).toEqual(ANSWERS);
+  });
+
+  it('recupera las respuestas del servidor aunque no haya copia local', async () => {
+    reflections = [reflection({ respuestas: ANSWERS })];
+
+    const draft = await criticalIncidentService.getDraft('workshop-1');
+
+    expect(draft?.answers).toEqual(ANSWERS);
+  });
+
+  it('marca el taller en curso aunque solo tenga respuestas', async () => {
+    reflections = [reflection({ respuestas: ANSWERS })];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0].status).toBe('in-progress');
+  });
+
+  it('enviar guarda lo escrito y después marca la reflexión como enviada', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await criticalIncidentService.submitWork(WITH_ANSWERS);
+
+    expect(writes().map((call) => call.body)).toEqual([
+      expect.objectContaining({ respuestas: ANSWERS }),
+      { estado: 'submitted' },
+    ]);
+  });
+
+  it('no envía el trabajo si el servidor no puede guardar las respuestas', async () => {
+    storesAnswers = false;
+    reflections = [reflection({ contexto: 'Aula' })];
+
+    await expect(criticalIncidentService.submitWork(WITH_ANSWERS)).rejects.toThrow(
+      'todavía no puede recibir',
+    );
+    expect(writes().some((call) => call.body?.estado === 'submitted')).toBe(false);
+  });
+});
+
+describe('nota del taller y desbloqueo (F-7)', () => {
+  const grade = (nota: number) => ({
+    numero_taller: 1,
+    nota,
+    resultado: nota >= 4 ? 'approved' : 'failed',
+    fecha: '2026-11-30T15:00:00-03:00',
+  });
+
+  it.each([3.5, 6.9])('con %s el taller siguiente sigue bloqueado', async (nota) => {
+    evaluations = [grade(nota)];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0]).toMatchObject({ status: 'completed', bestScore: nota });
+    expect(workshops[1].status).toBe('locked');
+  });
+
+  it('con 7,0 se abre solo el taller siguiente', async () => {
+    evaluations = [grade(7)];
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[0]).toMatchObject({ status: 'completed', outcome: 'approved' });
+    expect(workshops[1].status).toBe('available');
+    expect(workshops[2].status).toBe('locked');
+  });
+
+  it('entrega el comentario y las observaciones que validó el docente', async () => {
+    evaluations = [grade(6)];
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [
+      feedback(1, {
+        estado: 'validated',
+        comentario_docente: 'Buen trabajo.',
+        revision_docente: {
+          pistas: [{ id: 'p1', paso: 'actores', mensaje: 'Precisa los roles.' }],
+          notas_calificacion: 'Falta teoría.',
+        },
+      }),
+    ];
+
+    const result = await criticalIncidentService.getResult('workshop-1');
+
+    expect(result).toMatchObject({ grade: 6, comment: 'Buen trabajo.', gradeNotes: 'Falta teoría.' });
+    expect(result?.hints[0]).toMatchObject({ step: 'actors', message: 'Precisa los roles.' });
+  });
+
+  it('sin nota no hay resultado, aunque haya impulsos', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [feedback(1)];
+
+    expect(await criticalIncidentService.getResult('workshop-1')).toBeNull();
+  });
+});
+
+describe('impulsos contra la API', () => {
+  const LONG = 'Texto suficientemente largo para poder pedir un impulso a la inteligencia.';
+  const REQUEST = {
+    workshopId: 'workshop-1',
+    context: LONG,
+    description: LONG,
+    actors: LONG,
+    relevance: LONG,
+  };
+
+  it('guarda el impulso completo y devuelve los intentos del servidor', async () => {
+    reflections = [reflection({ contexto: LONG })];
+
+    const { attempt, workshop } = await criticalIncidentService.requestImpulse(REQUEST);
+
+    const post = writes().find((call) => call.path === '/reflexiones/5/impulsos/')!;
+    expect(post.body).toMatchObject({
+      propuesta_ia: expect.any(String),
+      detalle_ia: { pistas: expect.any(Array), nota_sugerida: expect.any(Number) },
+    });
+    // Primero se aseguran los textos y después se pide el impulso.
+    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST']);
+    expect(attempt.attemptNumber).toBe(1);
+    expect(workshop.attemptsUsed).toBe(1);
+  }, 10_000);
+
+  it('no pide el impulso si ya no quedan intentos', async () => {
+    maxAttempts = 2;
+    reflections = [reflection({ contexto: LONG, intentos_usados: 2 })];
+
+    await expect(criticalIncidentService.requestImpulse(REQUEST)).rejects.toThrow(
+      'Ya usaste los 2 intentos',
+    );
+    expect(writes()).toEqual([]);
+  });
+
+  it('arma el historial con los impulsos de la reflexión, en orden', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [feedback(2), feedback(1), feedback(1, { id: 99, reflexion: 8 })];
+
+    const attempts = await criticalIncidentService.getAttempts('workshop-1');
+
+    expect(attempts.map((a) => a.attemptNumber)).toEqual([1, 2]);
+    expect(attempts[0].feedback?.hints[0]).toMatchObject({ step: 'actors' });
+    expect(attempts[0].content.context).toBe('Aula');
+  });
+});

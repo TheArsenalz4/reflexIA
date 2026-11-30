@@ -73,7 +73,7 @@ const EMPTY_SUMMARY: TeacherDashboardSummary = {
 
 /** true si el plazo de la actividad ya pasó y el estudiante no la entregó. */
 function isActivityOverdue(activity: StudentActivityProgress, now: Date): boolean {
-  if (activity.status !== 'not-submitted') return false;
+  if (activity.status !== 'not-submitted' || activity.isPendingReview) return false;
   return getDeadlineStatus(activity.deadline, now).status === 'overdue';
 }
 
@@ -99,7 +99,9 @@ function computeSummary(students: StudentProgress[], now: Date): TeacherDashboar
       const isWorkshop = activity.activityId.startsWith('workshop-');
 
       if (!isWorkshop && activity.status === 'approved') theoryApprovedCount++;
-      if (isWorkshop && activity.status !== 'not-submitted') submittedWorkshopsCount++;
+      if (isWorkshop && (activity.status !== 'not-submitted' || activity.isPendingReview)) {
+        submittedWorkshopsCount++;
+      }
     }
     if (getStudentSituation(student, now) === 'overdue') overdueStudentsCount++;
   }

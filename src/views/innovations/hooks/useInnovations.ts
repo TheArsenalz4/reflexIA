@@ -1,25 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { innovationService } from '../services/innovationService';
-import type { InnovationCase } from '../models/innovation';
-import { WORKSHOP_TITLES } from '../models/innovation';
-import { innovationExamples } from '../data/innovationExamples';
+import { ApiError } from '../../../services/apiClient';
+import { innovationService } from '../../../services/innovationService';
+import { CATEGORY_LABELS, type InnovationCase, type InnovationCategory } from '../models/innovation';
 
+/** Quita tildes y mayúsculas para que la búsqueda no dependa de ellas. */
 function normalizeSearchText(value: string): string {
   return value
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .toLocaleLowerCase('es');
 }
 
+/** Estado de la biblioteca: carga, búsqueda, filtro y caso abierto. */
 export function useInnovations() {
   const [innovations, setInnovations] = useState<InnovationCase[]>([]);
-  const [query, setQuery] = useState('');
-  const [selectedWorkshop, setSelectedWorkshop] = useState('');
-  const [selectedTag, setSelectedTag] = useState('');
-  const [selectedCase, setSelectedCase] = useState<InnovationCase | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  /** `null` significa "todas las categorías". */
+  const [selectedCategory, setSelectedCategory] = useState<InnovationCategory | null>(null);
+  const [selectedCase, setSelectedCase] = useState<InnovationCase | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -28,7 +29,11 @@ export function useInnovations() {
       setInnovations(await innovationService.fetchPublished());
     } catch (cause) {
       console.error('No se pudo cargar la biblioteca de innovaciones:', cause);
-      setError('No se pudieron cargar las innovaciones. Verifica tu conexión e inténtalo nuevamente.');
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'No se pudieron cargar las innovaciones. Inténtalo nuevamente.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -38,72 +43,44 @@ export function useInnovations() {
     void load();
   }, [load]);
 
-  const tags = useMemo(
-    () => [...new Set([
-      ...innovations.flatMap((innovation) => innovation.tags),
-      ...innovationExamples.flatMap((innovation) => innovation.tags),
-    ])].sort((a, b) =>
-      a.localeCompare(b, 'es'),
-    ),
+  /** Solo las categorías que tienen al menos un caso. */
+  const categories = useMemo(
+    () => [...new Set(innovations.map((item) => item.category))],
     [innovations],
   );
 
+  /** Casos que cumplen la búsqueda y la categoría a la vez. */
   const filteredCases = useMemo(() => {
     const normalizedQuery = normalizeSearchText(query.trim());
     return innovations.filter((item) => {
-      const matchesWorkshop = !selectedWorkshop || item.workshopId === selectedWorkshop;
-      const matchesTag = !selectedTag || item.tags.includes(selectedTag);
+      const matchesCategory = !selectedCategory || item.category === selectedCategory;
       const searchableContent = normalizeSearchText([
         item.title,
-        WORKSHOP_TITLES[item.workshopId],
+        CATEGORY_LABELS[item.category],
         item.summary,
-        item.productType,
-        item.work,
+        item.context,
         ...item.tags,
       ].join(' '));
-      return matchesWorkshop && matchesTag &&
-        (!normalizedQuery || searchableContent.includes(normalizedQuery));
+      return matchesCategory && (!normalizedQuery || searchableContent.includes(normalizedQuery));
     });
-  }, [innovations, query, selectedTag, selectedWorkshop]);
-
-  const filteredExamples = useMemo(() => {
-    const normalizedQuery = normalizeSearchText(query.trim());
-    return innovationExamples.filter((item) => {
-      const matchesWorkshop = !selectedWorkshop || item.workshopId === selectedWorkshop;
-      const matchesTag = !selectedTag || item.tags.includes(selectedTag);
-      const searchableContent = normalizeSearchText([
-        item.title,
-        WORKSHOP_TITLES[item.workshopId],
-        item.summary,
-        item.productType,
-        item.work,
-        ...item.tags,
-      ].join(' '));
-      return matchesWorkshop && matchesTag &&
-        (!normalizedQuery || searchableContent.includes(normalizedQuery));
-    });
-  }, [query, selectedTag, selectedWorkshop]);
+  }, [innovations, query, selectedCategory]);
 
   const clearFilters = useCallback(() => {
     setQuery('');
-    setSelectedWorkshop('');
-    setSelectedTag('');
+    setSelectedCategory(null);
   }, []);
 
   return {
-    innovations,
+    categories,
     filteredCases,
-    filteredExamples,
-    tags,
-    query,
-    selectedWorkshop,
-    selectedTag,
-    selectedCase,
     isLoading,
     error,
+    isEmpty: !isLoading && error === null && innovations.length === 0,
+    query,
+    selectedCategory,
+    selectedCase,
     setQuery,
-    setSelectedWorkshop,
-    setSelectedTag,
+    setSelectedCategory,
     setSelectedCase,
     retry: load,
     clearFilters,

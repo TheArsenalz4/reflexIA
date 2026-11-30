@@ -33,7 +33,7 @@ Cuando dos fuentes se contradicen, se aplica este orden:
 3. Laboratorios 2, 3 y 4 (necesidades, historias de usuario, prototipo y guion de validación).
 4. `AI_GUIDELINES.md`, `README.md` y las guías de `docs/historias-usuario/`.
 
-El **sistema de referencia es el implementado en este repositorio** (frontend con Firebase). Lo que el laboratorio describe con backend propio (servicio NER, tareas programadas, auditoría) se documenta como evolución prevista y se registra como brecha.
+El **sistema de referencia es el implementado en este repositorio y en `reflexIA_BackEnd`** (frontend React y API en Django con MySQL; Firebase está en retirada, DEC-16). Lo que el laboratorio describe con backend propio (servicio NER, tareas programadas, auditoría) se documenta como evolución prevista y se registra como brecha.
 
 ## Convenciones de identificadores
 

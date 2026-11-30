@@ -10,7 +10,7 @@ import type { Workshop } from '../../../models/criticalIncident'
    La tarjeta de un taller completado se pinta en verde si fue
    aprobado y en rojo si fue reprobado; el rojo es el color
    semántico de desempeño reprobatorio (AI_GUIDELINES §4).
-   Ambos resultados desbloquean el siguiente taller.
+   El siguiente se desbloquea con 7,0.
    Se puede elegir un taller bloqueado: el asistente
    explica por qué no está disponible.
    Sin lógica propia (R5): recibe todo desde useWorkshops.

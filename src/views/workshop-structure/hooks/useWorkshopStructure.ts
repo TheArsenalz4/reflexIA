@@ -54,7 +54,7 @@ export function useWorkshopStructure(workshopId: WorkshopId) {
       if (requestId.current !== currentRequest) return;
       console.error('No se pudo cargar la estructura del taller:', cause);
       setError(
-        'No se pudo cargar la configuración del taller. Verifica tu conexión y los permisos de Firestore.',
+        'No se pudo cargar la configuración del taller.',
       );
     } finally {
       if (requestId.current === currentRequest) setIsLoading(false);
@@ -263,7 +263,7 @@ export function useWorkshopStructure(workshopId: WorkshopId) {
     } catch (cause) {
       console.error('No se pudo guardar la estructura del taller:', cause);
       setError(
-        'No se pudieron guardar los cambios. Verifica tu conexión y que tu cuenta tenga rol docente activo.',
+        cause instanceof Error ? cause.message : 'No se pudieron guardar los cambios.',
       );
     } finally {
       setIsSaving(false);
@@ -289,7 +289,7 @@ export function useWorkshopStructure(workshopId: WorkshopId) {
     } catch (cause) {
       console.error('No se pudo restablecer la estructura del taller:', cause);
       setError(
-        'No se pudo restablecer la plantilla. Verifica tu conexión y que tu cuenta tenga rol docente activo.',
+        cause instanceof Error ? cause.message : 'No se pudo restablecer la plantilla.',
       );
     } finally {
       setIsResetting(false);

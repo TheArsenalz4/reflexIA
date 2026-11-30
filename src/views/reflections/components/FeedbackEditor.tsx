@@ -16,7 +16,7 @@ import { getPerformanceStatus } from '../../../utils/performanceStatus'
 import PerformanceBadge from '../../teacher-dashboard/components/PerformanceBadge'
 import type { UseReflectionReviewReturn } from '../hooks/useReflectionReview'
 import { fieldClassName, labelClassName } from './fieldStyles'
-import { getStepTitle } from './stepTitle'
+import { getStepTitle } from '../../critical-incidents/data/workshopForms'
 
 /* ------------------------------------------------
    FeedbackEditor — HU-02 / RF-02
@@ -38,6 +38,8 @@ interface FeedbackEditorProps {
   review: UseReflectionReviewReturn
   /** Estado de la revisión guardada (pendiente, editada o validada). */
   status: ReviewStatus
+  /** Taller revisado: sus preguntas rotulan las orientaciones. */
+  workshopId: string
   /** Nota sugerida por la IA (para ofrecerla como punto de partida). */
   suggestedGrade?: number
   /** Se llama al pulsar "Validar retroalimentación" (abre la confirmación). */
@@ -57,6 +59,7 @@ function FieldError({ id, message }: { id: string; message: string }) {
 export default function FeedbackEditor({
   review,
   status,
+  workshopId,
   suggestedGrade,
   onRequestValidate,
 }: FeedbackEditorProps) {
@@ -120,8 +123,8 @@ export default function FeedbackEditor({
         </div>
 
         <p className="text-xs text-texto/70 leading-relaxed">
-          Se estableció explícitamente que la IA <strong>no califica</strong> a los estudiantes. Ingresa
-          a continuación la nota real oficial en escala chilena (1.0 a 7.0, aprobatoria desde 4.0).
+          La IA <strong>nunca califica</strong>, solo sugiere. Ingresa
+          a continuación la nota real oficial en escala chilena (1.0 a 7.0, aprobatoria desde 4.0). El taller siguiente se le abre al estudiante solo con 7.0.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)] items-start">
@@ -207,7 +210,7 @@ export default function FeedbackEditor({
             return (
               <div key={hint.id}>
                 <label htmlFor={fieldId} className={labelClassName}>
-                  {getStepTitle(hint.step)}
+                  {getStepTitle(workshopId, hint.step)}
                 </label>
                 <textarea
                   id={fieldId}

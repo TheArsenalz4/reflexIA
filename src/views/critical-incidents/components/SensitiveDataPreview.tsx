@@ -190,7 +190,7 @@ export default function SensitiveDataPreview({
             <ShieldCheck size={22} className="text-accent-ia shrink-0" aria-hidden="true" />
             <p className="text-sm font-medium text-texto">
               {isSubmitted
-                ? 'Trabajo enviado al docente para revisión y posible publicación anonimizada.'
+                ? 'Trabajo enviado al docente para revisión.'
                 : 'No se detectaron datos sensibles en el relato.'}
             </p>
           </div>

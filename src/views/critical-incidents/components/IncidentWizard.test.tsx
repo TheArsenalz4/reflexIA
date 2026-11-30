@@ -1,0 +1,137 @@
+/**
+ * Prueba del asistente del taller (P-4): la invariante de HU-03 vista desde la
+ * pantalla. Guardar un borrador no gasta intentos de revisión; pedir un
+ * impulso sí.
+ *
+ * `fetch` se reemplaza por un servidor falso en memoria. La revisión de datos
+ * sensibles (OpenRouter) y el aviso al panel docente se simulan.
+ */
+
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { setCurrentUser, setToken } from '../../../services/session';
+import IncidentWizard from './IncidentWizard';
+
+jest.mock('../../../services/openRouterService', () => ({
+  openRouterService: {
+    detectSensitiveData: jest.fn(async (text: string) => ({
+      originalText: text,
+      detectedWords: [],
+      hasSensitiveData: false,
+    })),
+  },
+}));
+
+type Row = Record<string, unknown>;
+
+/** Reflexión guardada en el servidor falso (null si aún no existe). */
+let reflection: Row | null;
+let feedbacks: Row[];
+/** Peticiones que modifican datos, como "POST /reflexiones/". */
+let writes: string[];
+
+globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
+  const method = init.method ?? 'GET';
+  const path = url.replace('http://api.test/api', '');
+  const body = init.body ? (JSON.parse(init.body as string) as Row) : {};
+  if (method !== 'GET') writes.push(`${method} ${path}`);
+
+  let data: unknown = [];
+  if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: 3 }];
+  if (path === '/retroalimentaciones/') data = feedbacks;
+  if (path === '/reflexiones/') data = reflection ? [reflection] : [];
+
+  if (method === 'POST' && path === '/reflexiones/') {
+    reflection = newReflection(body);
+    data = reflection;
+  }
+  if (method === 'PATCH') {
+    reflection = { ...reflection, ...body };
+    data = reflection;
+  }
+  // El servidor es quien descuenta el intento.
+  if (path.endsWith('/impulsos/')) {
+    const used = Number(reflection!.intentos_usados) + 1;
+    reflection = { ...reflection, intentos_usados: used };
+    const feedback = {
+      id: 90 + used,
+      reflexion: 5,
+      propuesta_ia: body.propuesta_ia,
+      detalle_ia: { pistas: [] },
+      relato: {},
+      numero_intento: used,
+      fecha: '2026-11-30T12:00:00-03:00',
+    };
+    feedbacks = [...feedbacks, feedback];
+    data = { retroalimentacion: feedback, intentos_usados: used, intentos_maximos: 3 };
+  }
+  return { ok: true, status: method === 'POST' ? 201 : 200, json: async () => data };
+}) as unknown as typeof fetch;
+
+function newReflection(extra: Row = {}): Row {
+  return {
+    id: 5,
+    numero_taller: 1,
+    contexto: '',
+    descripcion: '',
+    actores: '',
+    relevancia: '',
+    respuestas: {},
+    intentos_usados: 0,
+    fecha_actualizacion: '2026-11-30T10:00:00-03:00',
+    ...extra,
+  };
+}
+
+const LONG = 'Texto suficientemente largo para poder pedir un impulso a la inteligencia artificial.';
+
+const attemptsLeft = (left: number) => `Te quedan ${left} de 3 intentos de revisión`;
+
+beforeEach(() => {
+  process.env.VITE_API_URL = 'http://api.test/api';
+  localStorage.clear();
+  setToken('abc');
+  setCurrentUser({ uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana' });
+  reflection = null;
+  feedbacks = [];
+  writes = [];
+});
+
+describe('asistente del taller: intentos de revisión', () => {
+  it('guardar un borrador no cambia el contador', async () => {
+    const user = userEvent.setup();
+    render(<IncidentWizard workshopId="workshop-1" />);
+
+    await user.type(await screen.findByRole('textbox', { name: '¿Qué ocurrió?' }), 'Una clase distinta');
+    expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(await screen.findByText(/Borrador guardado a las/)).toBeInTheDocument();
+    expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
+    expect(screen.getByText(/Intentos de revisión: 0 de 3/)).toBeInTheDocument();
+    expect(writes).toEqual(['POST /reflexiones/']);
+  });
+
+  it('pedir un impulso sí baja el contador', async () => {
+    reflection = newReflection({
+      descripcion: LONG,
+      actores: LONG,
+      relevancia: LONG,
+      respuestas: { 'guiding-4': 'Sentí dudas', 'guiding-5': 'Participar', 'guiding-6': 'Ninguno' },
+    });
+    const user = userEvent.setup();
+    render(<IncidentWizard workshopId="workshop-1" />);
+
+    await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
+    expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
+    await screen.findByText('No se detectaron datos sensibles en el relato.');
+    await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
+
+    // La IA simulada tarda unos segundos en responder.
+    expect(await screen.findByText(attemptsLeft(2), {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(writes).toContain('POST /reflexiones/5/impulsos/');
+  }, 15_000);
+});

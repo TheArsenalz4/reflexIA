@@ -2,28 +2,31 @@
  * Pruebas de la T3 del Lab 9 (CU-08): el servicio guarda la nota de cada
  * intento con el tope del bloque y rechaza los envíos que no corresponden.
  *
- * El almacenamiento por usuario se reemplaza por un Map en memoria y el
- * aviso al panel docente por una función vacía, así las pruebas no
- * necesitan navegador ni Firebase.
+ * El almacenamiento por usuario se reemplaza por un Map en memoria, así las
+ * pruebas no necesitan navegador.
+ *
+ * `jest.mock` se ejecuta antes que los `import` (Jest lo sube al inicio del
+ * archivo). Por eso el Map se llama `mockStorage`: Jest solo permite usar
+ * dentro de esas funciones variables cuyo nombre empieza con "mock".
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { QuizAttempt, SubmitAttemptPayload } from '../models/theoryQuiz';
+import { theoryQuizService, TheoryQuizSubmitError } from './theoryQuizService';
 
-const storage = new Map<string, unknown>();
+const mockStorage = new Map<string, unknown>();
 
-vi.mock('../utils/userStorage', () => ({
-  readUserStorage: (key: string) => (storage.has(key) ? structuredClone(storage.get(key)) : null),
-  writeUserStorage: (key: string, value: unknown) => {
-    storage.set(key, structuredClone(value));
-  },
-}));
-
-vi.mock('./studentProgressService', () => ({
-  studentProgressService: { sync: vi.fn(async () => undefined) },
-}));
-
-const { theoryQuizService, TheoryQuizSubmitError } = await import('./theoryQuizService');
+// Copia por JSON, igual que userStorage al guardar en localStorage (jsdom
+// tampoco trae structuredClone).
+jest.mock('../utils/userStorage', () => {
+  const copy = (value: unknown) => JSON.parse(JSON.stringify(value));
+  return {
+    readUserStorage: (key: string) => (mockStorage.has(key) ? copy(mockStorage.get(key)) : null),
+    writeUserStorage: (key: string, value: unknown) => {
+      mockStorage.set(key, copy(value));
+    },
+  };
+});
 
 const ATTEMPTS_KEY = 'reflexia_theory_attempts';
 const APPROVAL_KEY = 'reflexia_theory_approval';
@@ -52,11 +55,11 @@ async function submitMany(count: number, correct: number) {
 }
 
 function savedAttempts(): QuizAttempt[] {
-  return (storage.get(ATTEMPTS_KEY) as QuizAttempt[] | undefined) ?? [];
+  return (mockStorage.get(ATTEMPTS_KEY) as QuizAttempt[] | undefined) ?? [];
 }
 
 beforeEach(() => {
-  storage.clear();
+  mockStorage.clear();
 });
 
 describe('submitAttempt guarda la nota del intento (T3)', () => {
@@ -138,7 +141,7 @@ describe('submitAttempt rechaza los envíos no permitidos (T3)', () => {
 
 describe('historial guardado antes del Lab 9 (riesgo R4, defecto D-03)', () => {
   it('completa la nota de los intentos que no la tienen', async () => {
-    storage.set(ATTEMPTS_KEY, [
+    mockStorage.set(ATTEMPTS_KEY, [
       { attemptNumber: 1, score: 6, totalQuestions: 10, status: 'completed', questions: [], answers: [] },
     ]);
 
@@ -147,7 +150,7 @@ describe('historial guardado antes del Lab 9 (riesgo R4, defecto D-03)', () => {
   });
 
   it('corrige un número de intento fuera de rango en vez de fallar', async () => {
-    storage.set(ATTEMPTS_KEY, [
+    mockStorage.set(ATTEMPTS_KEY, [
       { attemptNumber: 12, score: 5, totalQuestions: 10, status: 'completed', questions: [], answers: [] },
     ]);
 
@@ -156,10 +159,10 @@ describe('historial guardado antes del Lab 9 (riesgo R4, defecto D-03)', () => {
   });
 
   it('con 3 intentos de las reglas anteriores le quedan 6 y no queda bloqueado', async () => {
-    storage.set(ATTEMPTS_KEY, [5, 5, 5].map((score, index) => ({
+    mockStorage.set(ATTEMPTS_KEY, [5, 5, 5].map((score, index) => ({
       attemptNumber: index + 1, score, totalQuestions: 10, status: 'completed', questions: [], answers: [],
     })));
-    storage.set(APPROVAL_KEY, {
+    mockStorage.set(APPROVAL_KEY, {
       isApproved: false,
       result: { attemptsUsed: 3, maxAttempts: 3, hasAttemptsRemaining: false },
       approvedAt: null,
@@ -170,10 +173,10 @@ describe('historial guardado antes del Lab 9 (riesgo R4, defecto D-03)', () => {
   });
 
   it('quien aprobó con las reglas anteriores (7 de 10) sigue aprobado', async () => {
-    storage.set(ATTEMPTS_KEY, [
+    mockStorage.set(ATTEMPTS_KEY, [
       { attemptNumber: 1, score: 7, totalQuestions: 10, status: 'completed', questions: [], answers: [] },
     ]);
-    storage.set(APPROVAL_KEY, { isApproved: true, result: null, approvedAt: '2026-10-01T12:00:00.000Z' });
+    mockStorage.set(APPROVAL_KEY, { isApproved: true, result: null, approvedAt: '2026-10-01T12:00:00.000Z' });
 
     const approval = await theoryQuizService.getApprovalStatus();
     expect(approval.isApproved).toBe(true);

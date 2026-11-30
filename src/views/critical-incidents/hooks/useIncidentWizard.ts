@@ -28,10 +28,8 @@ import {
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
-import { WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
+import { extraAnswerKey, WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
 import { workshopStructureService } from '../../../services/workshopStructureService';
-import { innovationService } from '../../innovations/services/innovationService';
-import type { WorkshopWorkResponse } from '../../innovations/models/innovation';
 
 // ─────────────────────────────────────────────
 // Tipos del hook
@@ -166,7 +164,7 @@ function buildConfiguredSteps(
     // revisión de datos sensibles igual que las preguntas orientadoras.
     const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
       ...extra,
-      id: `guiding-${INCIDENT_STEPS.length + index}`,
+      id: extraAnswerKey(index),
       placeholder: extra.placeholder ?? 'Desarrolla tu respuesta sin incluir nombres reales.',
       order: narrative.length + index + 1,
     }));
@@ -539,67 +537,20 @@ export function useIncidentWizard(
       actors: snapshot.values.actors ?? '',
       relevance: snapshot.values.relevance ?? '',
     };
-    let responses: WorkshopWorkResponse[];
-
-    if (configuration.evaluationType === 'multiple-choice') {
-      responses = configuration.formSchema.questions.map((question) => {
-        const answer = snapshot.answers[`choice-${question.id}`] ?? '';
-        return {
-          prompt: question.prompt,
-          response:
-            question.type === 'multiple-choice'
-              ? question.options[Number(answer)] ?? ''
-              : answer,
-          type: question.type,
-        };
-      });
-    } else if (WORKSHOP_FORMS[configuration.workshopId]) {
-      // Formulario propio: se envía cada pregunta con su respuesta.
-      responses = buildConfiguredSteps(configuration).map((step) => ({
-        prompt: step.title,
-        response:
-          step.id in content
-            ? content[step.id as keyof typeof content]
-            : snapshot.answers[step.id] ?? '',
-        type: 'open-ended' as const,
-      }));
-    } else {
-      responses = [
-        ...([
-          { field: 'context', label: 'Contexto' },
-          { field: 'description', label: 'Descripción del incidente' },
-          { field: 'actors', label: 'Actores e influencia' },
-          { field: 'relevance', label: 'Relevancia pedagógica' },
-        ] as const).map(({ field, label }, index) => ({
-          prompt: configuration.formSchema.guidingQuestions[index]?.trim() || label,
-          response: content[field],
-          type: 'open-ended' as const,
-        })),
-        ...configuration.formSchema.guidingQuestions.slice(INCIDENT_STEPS.length).map((prompt, index) => ({
-          prompt,
-          response: snapshot.answers[`guiding-${index + INCIDENT_STEPS.length}`] ?? '',
-          type: 'open-ended' as const,
-        })),
-      ];
-    }
-
     setSubmissionStatus('sending');
     setSubmissionError(null);
     try {
-      if (snapshot.isDirty) {
-        const draft = await criticalIncidentService.saveDraft({
-          workshopId,
-          ...content,
-          answers: snapshot.answers,
-          currentStep: snapshot.currentStepId,
-        }, false);
-        setSavedAt(draft.savedAt);
-        setHasDraft(true);
-        if (editVersionRef.current === versionAtStart) setIsDirty(false);
-        setSaveStatus('saved');
-      }
-      await innovationService.submitWork(configuration.workshopId, content, responses);
+      const draft = await criticalIncidentService.submitWork({
+        workshopId,
+        ...content,
+        answers: snapshot.answers,
+        currentStep: snapshot.currentStepId,
+      });
+      setSavedAt(draft.savedAt);
+      setHasDraft(true);
+      setSaveStatus('saved');
       if (editVersionRef.current === versionAtStart) {
+        setIsDirty(false);
         setSubmissionStatus('sent');
         onDraftChangeRef.current?.();
       } else {

@@ -2,8 +2,8 @@
  * @module views/admin-whitelist/hooks/useWhitelist
  *
  * Estado y acciones de la whitelist para HU-01 / RF-01: carga de la
- * lista, filtros de búsqueda, altas, cargas masivas, revocación y
- * restablecimiento de accesos.
+ * lista, filtros de búsqueda, altas, cargas masivas, revocación,
+ * restablecimiento y eliminación definitiva de accesos.
  *
  * Las acciones actualizan la lista local con la respuesta del servicio,
  * sin volver a mostrar la carga, y dejan un aviso (`notice`) que se
@@ -21,6 +21,8 @@ import type {
   BulkImportPayload,
   BulkImportResult,
 } from '../../../models/whitelist';
+import { useAuth } from '../../../hooks/useAuth';
+import { ApiError } from '../../../services/apiClient';
 import { whitelistService, WhitelistError } from '../../../services/whitelistService';
 import { normalizeEmail } from '../../../utils/institutionalEmail';
 
@@ -72,12 +74,14 @@ export interface UseWhitelistReturn {
   clearFilters: () => void;
   hasActiveFilters: boolean;
 
-  /** Si la entrada tiene una revocación o restablecimiento en curso. */
+  /** Si la entrada tiene una revocación, restablecimiento o eliminación en curso. */
   isPending: (id: string) => boolean;
   addEntry: (payload: AddEntryPayload) => Promise<ActionResult>;
   importEntries: (payload: BulkImportPayload) => Promise<ActionResult>;
   revokeAccess: (entry: WhitelistEntry) => Promise<void>;
   restoreAccess: (entry: WhitelistEntry) => Promise<void>;
+  /** Elimina definitivamente el correo y todo lo que el estudiante guardó (CAM-24). */
+  deleteEntry: (entry: WhitelistEntry) => Promise<void>;
 
   notice: WhitelistNotice | null;
   dismissNotice: () => void;
@@ -97,8 +101,15 @@ const NOTICE_DURATION_MS = 6000;
 const GENERIC_ERROR =
   'No se pudo completar la acción. Verifica tu conexión e intenta nuevamente.';
 
-/** Traduce un error del servicio a un mensaje que explica cómo corregirlo. */
+/**
+ * Traduce un error a un mensaje que explica cómo corregirlo. Los mensajes de
+ * la API ya vienen en español; se prefiere el del campo, que es más preciso.
+ */
 function toMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 0 && error.code === 'sin_conexion') return GENERIC_ERROR;
+    return Object.values(error.fields)[0]?.[0] ?? error.message;
+  }
   if (!(error instanceof WhitelistError)) return GENERIC_ERROR;
 
   switch (error.code) {
@@ -152,11 +163,13 @@ function upsert(entries: WhitelistEntry[], updated: WhitelistEntry): WhitelistEn
 
 /** Hook con toda la lógica de la pantalla de whitelist (la vista solo la muestra). */
 export function useWhitelist(): UseWhitelistReturn {
+  // Correo de quien administra, para no dejarlo eliminar su propia cuenta.
+  const { user } = useAuth();
   const [entries, setEntries] = useState<WhitelistEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<WhitelistFilters>(EMPTY_FILTERS);
-  // Ids de los correos que tienen una revocación o restablecimiento en curso.
+  // Ids de los correos que tienen una revocación, restablecimiento o eliminación en curso.
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<WhitelistNotice | null>(null);
 
@@ -294,16 +307,21 @@ export function useWhitelist(): UseWhitelistReturn {
     [showNotice],
   );
 
-  /** Carga masiva: después recarga la lista en silencio para mostrar los cambios. */
+  /**
+   * Carga masiva: después recarga la lista en silencio para mostrar los
+   * cambios. También recarga si falla, porque los correos enviados antes
+   * del error ya quedaron guardados.
+   */
   const importEntries = useCallback(
     async (payload: BulkImportPayload): Promise<ActionResult> => {
       try {
         const result = await whitelistService.importEntries(payload);
         showNotice('success', describeImport(result));
-        await load(true);
         return { ok: true };
       } catch (err) {
         return { ok: false, message: toMessage(err) };
+      } finally {
+        await load(true);
       }
     },
     [load, showNotice],
@@ -343,6 +361,32 @@ export function useWhitelist(): UseWhitelistReturn {
     [changeAccess],
   );
 
+  /** Elimina definitivamente un correo y lo quita de la lista. */
+  const deleteEntry = useCallback(
+    async (entry: WhitelistEntry) => {
+      if (user && normalizeEmail(user.email) === entry.email) {
+        showNotice('error', 'No puedes eliminar tu propia cuenta. Pídeselo a otro administrador.');
+        return;
+      }
+
+      setPending(entry.id, true);
+      try {
+        await whitelistService.deleteEntry(entry.id);
+        setEntries((current) => current.filter((e) => e.id !== entry.id));
+        showNotice('success', `Se eliminó definitivamente ${entry.email} y toda su información.`);
+      } catch (err) {
+        // Si otro administrador ya lo había eliminado, también se quita de la lista.
+        if (err instanceof WhitelistError && err.code === 'not-found') {
+          setEntries((current) => current.filter((e) => e.id !== entry.id));
+        }
+        showNotice('error', toMessage(err));
+      } finally {
+        setPending(entry.id, false);
+      }
+    },
+    [user, setPending, showNotice],
+  );
+
   return {
     entries,
     filteredEntries,
@@ -361,6 +405,7 @@ export function useWhitelist(): UseWhitelistReturn {
     importEntries,
     revokeAccess,
     restoreAccess,
+    deleteEntry,
     notice,
     dismissNotice,
   };

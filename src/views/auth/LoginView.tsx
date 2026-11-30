@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, CircleAlert, LockKeyhole, ShieldCheck } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, CircleAlert, Clock, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import Button from '../../components/Button'
 import { useAuth } from '../../hooks/useAuth'
@@ -13,10 +13,13 @@ import { INSTITUTIONAL_DOMAIN, type WhitelistRole } from '../../models/whitelist
    Formulario único de inicio de sesión para los tres
    roles. Flujo:
      1. El usuario escribe correo @ucen.cl y contraseña.
-     2. signIn() (de AuthContext) valida con Firebase y
-        con la whitelist, y devuelve el rol.
-     3. Se redirige al panel de ese rol.
+     2. signIn() (de AuthContext) valida con la API de Django
+        y con la whitelist, y devuelve el rol.
+     3. Se redirige al panel de ese rol o, si la persona
+        venía de una página de ese panel (por ejemplo,
+        porque su sesión venció), de vuelta a esa página.
    Si ya hay una sesión abierta, redirige de inmediato.
+   Si la sesión venció, muestra el aviso (sessionNotice).
 
    No pide RUT (Ley 21.719, AI_GUIDELINES §8).
    ------------------------------------------------ */
@@ -41,14 +44,27 @@ function getRoleRedirect(role: WhitelistRole | null): string {
   }
 }
 
+/**
+ * A dónde ir después de entrar: la página de la que venía (la guarda
+ * `RequireAuth` en `state.from`), si es del panel de su rol; si no, el inicio
+ * del panel. Así nadie llega a un panel ajeno con el enlace anterior.
+ */
+function getPostLoginPath(role: WhitelistRole | null, from: unknown): string {
+  const home = getRoleRedirect(role)
+  if (typeof from === 'string' && (from === home || from.startsWith(`${home}/`))) return from
+  return home
+}
+
 export default function LoginView() {
-  const { signIn, status, role, retryAuthorization } = useAuth()
+  const { signIn, status, role, sessionNotice, retryAuthorization } = useAuth()
   const navigate = useNavigate()
+  // Página de la que venía (la guarda RequireAuth al mandar al login).
+  const from = (useLocation().state as { from?: unknown } | null)?.from
   // Campos "controlados": React guarda lo que el usuario escribe en el estado.
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // true mientras se espera la respuesta de Firebase (el botón muestra carga).
+  // true mientras se espera la respuesta del servidor (el botón muestra carga).
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Validación en tiempo real: alerta cuando el usuario ha escrito y aún no termina en @ucen.cl.
@@ -58,7 +74,7 @@ export default function LoginView() {
 
   // Si ya hay sesión, no tiene sentido mostrar el login: se va al panel del rol.
   if (status === 'authenticated') {
-    return <Navigate to={getRoleRedirect(role)} replace />
+    return <Navigate to={getPostLoginPath(role, from)} replace />
   }
 
   /** Envía el formulario: inicia sesión y redirige, o muestra el error correspondiente. */
@@ -74,7 +90,7 @@ export default function LoginView() {
 
     try {
       const userRole = await signIn(email, password)
-      navigate(getRoleRedirect(userRole), { replace: true })
+      navigate(getPostLoginPath(userRole, from), { replace: true })
     } catch (cause) {
       // Los errores inesperados (no del servicio) se registran en la consola.
       if (!(cause instanceof StudentAuthError)) {
@@ -82,10 +98,18 @@ export default function LoginView() {
       }
 
       // Se traduce el código del error a un mensaje que explica cómo corregirlo (regla R10).
-      if (cause instanceof StudentAuthError && cause.code === 'invalid-email') {
+      // El servidor cuenta también los correos que no existen: decir cuántos
+      // intentos quedan no revela cuáles están registrados.
+      const code = cause instanceof StudentAuthError ? cause.code : null
+      const detail = cause instanceof StudentAuthError ? cause.detail : undefined
+      if (code === 'invalid-email') {
         setError(`Ingresa un correo institucional válido que termine en ${INSTITUTIONAL_DOMAIN}.`)
-      } else if (cause instanceof StudentAuthError && cause.code === 'unavailable') {
+      } else if (code === 'unavailable') {
         setError('No pudimos validar tu acceso. Revisa tu conexión e inténtalo nuevamente.')
+      } else if (code === 'locked') {
+        setError(detail ?? 'Demasiados intentos fallidos: tu cuenta está bloqueada por unos minutos. Vuelve a intentarlo más tarde.')
+      } else if (code === 'invalid-credentials' && detail) {
+        setError(detail)
       } else {
         setError(GENERIC_CREDENTIAL_ERROR)
       }
@@ -126,6 +150,17 @@ export default function LoginView() {
             Ingresa con tu correo institucional y la contraseña de tu cuenta.
             El sistema te redirigirá a tu panel correspondiente (estudiante, docente o administrador).
           </p>
+
+          {/* La sesión anterior venció: se explica por qué hay que volver a entrar. */}
+          {sessionNotice && (
+            <p
+              role="status"
+              className="mt-5 flex items-start gap-2 rounded-lg border border-secondary/30 bg-secondary/5 p-3 text-base text-texto"
+            >
+              <Clock size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+              {sessionNotice}
+            </p>
+          )}
 
           <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
             <div>
@@ -206,12 +241,12 @@ export default function LoginView() {
           <div className="mt-6 flex items-start gap-3 rounded-xl bg-bg p-4">
             <ShieldCheck size={20} className="mt-0.5 shrink-0 text-accent-ia" aria-hidden="true" />
             <p className="text-sm leading-relaxed text-texto/70">
-              El acceso se valida con Firebase y la lista institucional
-              autorizada. No solicitamos RUT ni otros identificadores sensibles.
+              El acceso se valida con tu cuenta institucional y la lista de correos
+              autorizados. No solicitamos RUT ni otros identificadores sensibles.
             </p>
           </div>
 
-          {/* Si Firebase no responde, se ofrece reintentar la verificación. */}
+          {/* Si la API no responde, se ofrece reintentar la verificación. */}
           {status === 'error' && (
             <div className="mt-4 space-y-3">
               <p role="status" className="text-sm text-texto/70">

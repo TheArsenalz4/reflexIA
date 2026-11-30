@@ -21,6 +21,8 @@ interface IncidentStepFormProps {
   onChange: (text: string) => void
   /** Mensaje de error (null si no hay error). */
   error: string | null
+  /** true para mostrar la respuesta sin permitir cambios. */
+  readOnly?: boolean
 }
 
 export default function IncidentStepForm({
@@ -29,6 +31,7 @@ export default function IncidentStepForm({
   value,
   onChange,
   error,
+  readOnly = false,
 }: IncidentStepFormProps) {
   const fieldId = `incident-${step.id}`
   const titleId = `${fieldId}-title`
@@ -61,6 +64,7 @@ export default function IncidentStepForm({
           aria-labelledby={titleId}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          readOnly={readOnly}
           placeholder={step.placeholder}
           rows={10}
           required

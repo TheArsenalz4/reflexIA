@@ -1,167 +1,67 @@
-# HU-08: Inicio de sesión institucional multi-rol con Firebase
+# HU-08: Inicio de sesión institucional multi-rol
 
 ## Historia de usuario
 
 **Como** usuario de la plataforma ReflexIA (estudiante, profesor guía o administrador),  
 **quiero** iniciar sesión de forma segura con mi correo institucional `@ucen.cl` y contraseña,  
-**para** acceder al espacio correspondiente a mi rol, gestionar mis actividades formativas o administrativas y resguardar la privacidad de los datos personales, sin emplear identificadores sensibles como el RUT.
+**para** acceder al espacio correspondiente a mi rol y resguardar la privacidad de los datos personales, sin emplear identificadores sensibles como el RUT.
 
 ---
 
 ## Criterios de aceptación
 
-1. **Formulario unificado:** Solicita correo institucional `@ucen.cl` y contraseña.
-2. **Validación en dos etapas:**
-   - **Autenticación (Firebase Auth):** Valida la identidad y contraseña del usuario.
-   - **Autorización (Cloud Firestore):** Verifica que el correo figure en la colección `whitelist` con estado `active` y determina su rol asignado (`student`, `teacher` o `admin`).
-3. **Redirección por perfil:**
-   - Rol `student` → Redirige a `/estudiante` (progreso reflexivo y talleres).
-   - Rol `teacher` → Redirige a `/docente` (panel de plazos e intentos).
-   - Rol `admin` → Redirige a `/admin/whitelist` (gestión de la whitelist).
-4. **Protección de rutas (`RequireStudent` / `RequireAuth`):**
-   - Cada ruta está protegida según `allowedRoles`.
-   - Si un usuario autenticado intenta entrar a un área que no le corresponde (por ejemplo, un estudiante entrando a `/admin`), el sistema lo redirige limpiamente a la página de inicio de su respectivo rol.
-   - Si no hay sesión autenticada, redirige a `/iniciar-sesion`.
-5. **Observabilidad en tiempo real:** La autorización se monitorea en vivo mediante un listener de Firestore (`watchAccess`). Si un administrador revoca el acceso de un usuario, su sesión activa se cierra de manera inmediata.
-6. **Privacidad estricta:** No se solicita, procesa ni almacena RUT ni datos sensibles ajenos a la actividad pedagógica (RNF-01 / RNF-02).
-7. **Cierre de sesión seguro:** Cada layout (Estudiante, Docente, Admin) incluye botón **Salir** y muestra el correo del usuario activo en la cabecera.
+1. **Formulario unificado:** solicita correo institucional `@ucen.cl` y contraseña.
+2. **Validación en dos etapas, en la API de Django:**
+   - **Autenticación:** `POST /api/auth/token/` valida la contraseña y entrega un token.
+   - **Autorización:** `GET /api/auth/yo/` comprueba que el correo esté activo en la whitelist y devuelve su rol (`student`, `teacher` o `admin`).
+3. **Redirección por perfil:** `student` → `/estudiante`; `teacher` → `/docente`; `admin` → `/admin/whitelist`.
+4. **Protección de rutas (`RequireStudent` / `RequireAuth`):** sin sesión redirige a `/iniciar-sesion`, recordando la página; con un rol ajeno, al inicio de su propio rol. Después de entrar, se vuelve a esa página si es del panel del rol.
+5. **Revocación:** la sesión abierta vuelve a consultar la API cada minuto y al volver a la pestaña. La API además rechaza de inmediato cada petición de un correo revocado. Un corte de conexión en esa revisión no cierra la sesión.
+6. **Sesión vencida:** el token dura `TOKEN_HORAS` (2 horas) desde que se inicia sesión. Cuando la API responde `401` con `sesion_vencida` (en la revisión periódica o en cualquier petición), la sesión se cierra, la guarda manda al login y este muestra "Tu sesión venció. Vuelve a iniciar sesión para continuar donde estabas".
+7. **Contraseñas incorrectas:** el login muestra el mensaje del servidor con los intentos que quedan. Tras 5 fallos, la API responde `429` (`cuenta_bloqueada`) y el login dice cuántos minutos faltan, en vez de un problema de conexión. Como el servidor cuenta también los correos que no existen, esto no revela cuáles están registrados.
+8. **Privacidad:** no se solicita ni almacena RUT.
+9. **Cierre de sesión:** cada layout incluye el botón **Salir** y muestra el correo del usuario. Cerrar sesión avisa al servidor (`POST /auth/salir/`).
 
 ---
 
-## Recorrido de autenticación y autorización
+## Archivos involucrados
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Usuario
-    participant LoginView as LoginView (/iniciar-sesion)
-    participant AuthContext as AuthContext / authService
-    participant FirebaseAuth as Firebase Authentication
-    participant Firestore as Cloud Firestore (whitelist)
-    participant AppRouter as Router / RequireStudent
-
-    Usuario->>LoginView: Ingresa email@ucen.cl y contraseña
-    LoginView->>AuthContext: signInUser(email, password)
-    AuthContext->>FirebaseAuth: signInWithEmailAndPassword
-    FirebaseAuth-->>AuthContext: Credenciales válidas (UID)
-    AuthContext->>Firestore: Consultar whitelist/{email}
-    alt Documento no existe o status == 'revoked'
-        Firestore-->>AuthContext: Acceso denegado
-        AuthContext->>FirebaseAuth: Cerrar sesión preventiva
-        AuthContext-->>LoginView: Error de autorización
-        LoginView-->>Usuario: "No encontramos este correo en la lista autorizada o su acceso ha sido revocado."
-    else Documento activo con rol asignado
-        Firestore-->>AuthContext: { status: 'active', role: 'student' | 'teacher' | 'admin' }
-        AuthContext-->>LoginView: { allowed: true, role }
-        LoginView->>AppRouter: Redirección dinámica según rol
-        AppRouter-->>Usuario: Visualiza /estudiante, /docente o /admin
-    end
-```
+- `src/services/apiClient.ts`: puerta de entrada a la API (token y formato de errores). Un `401` cierra la sesión e indica si fue porque venció. Pruebas en `apiClient.test.ts`.
+- `src/services/session.ts`: token (en `localStorage`), usuario en memoria y aviso de cierre con su motivo (`expired` o `closed`).
+- `src/services/authService.ts`: inicio, restauración y cierre de sesión (este último borra la sesión local y avisa al servidor con `POST /auth/salir/`). Pruebas en `authService.test.ts`.
+- `src/context/AuthContext.tsx` y `src/hooks/useAuth.ts`: estado de la sesión para toda la app, incluido el aviso de sesión vencida (`sessionNotice`). Pruebas en `AuthContext.test.tsx`.
+- `src/components/RequireStudent.tsx`: guarda de rutas.
+- `src/views/auth/LoginView.tsx`: formulario. Pruebas en `LoginView.test.tsx`.
+- `src/utils/userStorage.ts`: separa los datos locales por usuario (hoy, por correo).
+- `.env`: `VITE_API_URL` con la dirección de la API. Es obligatoria: si falta, `apiClient` responde con un error que explica cómo definirla.
 
 ---
 
-## Arquitectura y archivos involucrados
+## Cómo levantarlo
 
-- **`src/services/firebase.ts`**: Inicializa la aplicación Firebase (Auth y Firestore). Cuenta con valores de respaldo (*fallbacks*) de configuración pública del cliente, lo que garantiza que cualquier integrante del equipo pueda clonar el repositorio y ejecutar el entorno de desarrollo (`npm run dev`) sin necesidad de configurar un archivo `.env` manual para Firebase.
-- **`src/services/authService.ts`**: Administra los métodos de inicio de sesión (`signInWithEmailAndPassword`) y cierre de sesión (`signOut`), traduciendo errores de Firebase a mensajes amigables y resolviendo el rol del usuario desde la whitelist.
-- **`src/services/whitelistService.ts`**: Gestiona las operaciones de verificación individual (`checkAccess`), escucha en tiempo real (`watchAccess`), consultas, altas y revocaciones contra la colección `whitelist` de Firestore.
-- **`src/context/AuthContext.tsx` y `src/hooks/useAuth.ts`**: Proveen el estado de autenticación (`status`, `user`, `role`, `error`) a toda la aplicación React.
-- **`src/components/RequireStudent.tsx` (alias `RequireAuth`)**: Guarda de rutas que valida que el usuario esté autenticado y que su rol pertenezca a `allowedRoles`.
-- **`src/views/auth/LoginView.tsx`**: Formulario institucional accesible, con validación de dominio institucional y redirección por rol.
-- **`src/utils/userStorage.ts`**: Aísla el almacenamiento local de borradores e intentos de talleres por el `uid` del usuario de Firebase, previniendo colisiones entre cuentas distintas en el mismo navegador y protegiendo la lectura ante recargas de página (F5).
-- **`firestore.rules`**: Reglas de seguridad que rigen la lectura y escritura en la base de datos Firestore.
+1. Levanta el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` con `python manage.py migrate` y `python manage.py runserver`.
+2. En el `.env` del frontend define `VITE_API_URL=http://localhost:8000/api` (ver `.env.example`).
+3. Levanta el frontend con `npm run dev` y ábrelo en `http://localhost:5173`. Usa `localhost` y no `127.0.0.1`: es el origen que el backend autoriza por CORS.
 
----
+## Alta de usuarios
 
-## Configuración de Firebase y Variables de Entorno
+No hay registro público. En `/admin/` de Django:
 
-El cliente web de Firebase está preconfigurado para el entorno del proyecto. No obstante, si se desea conectar a un proyecto propio o sobreescribir los valores por variables de entorno:
+1. **Usuarios autorizados:** agrega el correo `@ucen.cl` con su rol (o, con un administrador, desde `/admin/whitelist` de la app). El backend crea su cuenta de Django sin contraseña.
+2. **Usuarios:** abre esa cuenta y ponle una contraseña. Entrégala por un canal seguro y no la guardes en el repositorio.
 
-1. Habilita **Authentication → Email/Password** en Firebase Console.
-2. Crea la base de datos **Cloud Firestore**.
-3. (Opcional) Copia `.env.example` a `.env` y define las variables:
-
-```dotenv
-VITE_FIREBASE_API_KEY=tu_api_key
-VITE_FIREBASE_AUTH_DOMAIN=tu_auth_domain
-VITE_FIREBASE_PROJECT_ID=tu_project_id
-VITE_FIREBASE_STORAGE_BUCKET=tu_storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=tu_sender_id
-VITE_FIREBASE_APP_ID=tu_app_id
-```
-
-> **Nota:** La única clave privada que requiere confidencialidad absoluta es `VITE_OPENROUTER_API_KEY` (usada en HU-05 para IA). Las credenciales de Firebase Client SDK son identificadores públicos de cliente web protegidos mediante las **Reglas de Seguridad de Firestore**.
+Un superusuario que no esté en la whitelist no puede entrar a la aplicación, porque no tiene rol.
 
 ---
 
-## Reglas de Seguridad en Cloud Firestore (`firestore.rules`)
+## Migración desde Firebase
 
-Publica el contenido de [`firestore.rules`](../../firestore.rules) desde **Firestore Database → Rules** en Firebase Console, o despliega con Firebase CLI:
+Terminada: el proyecto ya no usa Firebase ni Cloud Firestore. Quedan
+pendientes en el backend la estructura configurable de talleres (oculta) y la
+publicación de trabajos en la biblioteca de innovaciones, ambas en B-9.
 
-```bash
-firebase deploy --only firestore:rules
-```
+## Pendientes
 
-### Lógica de permisos de las reglas:
-- **Lectura individual:** Cualquier usuario autenticado puede leer únicamente su propio documento en la whitelist (`request.auth.token.email.lower() == email`), lo que permite que estudiantes y docentes verifiquen su rol y estado de autorización activa.
-- **Administración completa:** Solo usuarios administradores pueden listar, crear, modificar o revocar documentos en la colección `whitelist`. Se reconoce como administrador a:
-  - Cuentas con el custom claim `admin: true`.
-  - El correo institucional autorizado `admin@ucen.cl`.
-  - Cuentas cuyo documento de whitelist tenga `role == 'admin' && status == 'active'`.
-
----
-
-## Alta y habilitación de usuarios por rol
-
-Debido a que no existe registro público por motivos de seguridad institucional, para dar de alta a un usuario se deben realizar dos pasos en Firebase Console:
-
-### 1. Crear credenciales en Firebase Authentication
-En **Authentication → Users → Add user**:
-- **Email:** correo institucional `@ucen.cl` (ej: `alumno@ucen.cl`, `docente@ucen.cl`, `admin@ucen.cl`).
-- **Password:** contraseña única y aleatoria, definida según la política vigente del proyecto Firebase. Entrégala al titular por un canal seguro; no la guardes en el repositorio.
-
-Los correos de ejemplo y el procedimiento para preparar los tres registros base
-están en [`whitelist.md`](../configuracion/whitelist.md). Son una plantilla de configuración:
-no crean usuarios en Firebase y deben reemplazarse si no son cuentas
-institucionales controladas y autorizadas.
-
-### 2. Registrar autorización en Cloud Firestore
-En **Firestore Database → colección `whitelist`**:
-- **ID del documento:** Correo en minúsculas (ej: `alumno@ucen.cl`).
-- **Campos:**
-
-```json
-{
-  "email": "alumno@ucen.cl",
-  "role": "student",
-  "status": "active",
-  "addedAt": "2026-10-05T12:00:00.000Z",
-  "revokedAt": null
-}
-```
-
-> **Valores posibles para el campo `role`:**
-> - `"student"`: Acceso exclusivo a `/estudiante` (Marco teórico y talleres).
-> - `"teacher"`: Acceso exclusivo a `/docente` (Plazos e intentos).
-> - `"admin"`: Acceso a `/admin/whitelist` (Gestión autónoma de la whitelist).
-
----
-
-## Comprobación y Verificación Local
-
-```bash
-# Comprobación estricta de tipos TypeScript
-npm run lint
-
-# Compilación de producción
-npm run build
-
-# Servidor de desarrollo
-npm run dev
-```
-
-Una vez creadas las cuentas en Firebase Authentication y sus documentos activos
-en Firestore, el flujo puede probarse con los correos de ejemplo:
-- `alumno@ucen.cl` → ingresa a `/estudiante`
-- `docente@ucen.cl` → ingresa a `/docente`
-- `admin@ucen.cl` → ingresa a `/admin/whitelist`
+- Activación de cuenta por correo y creación de contraseña (CAM-05).
+- Producción: servir la API en el mismo dominio o habilitar CORS en el backend y definir `VITE_API_URL`.
+- Los borradores e intentos guardados en el navegador antes del cambio de login ya no se muestran.

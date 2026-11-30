@@ -58,7 +58,7 @@ ReflexIA es una plataforma web independiente que guía el ciclo reflexivo del es
 
 ## 5. Sistema de referencia
 
-Esta especificación describe **el sistema tal como está implementado en el repositorio**: aplicación React + TypeScript con Firebase Authentication y Cloud Firestore, persistencia local por usuario para borradores e intentos, y una IA de impulsos simulada. Las diferencias con la línea base se listan como brechas en el documento 06.
+Esta especificación describe **el sistema tal como está implementado en el repositorio**: aplicación React + TypeScript conectada a la API propia en Django REST con MySQL (repositorio `reflexIA_BackEnd`), persistencia local por usuario para borradores e intentos, y una IA de impulsos simulada. El inicio de sesión ya usa la API; los datos que aún están en Cloud Firestore se migran a ella durante la EVA3 (DEC-16). Las diferencias con la línea base se listan como brechas en el documento 06.
 
 ## 6. Restricciones del proyecto
 

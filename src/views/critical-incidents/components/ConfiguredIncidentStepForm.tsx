@@ -13,6 +13,8 @@ interface ConfiguredIncidentStepFormProps {
   value: string;
   onChange: (value: string) => void;
   error: string | null;
+  /** true para mostrar la respuesta sin permitir cambios. */
+  readOnly?: boolean;
 }
 
 export default function ConfiguredIncidentStepForm({
@@ -23,6 +25,7 @@ export default function ConfiguredIncidentStepForm({
   value,
   onChange,
   error,
+  readOnly = false,
 }: ConfiguredIncidentStepFormProps) {
   if (evaluationType === 'multiple-choice') {
     const questionId = step.id.startsWith('choice-') ? step.id.slice('choice-'.length) : '';
@@ -44,6 +47,7 @@ export default function ConfiguredIncidentStepForm({
           value={value}
           onChange={onChange}
           error={error}
+          readOnly={readOnly}
         />
       );
     }
@@ -69,6 +73,7 @@ export default function ConfiguredIncidentStepForm({
                   name={`student-answer-${question.id}`}
                   value={index}
                   checked={value === String(index)}
+                  disabled={readOnly}
                   onChange={() => onChange(String(index))}
                   className="h-5 w-5 shrink-0 text-primary focus:ring-primary"
                 />
@@ -88,6 +93,7 @@ export default function ConfiguredIncidentStepForm({
       value={value}
       onChange={onChange}
       error={error}
+      readOnly={readOnly}
     />
   );
 }

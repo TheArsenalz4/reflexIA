@@ -58,6 +58,29 @@ src/
 
 ---
 
+## Conexión con la API (F-6)
+
+Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borradores e impulsos.
+
+| Dato | Dónde queda |
+|---|---|
+| Los cuatro textos | `GET/POST /reflexiones/` y `PATCH /reflexiones/<id>/` |
+| Impulsos y su historial | `POST /reflexiones/<id>/impulsos/` y `GET /retroalimentaciones/` |
+| Intentos usados y máximo | `intentos_usados` de la reflexión e `intentos_maximos` de `/talleres/` |
+| Respuestas de las preguntas del taller (`answers`) | `respuestas` en `/reflexiones/` (B-10) |
+| Paso actual | `localStorage` (el backend no lo guarda) |
+| Resultado del taller | `/evaluaciones/`; el siguiente se abre solo con 7,0 (F-7) |
+
+- **Descartar** un borrador vacía los textos: el estudiante no puede eliminar reflexiones.
+- **Plantilla:** el estudiante recibe siempre la plantilla por defecto; la configuración docente llega con B-9.
+- Los borradores antiguos guardados en el navegador no se migran.
+- **Servidor sin la migración de B-10:** las respuestas se conservan en el
+  navegador y el trabajo no se envía incompleto.
+- **Enviar el trabajo** guarda lo escrito y pasa la reflexión a `submitted`; ya no
+  usa Firestore. La publicación en la biblioteca de innovaciones está pendiente
+  (B-9).
+- **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
+
 ## Marco teórico por taller (30-11-2026)
 
 Reemplaza lo que más abajo dice sobre las referencias por paso. El panel lateral

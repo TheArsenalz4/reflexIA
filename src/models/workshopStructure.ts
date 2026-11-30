@@ -83,7 +83,7 @@ export interface WorkshopFormSchema {
 
 export interface WorkshopStructureConfiguration {
   workshopId: WorkshopId;
-  /** Firestore students must never receive the private answer key. */
+  /** El estudiante nunca debe recibir la pauta privada de respuestas. */
   answerKeyPrivate: true;
   sections: WorkshopSectionSetting[];
   evaluationType: WorkshopEvaluationType;

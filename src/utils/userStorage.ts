@@ -5,7 +5,7 @@
  *
  * Problema que resuelve: si dos personas usan el mismo navegador, no deben
  * ver los borradores ni los intentos de la otra. Para eso, cada clave se
- * guarda junto al UID de Firebase del usuario con sesión abierta:
+ * guarda junto al identificador del usuario con sesión abierta (hoy, su correo):
  *
  *   "reflexia_incident_drafts"  →  "reflexia_incident_drafts:<uid>"
  *
@@ -14,7 +14,7 @@
  * JSON dañado o sin sesión) sin romper la app.
  */
 
-import { firebaseAuth } from '../services/firebase'
+import { getCurrentUser } from '../services/session'
 
 /**
  * Devuelve la clave completa para el usuario actual, o null si no hay sesión.
@@ -22,8 +22,7 @@ import { firebaseAuth } from '../services/firebase'
  * @param key - Clave base (por ejemplo, "reflexia_theory_attempts").
  */
 export function getUserStorageKey(key: string): string | null {
-  // El "?." evita un error si Firebase no está configurado o no hay usuario.
-  const uid = firebaseAuth?.currentUser?.uid
+  const uid = getCurrentUser()?.uid
   if (!uid) {
     return null
   }

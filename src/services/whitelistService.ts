@@ -4,50 +4,38 @@
  * Capa de servicio de la whitelist (HU-01 / RF-01 y RNF-02).
  *
  * La whitelist es la lista de correos autorizados a entrar a ReflexIA. Vive
- * en Cloud Firestore, en la colección `whitelist`, con un documento por
- * correo (el id del documento es el mismo correo en minúsculas).
+ * en la API de Django, en `/usuarios/` (modelo `UsuarioAutorizado`). Al
+ * autorizar un correo, el backend crea también su cuenta (sin contraseña: la
+ * pone el administrador en `/admin/` de Django) y al eliminarlo la borra.
  *
- * Dos tipos de uso:
- * - Administración (solo rol admin): listar, agregar, cargar masivamente,
- *   revocar y restablecer accesos.
- * - Verificación (cualquier usuario autenticado): `checkAccess` y
- *   `watchAccess` consultan solo el documento del propio correo.
+ * Solo la usa la administración (rol admin): listar, agregar, cargar
+ * masivamente, revocar, restablecer y eliminar definitivamente. Los permisos
+ * los aplica el backend, no este archivo.
  *
- * Los permisos los aplican las reglas de seguridad de Firestore, no este archivo.
+ * El backend usa nombres en español; este archivo los traduce a los del
+ * frontend (`correo` → `email`, `rol` → `role`, `estado` → `status`,
+ * `fecha_registro` → `addedAt`, `fecha_revocacion` → `revokedAt`).
  */
 
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
-  runTransaction,
-  setDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore'
-
 import type {
-  AccessCheckResult,
   AddEntryPayload,
   BulkImportPayload,
   BulkImportResult,
   WhitelistEntry,
   WhitelistRole,
+  WhitelistStatus,
 } from '../models/whitelist'
-import { firestoreDb } from './firebase'
 import { normalizeEmail, validateInstitutionalEmail } from '../utils/institutionalEmail'
+import { ApiError, apiRequest } from './apiClient'
 
-/** Nombre de la colección de Firestore. */
-const COLLECTION_NAME = 'whitelist'
+/** Ruta de la whitelist dentro de la API. */
+const USERS_PATH = '/usuarios/'
+
 /**
- * Escrituras por lote en la carga masiva. Firestore permite hasta 500 por
- * lote; se usa 450 para tener margen.
+ * Cuántas peticiones de la carga masiva se envían a la vez. Es bajo para no
+ * saturar el servidor gratuito de Render.
  */
-const MAX_BATCH_SIZE = 450
+const IMPORT_CONCURRENCY = 5
 
 /**
  * Motivos de error que el hook traduce a mensajes en español:
@@ -73,16 +61,26 @@ export class WhitelistError extends Error {
 }
 
 // ─────────────────────────────────────────────
-// Funciones auxiliares (privadas de este archivo)
+// Formato del backend
 // ─────────────────────────────────────────────
 
-/** Devuelve la base de datos o lanza un error si Firebase no está configurado. */
-function getDatabase() {
-  if (!firestoreDb) {
-    throw new Error('Firebase no está configurado. Revisa las variables VITE_FIREBASE_*.')
-  }
-  return firestoreDb
+/** Correo autorizado tal como lo entrega `/usuarios/`. */
+interface ApiUser {
+  id: number
+  correo: string
+  nombre: string
+  rol: WhitelistRole
+  estado: WhitelistStatus
+  fecha_registro: string
+  fecha_revocacion: string | null
 }
+
+/** Campos que se pueden enviar al crear o modificar un correo autorizado. */
+type ApiUserChanges = Partial<Pick<ApiUser, 'correo' | 'rol' | 'estado' | 'fecha_revocacion'>>
+
+// ─────────────────────────────────────────────
+// Funciones auxiliares (privadas de este archivo)
+// ─────────────────────────────────────────────
 
 /**
  * Indica si un valor es un rol válido. Es un "type guard": si devuelve true,
@@ -93,54 +91,31 @@ function isWhitelistRole(value: unknown): value is WhitelistRole {
 }
 
 /**
- * Convierte un documento de Firestore en un `WhitelistEntry`, revisando que
+ * Convierte un registro del backend en un `WhitelistEntry`, revisando que
  * cada campo tenga el tipo correcto. Si algo no cuadra, lanza un error en vez
  * de dejar pasar datos corruptos a la interfaz.
  */
-function parseEntry(id: string, value: Record<string, unknown>): WhitelistEntry {
+function parseEntry(value: unknown): WhitelistEntry {
+  const user = (value ?? {}) as Partial<ApiUser>
   if (
-    typeof value.email !== 'string' ||
-    !isWhitelistRole(value.role) ||
-    (value.status !== 'active' && value.status !== 'revoked') ||
-    typeof value.addedAt !== 'string' ||
-    (value.revokedAt !== null && typeof value.revokedAt !== 'string')
+    typeof user.id !== 'number' ||
+    typeof user.correo !== 'string' ||
+    !isWhitelistRole(user.rol) ||
+    (user.estado !== 'active' && user.estado !== 'revoked') ||
+    typeof user.fecha_registro !== 'string' ||
+    (user.fecha_revocacion !== null && typeof user.fecha_revocacion !== 'string')
   ) {
-    throw new Error(`El registro de whitelist "${id}" tiene un formato inválido.`)
+    throw new Error(`El registro de whitelist "${String(user.id)}" tiene un formato inválido.`)
   }
 
   return {
-    id,
-    email: value.email,
-    role: value.role,
-    status: value.status,
-    addedAt: value.addedAt,
-    revokedAt: value.revokedAt,
-  }
-}
-
-/** Crea un registro nuevo, activo y con la fecha de hoy. */
-function createEntry(email: string, role: WhitelistRole): WhitelistEntry {
-  return {
-    id: email,
-    email,
-    role,
-    status: 'active',
-    addedAt: new Date().toISOString(),
-    revokedAt: null,
-  }
-}
-
-/**
- * Deja solo los campos que se guardan en Firestore. El `id` no se guarda
- * dentro del documento porque ya es el nombre del documento.
- */
-function serializeEntry(entry: WhitelistEntry) {
-  return {
-    email: entry.email,
-    role: entry.role,
-    status: entry.status,
-    addedAt: entry.addedAt,
-    revokedAt: entry.revokedAt,
+    // El id del backend es un número; la interfaz trabaja con texto.
+    id: String(user.id),
+    email: user.correo,
+    role: user.rol,
+    status: user.estado,
+    addedAt: user.fecha_registro,
+    revokedAt: user.fecha_revocacion,
   }
 }
 
@@ -151,29 +126,53 @@ function validateEmail(email: string): string {
   return normalizeEmail(email)
 }
 
+/** Un 404 del backend significa que el correo ya no está en la lista. */
+function translateNotFound(error: unknown): never {
+  if (error instanceof ApiError && error.status === 404) throw new WhitelistError('not-found')
+  throw error
+}
+
+/** Ruta de un correo autorizado. */
+function userPath(id: string): string {
+  return `${USERS_PATH}${encodeURIComponent(id)}/`
+}
+
+/** Pide la lista completa al backend. */
+async function fetchAll(): Promise<WhitelistEntry[]> {
+  const data = await apiRequest<unknown>(USERS_PATH)
+  if (!Array.isArray(data)) throw new Error('La API devolvió la whitelist con un formato inválido.')
+  return data.map(parseEntry)
+}
+
+/** Crea un correo autorizado, activo y con el rol indicado. */
+async function create(email: string, role: WhitelistRole): Promise<WhitelistEntry> {
+  const body: ApiUserChanges = { correo: email, rol: role }
+  return parseEntry(await apiRequest(USERS_PATH, { method: 'POST', body }))
+}
+
+/** Modifica solo los campos indicados de un correo autorizado. */
+async function update(id: string, changes: ApiUserChanges): Promise<WhitelistEntry> {
+  try {
+    return parseEntry(await apiRequest(userPath(id), { method: 'PATCH', body: changes }))
+  } catch (error) {
+    return translateNotFound(error)
+  }
+}
+
+/** Reactiva un correo revocado con el rol elegido. */
+function reactivate(id: string, role: WhitelistRole): Promise<WhitelistEntry> {
+  return update(id, { rol: role, estado: 'active', fecha_revocacion: null })
+}
+
 /**
- * Revoca (`revoke = true`) o restablece (`revoke = false`) un acceso.
- *
- * Usa una transacción: lee y escribe el documento como una sola operación,
- * así dos administradores no se pisan si cambian el mismo correo a la vez.
+ * Ejecuta `task` sobre cada elemento, con a lo más `limit` tareas a la vez.
+ * Si una falla, se espera a que terminen las demás del mismo grupo y se
+ * lanza el error.
  */
-async function setAccessStatus(id: string, revoke: boolean): Promise<WhitelistEntry> {
-  const database = getDatabase()
-  const reference = doc(database, COLLECTION_NAME, id)
-
-  return runTransaction(database, async (transaction) => {
-    const snapshot = await transaction.get(reference)
-    if (!snapshot.exists()) throw new WhitelistError('not-found')
-
-    const current = parseEntry(snapshot.id, snapshot.data())
-    const updated: WhitelistEntry = {
-      ...current,
-      status: revoke ? 'revoked' : 'active',
-      revokedAt: revoke ? new Date().toISOString() : null,
-    }
-    transaction.set(reference, serializeEntry(updated))
-    return updated
-  })
+async function runInGroups<T>(items: T[], limit: number, task: (item: T) => Promise<unknown>) {
+  for (let start = 0; start < items.length; start += limit) {
+    await Promise.all(items.slice(start, start + limit).map(task))
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -184,35 +183,18 @@ async function setAccessStatus(id: string, revoke: boolean): Promise<WhitelistEn
 export const whitelistService = {
   /** Lista todos los registros, del más reciente al más antiguo. Solo admin. */
   async fetchEntries(): Promise<WhitelistEntry[]> {
-    const entriesQuery = query(
-      collection(getDatabase(), COLLECTION_NAME),
-      orderBy('addedAt', 'desc'),
-    )
-    const snapshot = await getDocs(entriesQuery)
-    return snapshot.docs.map((item) => parseEntry(item.id, item.data()))
-  },
-
-  /**
-   * Lista los estudiantes con acceso activo. La usa el panel docente.
-   *
-   * La consulta filtra por `role == 'student'` porque las reglas de Firestore
-   * solo dejan al profesor guía listar estudiantes; sin ese filtro la
-   * consulta sería rechazada. Los revocados se descartan aquí.
-   */
-  async fetchActiveStudents(): Promise<WhitelistEntry[]> {
-    const studentsQuery = query(
-      collection(getDatabase(), COLLECTION_NAME),
-      where('role', '==', 'student'),
-    )
-    const snapshot = await getDocs(studentsQuery)
-    return snapshot.docs
-      .map((item) => parseEntry(item.id, item.data()))
-      .filter((entry) => entry.status === 'active')
+    const entries = await fetchAll()
+    // Se ordena por la fecha real y no por el texto: el backend envía la zona
+    // horaria de Chile, que cambia entre -03:00 y -04:00 según la época del año.
+    return entries.sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt))
   },
 
   /**
    * Agrega un correo con un rol. Si el correo existía pero estaba revocado,
    * se reactiva (`reactivated: true`) en vez de crear un registro nuevo.
+   *
+   * Primero intenta crearlo. Si el backend responde que el correo ya existe,
+   * lo busca en la lista para saber si está activo o revocado.
    *
    * @throws {WhitelistError} `invalid-format`, `invalid-domain` o `already-active`.
    */
@@ -220,50 +202,41 @@ export const whitelistService = {
     payload: AddEntryPayload,
   ): Promise<{ entry: WhitelistEntry; reactivated: boolean }> {
     const email = validateEmail(payload.email)
-    const database = getDatabase()
-    const reference = doc(database, COLLECTION_NAME, email)
-    const existingSnapshot = await getDoc(reference)
 
-    // Caso 1: el correo ya existe → error si está activo, reactivar si estaba revocado.
-    if (existingSnapshot.exists()) {
-      const existing = parseEntry(existingSnapshot.id, existingSnapshot.data())
+    try {
+      return { entry: await create(email, payload.role), reactivated: false }
+    } catch (error) {
+      // El formato y el dominio ya se revisaron: un error en `correo` es que ya existe.
+      const isDuplicate = error instanceof ApiError && error.status === 400 && 'correo' in error.fields
+      if (!isDuplicate) throw error
+
+      const existing = (await fetchAll()).find((entry) => entry.email === email)
+      if (!existing) throw error
       if (existing.status === 'active') throw new WhitelistError('already-active')
 
-      const entry: WhitelistEntry = {
-        ...existing,
-        role: payload.role,
-        status: 'active',
-        revokedAt: null,
-      }
-      await setDoc(reference, serializeEntry(entry))
-      return { entry, reactivated: true }
+      return { entry: await reactivate(existing.id, payload.role), reactivated: true }
     }
-
-    // Caso 2: el correo es nuevo → se crea el registro.
-    const entry = createEntry(email, payload.role)
-    await setDoc(reference, serializeEntry(entry))
-    return { entry, reactivated: false }
   },
 
   /**
    * Carga masiva: agrega o reactiva varios correos con el mismo rol.
    * Devuelve cuántos se agregaron, cuántos se reactivaron y cuántos se
    * omitieron (inválidos, repetidos en la lista o que ya estaban activos).
+   *
+   * El backend no tiene una ruta para cargar varios a la vez: se envía una
+   * petición por correo, de a `IMPORT_CONCURRENCY`. Si una falla, los correos
+   * ya enviados quedan guardados y se lanza el error.
    */
   async importEntries(payload: BulkImportPayload): Promise<BulkImportResult> {
-    const database = getDatabase()
-    // Se leen todos los registros una sola vez y se guardan en un Map (correo → registro)
+    // Se pide la lista una sola vez y se guarda en un Map (correo → registro)
     // para consultar rápido si cada correo ya existe.
-    const snapshot = await getDocs(collection(database, COLLECTION_NAME))
-    const entries = new Map(
-      snapshot.docs.map((item) => [item.id, parseEntry(item.id, item.data())]),
-    )
+    const entries = new Map((await fetchAll()).map((entry) => [entry.email, entry]))
     const result: BulkImportResult = { added: 0, reactivated: 0, skipped: 0 }
-    // Registros que hay que escribir en Firestore.
-    const writes: WhitelistEntry[] = []
+    // Correos que hay que crear y registros revocados que hay que reactivar.
+    const toCreate: string[] = []
+    const toReactivate: WhitelistEntry[] = []
     // Correos ya procesados, para omitir los repetidos dentro de la misma carga.
     const seen = new Set<string>()
-    const now = new Date().toISOString()
 
     // Se clasifica cada correo de la carga.
     for (const rawEmail of payload.emails) {
@@ -281,105 +254,48 @@ export const whitelistService = {
       }
       seen.add(email)
 
-      // Ya tiene acceso activo → se omite.
+      // Ya tiene acceso activo → se omite. Existía revocado → se reactiva.
+      // No existía → se crea.
       const existing = entries.get(email)
-      if (existing?.status === 'active') {
-        result.skipped++
-        continue
-      }
-
-      // Existía revocado → se reactiva; si no existía → se crea.
-      if (existing) {
-        writes.push({
-          ...existing,
-          role: payload.role,
-          status: 'active',
-          revokedAt: null,
-        })
-        result.reactivated++
-      } else {
-        writes.push({
-          ...createEntry(email, payload.role),
-          addedAt: now,
-        })
-        result.added++
-      }
+      if (existing?.status === 'active') result.skipped++
+      else if (existing) toReactivate.push(existing)
+      else toCreate.push(email)
     }
 
-    // Se escriben los cambios en lotes de MAX_BATCH_SIZE (límite de Firestore).
-    for (let start = 0; start < writes.length; start += MAX_BATCH_SIZE) {
-      const batch = writeBatch(database)
-      writes.slice(start, start + MAX_BATCH_SIZE).forEach((entry) => {
-        batch.set(doc(database, COLLECTION_NAME, entry.id), serializeEntry(entry))
-      })
-      await batch.commit()
-    }
+    await runInGroups(toCreate, IMPORT_CONCURRENCY, async (email) => {
+      await create(email, payload.role)
+      result.added++
+    })
+    await runInGroups(toReactivate, IMPORT_CONCURRENCY, async (entry) => {
+      await reactivate(entry.id, payload.role)
+      result.reactivated++
+    })
 
     return result
   },
 
   /** Revoca el acceso de un correo (deja de poder entrar de inmediato). */
   async revokeAccess(id: string): Promise<WhitelistEntry> {
-    return setAccessStatus(id, true)
+    return update(id, { estado: 'revoked', fecha_revocacion: new Date().toISOString() })
   },
 
   /** Restablece el acceso de un correo revocado. */
   async restoreAccess(id: string): Promise<WhitelistEntry> {
-    return setAccessStatus(id, false)
+    return update(id, { estado: 'active', fecha_revocacion: null })
   },
 
   /**
-   * Consulta UNA vez si un correo puede entrar y con qué rol.
-   * La usan el login (`authService`) y la recarga de la app (`AuthContext`).
-   */
-  async checkAccess(email: string): Promise<AccessCheckResult> {
-    const validation = validateInstitutionalEmail(email)
-    if (validation !== 'valid') return { allowed: false, reason: 'invalid-domain' }
-
-    const normalizedEmail = normalizeEmail(email)
-    const snapshot = await getDoc(doc(getDatabase(), COLLECTION_NAME, normalizedEmail))
-    if (!snapshot.exists()) return { allowed: false, reason: 'not-registered' }
-
-    const entry = parseEntry(snapshot.id, snapshot.data())
-    if (entry.status === 'revoked') return { allowed: false, reason: 'revoked' }
-    return { allowed: true, role: entry.role }
-  },
-
-  /**
-   * Escucha en TIEMPO REAL el registro de un correo. Cada vez que cambia en
-   * Firestore (por ejemplo, un admin lo revoca), llama a `onChange`.
+   * Elimina definitivamente un correo (CAM-24). No se puede deshacer: el
+   * backend borra en cascada su cuenta, sus intentos del cuestionario, sus
+   * reflexiones y sus notas.
    *
-   * @returns Una función que deja de escuchar (se llama al cerrar sesión).
+   * @throws {WhitelistError} `not-found` si el correo ya no estaba en la lista.
    */
-  watchAccess(
-    email: string,
-    onChange: (result: AccessCheckResult) => void,
-    onError: (error: Error) => void,
-  ): () => void {
-    const validation = validateInstitutionalEmail(email)
-    if (validation !== 'valid') {
-      onChange({ allowed: false, reason: 'invalid-domain' })
-      return () => undefined
+  async deleteEntry(id: string): Promise<void> {
+    try {
+      await apiRequest<null>(userPath(id), { method: 'DELETE' })
+    } catch (error) {
+      translateNotFound(error)
     }
-
-    const normalizedEmail = normalizeEmail(email)
-    // onSnapshot se ejecuta al inicio y después en cada cambio del documento.
-    return onSnapshot(
-      doc(getDatabase(), COLLECTION_NAME, normalizedEmail),
-      (snapshot) => {
-        if (!snapshot.exists()) {
-          onChange({ allowed: false, reason: 'not-registered' })
-          return
-        }
-
-        const entry = parseEntry(snapshot.id, snapshot.data())
-        if (entry.status === 'revoked') {
-          onChange({ allowed: false, reason: 'revoked' })
-          return
-        }
-        onChange({ allowed: true, role: entry.role })
-      },
-      onError,
-    )
   },
 }

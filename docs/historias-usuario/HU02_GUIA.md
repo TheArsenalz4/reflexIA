@@ -1,5 +1,31 @@
 # Guía de desarrollo — HU-02: Retroalimentación asistida por IA y su revisión por el profesor guía
 
+## Conexión con la API (F-7, 30-11-2026)
+
+Reemplaza lo que más abajo dice sobre reflexiones de ejemplo, Firestore y
+`localStorage` en la revisión docente. Firebase se quitó del proyecto: las
+secciones antiguas quedan solo como registro.
+
+| Dato | Dónde queda |
+|---|---|
+| Trabajos enviados y estudiantes | `GET /reflexiones/` y `GET /estudiantes/` |
+| Impulsos, orientaciones editadas y observaciones de la nota | `/retroalimentaciones/` |
+| Nota oficial | `/evaluaciones/` (el resultado lo calcula el servidor) |
+| Comentario y nota sin validar | `localStorage` del docente |
+
+- Los borradores del estudiante no aparecen. Cada respuesta se muestra bajo la
+  pregunta de su taller.
+- Un trabajo sin impulsos (talleres 2 a 4) se revisa y califica igual.
+- **Guardar** no muestra nada al estudiante; **validar** guarda la nota y publica
+  el comentario, las orientaciones y las observaciones de la nota (no son
+  privadas). La nota sugerida por la IA y la rúbrica nunca se le muestran.
+- El estudiante ve su nota, el comentario, las orientaciones y las observaciones
+  arriba del taller.
+- El taller siguiente se abre **solo con 7,0** (DEC-12). Con menos nota puede
+  mejorar el trabajo y volver a enviarlo; con 7,0 queda en solo lectura.
+- No existe todavía una forma de habilitar a mano a quien no llega a 7,0, y el
+  docente no recibe aviso cuando un trabajo ya calificado se vuelve a enviar.
+
 ## Descripción general
 
 Este módulo implementa **RF-02**: la IA entrega al estudiante observaciones formativas ("impulsos") sobre su incidente crítico, y el **profesor guía** las revisa, las edita y las valida desde su panel.
@@ -23,6 +49,8 @@ La HU tiene **dos caras**, que se conectan por el mismo tipo de dato (`AIFeedbac
 > - La entrega de la retroalimentación al estudiante sigue simulada: los impulsos validados no llegan a su cuenta. La pantalla lo avisa.
 
 ---
+
+> **Conexión con la API (F-6).** Los impulsos del estudiante y sus intentos ya no se guardan en `localStorage`: `requestImpulse` guarda los textos, genera el impulso en el navegador y lo envía a `POST /reflexiones/<id>/impulsos/`, donde el servidor descuenta el intento. El historial sale de `GET /retroalimentaciones/`. La pantalla del profesor sigue con reflexiones de ejemplo hasta F-7.
 
 ## Criterios de aceptación y dónde se cumplen
 

@@ -26,53 +26,18 @@ estado entre talleres. La vista permite:
 - Guardar los cambios o borrar la configuración del taller para volver a la
   plantilla predeterminada.
 
-## Persistencia en Firestore
+> **Estado actual.** La pantalla está **oculta**: sin ruta ni enlace en el menú. El asistente del estudiante usa la plantilla por defecto. Firebase se quitó y guardar la configuración necesita que el backend la reciba (B-9). Lo que sigue describe el editor tal como quedó en el código.
 
-No hay un servidor HTTP propio en el proyecto. El servicio
-`src/services/workshopStructureService.ts` usa Cloud Firestore directamente.
-Cada configuración se almacena en `workshopConfigurations/{workshopId}` y las
-reglas de `firestore.rules` permiten leerla a estudiantes/docentes activos y
-escribirla o eliminarla únicamente a docentes activos.
+## Persistencia
 
-Ejemplo del documento:
+No hay dónde guardar la configuración todavía (B-9).
+`src/services/workshopStructureService.ts` entrega siempre la plantilla por
+defecto y rechaza guardar o restablecer con un aviso. Cuando el backend la
+reciba, la pauta de respuestas correctas debe guardarse aparte: el estudiante
+nunca debe recibirla.
 
-```json
-{
-  "workshopId": "workshop-1",
-  "answerKeyPrivate": true,
-  "sections": [
-    { "id": "objectives-context", "enabled": true, "order": 0 },
-    { "id": "evaluation-rubric", "enabled": true, "order": 1 },
-    { "id": "incident-form", "enabled": true, "order": 2 },
-    { "id": "prompt-bank", "enabled": true, "order": 3 },
-    { "id": "theory-framework", "enabled": true, "order": 4 },
-    { "id": "peer-feedback", "enabled": true, "order": 5 }
-  ],
-  "evaluationType": "text",
-  "formSchema": {
-    "guidingQuestions": [
-      "¿Qué ocurrió y en qué contexto?",
-      "¿Qué elementos de la práctica consideras relevantes?"
-    ],
-    "matrixRows": [],
-    "questions": []
-  },
-  "updatedAt": "2026-10-16T18:00:00.000Z",
-  "updatedBy": "docente@ucen.cl"
-}
-```
-
-`evaluationType` admite `text` y `multiple-choice`. Las configuraciones
-anteriores con matriz o archivo se interpretan como texto para mantener el
-acceso a talleres ya configurados. Las preguntas y alternativas se guardan en
-el documento visible al estudiante; la respuesta correcta se mantiene aparte en
-`workshopConfigurations/{workshopId}/private/answerKey`, que solo pueden leer
-docentes activos. Las preguntas abiertas solo guardan su enunciado y no tienen
-respuesta correcta. El estudiante recibe únicamente los enunciados y las
-opciones, nunca las respuestas correctas.
-La aplicación valida las longitudes y cardinalidades antes de escribir; las
-reglas de Firestore restringen los roles y los IDs de taller, además de impedir
-que una configuración sin la pauta privada se lea desde una cuenta de estudiante.
+`evaluationType` admite `text` y `multiple-choice`. Las preguntas abiertas solo
+guardan su enunciado y no tienen respuesta correcta.
 
 ### Importación CSV
 
@@ -96,26 +61,15 @@ Se aceptan hasta 30 preguntas por taller entre las creadas manualmente y las
 importadas. Si una fila no es válida, el archivo completo se rechaza y se
 informa el número de fila que debe corregirse.
 
-Las reglas deben desplegarse en Firebase para habilitar la persistencia:
-
-```bash
-firebase deploy --only firestore:rules
-```
-
 > **Marco teórico (30-11-2026).** La sección "theory-framework" se muestra en una
 > columna a la derecha. El docente puede desactivarla, pero su posición en el
 > orden de secciones ya no la mueve.
 
 ## Integración con el asistente del estudiante
 
-Al entrar a `/estudiante/talleres/:workshopId`, HU-03 carga la configuración del
-taller desde Firestore. La secuencia de secciones respeta el orden y los estados
-activados por el docente. El estudiante puede completar el relato o contestar
-las preguntas de alternativas y responder las preguntas abiertas en texto
-libre; las respuestas dinámicas se guardan en el borrador local particionado
-por UID y se restauran al volver al taller. La clave correcta de alternativas
-no se envía al cliente. Las respuestas abiertas también pasan por el control
-de datos sensibles.
+Al entrar a `/estudiante/talleres/:workshopId`, HU-03 carga la plantilla por
+defecto del taller. Las respuestas abiertas pasan por el control de datos
+sensibles.
 
 El relato conserva el control de datos sensibles. El Impulso y el contador
 siguen ligados a la revisión del relato libre; el cuestionario no consume
@@ -125,7 +79,3 @@ intentos de IA.
 
 La sección de retroalimentación con pares se muestra como no disponible hasta
 implementar el flujo compartido.
-
-Si había una configuración previa a la separación de la pauta, la pantalla
-docente la migra al abrirla; entretanto, las reglas no permiten que estudiantes
-lean un documento que todavía no declare `answerKeyPrivate: true`.
