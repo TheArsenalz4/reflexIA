@@ -9,7 +9,7 @@
  * - Leer, guardar y descartar el borrador de un taller.
  * - Entregar el marco teórico de cada taller (panel lateral).
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
- * - Simular el resultado de un taller (solo mock; ver `simulateWorkshopResult`).
+ * - Entregar la nota y la retroalimentación que validó el docente.
  *
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
  * en la API de Django (`/reflexiones/`), igual que las respuestas a las preguntas
@@ -39,9 +39,10 @@ import type {
   SubmitWorkshopPayload,
   SubmitWorkshopResponse,
   FetchWorkshopsResponse,
+  WorkshopResult,
 } from '../models/criticalIncident';
 
-import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps, UNLOCK_GRADE } from '../models/criticalIncident';
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
@@ -55,7 +56,6 @@ import { getCurrentUser } from './session';
 
 const STORAGE_KEYS = {
   DRAFTS: 'reflexia_incident_drafts',
-  RESULTS: 'reflexia_incident_results',
 } as const;
 
 /**
@@ -101,6 +101,13 @@ interface ApiFeedback {
   reflexion: number;
   propuesta_ia: string;
   detalle_ia: { pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[] };
+  /** El servidor solo lo entrega cuando la revisión está validada. */
+  revision_docente?: {
+    pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+    notas_calificacion?: string;
+  };
+  comentario_docente?: string;
+  estado?: 'pending' | 'edited' | 'validated';
   relato: Partial<ApiTexts>;
   /** null en una retroalimentación que no nació de un impulso. */
   numero_intento: number | null;
@@ -120,8 +127,16 @@ const EMPTY_TEXTS: ApiTexts = { contexto: '', descripcion: '', actores: '', rele
 /** Intentos de revisión usados y permitidos, indexados por `workshopId`. */
 type UsageStore = Record<string, { used: number; max: number }>;
 
-/** Resultado de cada taller completado, indexado por `workshopId`. */
-type ResultStore = Record<string, { outcome: WorkshopOutcome; resolvedAt: string }>;
+/** Nota de cada taller calificado, indexada por `workshopId`. */
+type ResultStore = Record<string, { grade: number; outcome: WorkshopOutcome; resolvedAt: string }>;
+
+/** Nota oficial como la entrega `/evaluaciones/` (solo las propias). */
+interface ApiEvaluation {
+  numero_taller: number;
+  nota: number;
+  resultado: WorkshopOutcome;
+  fecha: string;
+}
 
 // ─────────────────────────────────────────────
 // Definición de los talleres (mock)
@@ -322,9 +337,8 @@ function toAttempt(workshopId: string, stored: ApiFeedback): WorkshopAttempt {
  * Construye la lista de talleres con su estado en el flujo lineal.
  *
  * Prioridad del estado: `completed` > `locked` > `in-progress` > `available`.
- * Un taller con resultado, aprobado o reprobado, cuenta como completado y
- * desbloquea el siguiente. Un taller se bloquea si el anterior no está
- * completado. El bloqueo por
+ * Un taller con nota, aprobado o reprobado, cuenta como completado. El
+ * siguiente solo se desbloquea si esa nota es 7,0 (DEC-12). El bloqueo por
  * aprobación de HU-04 NO se calcula aquí (ver `useTheoryGate`).
  */
 function buildWorkshops(
@@ -339,19 +353,19 @@ function buildWorkshops(
   WORKSHOP_DEFINITIONS.forEach((definition, index) => {
     const used = usage[definition.id];
     const result = results[definition.id];
-    const previousCompleted =
-      index === 0 || workshops[index - 1].status === 'completed';
+    const previousUnlocks =
+      index === 0 || (workshops[index - 1].bestScore ?? 0) >= UNLOCK_GRADE;
 
     let status: WorkshopStatus;
     if (result) status = 'completed';
-    else if (!previousCompleted) status = 'locked';
+    else if (!previousUnlocks) status = 'locked';
     else if (drafts[definition.id]) status = 'in-progress';
     else status = 'available';
 
     workshops.push({
       ...definition,
       status,
-      bestScore: null,
+      bestScore: result ? result.grade : null,
       attemptsUsed: used?.used ?? 0,
       maxAttempts: used?.max ?? maxAttemptsPerWorkshop,
       outcome: result ? result.outcome : null,
@@ -404,7 +418,7 @@ async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
   }
   if (workshop.status === 'locked') {
     throw new Error(
-      'Este taller aún está bloqueado. Completa el taller anterior para pedir un impulso.',
+      'Este taller aún está bloqueado. Necesitas un 7,0 en el taller anterior.',
     );
   }
   if (workshop.attemptsUsed >= workshop.maxAttempts) {
@@ -448,9 +462,10 @@ export const criticalIncidentService = {
    * máximo de intentos de GET /talleres/. Los resultados todavía son locales.
    */
   async fetchWorkshops(): Promise<FetchWorkshopsResponse> {
-    const [reflections, talleres] = await Promise.all([
+    const [reflections, talleres, evaluations] = await Promise.all([
       fetchReflections(),
       apiRequest<ApiWorkshop[]>('/talleres/'),
+      apiRequest<ApiEvaluation[]>('/evaluaciones/'),
     ]);
     const usage: UsageStore = Object.fromEntries(
       talleres.map((taller) => [
@@ -466,7 +481,16 @@ export const criticalIncidentService = {
         .filter((r) => hasText(r) || hasAnswers(r.respuestas))
         .map((r) => [`workshop-${r.numero_taller}`, true]),
     );
-    const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
+    const results: ResultStore = Object.fromEntries(
+      evaluations.map((evaluation) => [
+        `workshop-${evaluation.numero_taller}`,
+        {
+          grade: Number(evaluation.nota),
+          outcome: evaluation.resultado,
+          resolvedAt: evaluation.fecha,
+        },
+      ]),
+    );
 
     return {
       workshops: buildWorkshops(drafts, usage, results),
@@ -708,49 +732,36 @@ export const criticalIncidentService = {
   },
 
   /**
-   * SOLO MOCK. Simula el resultado que el sistema notificará al estudiante
-   * cuando revise un taller: aprobado o reprobado.
-   *
-   * Un taller con resultado queda completado y, tanto si aprobó como si
-   * reprobó, desbloquea el siguiente. No toca los borradores ni los intentos.
-   *
-   * Producción: el resultado lo entrega el backend tras la revisión y este
-   * método se elimina junto con la simulación de la vista.
+   * Nota y retroalimentación validadas de un taller, o null si no tiene nota.
+   * El comentario del docente solo se escribe al validar; si está corrigiendo,
+   * se sigue mostrando el último que validó.
    */
-  async simulateWorkshopResult(
-    workshopId: string,
-    outcome: WorkshopOutcome,
-  ): Promise<void> {
-    assertWorkshopExists(workshopId);
-
-    const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
-
-    // El bloqueo solo depende de los resultados.
-    const workshop = buildWorkshops({}, {}, results).find(
-      (w) => w.id === workshopId,
+  async getResult(workshopId: string): Promise<WorkshopResult | null> {
+    const number = workshopNumber(workshopId);
+    const evaluation = (await apiRequest<ApiEvaluation[]>('/evaluaciones/')).find(
+      (item) => item.numero_taller === number,
     );
-    if (workshop?.status === 'locked') {
-      throw new Error('El taller está bloqueado: completa el anterior primero.');
-    }
+    if (!evaluation) return null;
 
-    results[workshopId] = { outcome, resolvedAt: new Date().toISOString() };
-    writeUserStorage(STORAGE_KEYS.RESULTS, results);
-  },
+    const reflection = await findReflection(workshopId);
+    const stored = reflection ? await apiRequest<ApiFeedback[]>('/retroalimentaciones/') : [];
+    const reviewed = stored.filter(
+      (item) =>
+        item.reflexion === reflection?.id &&
+        (item.estado === 'validated' || Boolean(item.comentario_docente)),
+    );
+    const review = reviewed.filter((item) => item.estado === 'validated').pop() ?? reviewed.pop();
 
-  /**
-   * SOLO MOCK. Quita el resultado simulado de un taller y el de los
-   * siguientes, que dejarían de estar desbloqueados. Sirve para repetir
-   * la demostración. Se elimina junto con `simulateWorkshopResult`.
-   */
-  async clearWorkshopResult(workshopId: string): Promise<void> {
-    assertWorkshopExists(workshopId);
-
-    const results = readUserStorage<ResultStore>(STORAGE_KEYS.RESULTS) ?? {};
-    const fromIndex = WORKSHOP_DEFINITIONS.findIndex((w) => w.id === workshopId);
-
-    WORKSHOP_DEFINITIONS.slice(fromIndex).forEach((w) => {
-      delete results[w.id];
-    });
-    writeUserStorage(STORAGE_KEYS.RESULTS, results);
+    return {
+      grade: Number(evaluation.nota),
+      outcome: evaluation.resultado,
+      comment: review?.comentario_docente ?? '',
+      hints: (review?.revision_docente?.pistas ?? []).map((hint) => ({
+        id: hint.id,
+        step: stepFromApi(hint.paso),
+        message: hint.mensaje,
+      })),
+      gradeNotes: review?.revision_docente?.notas_calificacion ?? '',
+    };
   },
 };

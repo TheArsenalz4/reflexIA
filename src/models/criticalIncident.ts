@@ -22,11 +22,11 @@
 /**
  * Estado en que puede estar un taller dentro del flujo lineal.
  *
- * - `locked`: el taller anterior no se completó (o no aprobó HU-04).
+ * - `locked`: el taller anterior no tiene un 7,0 (o no aprobó HU-04).
  * - `available`: desbloqueado pero no iniciado.
  * - `in-progress`: el estudiante tiene un borrador guardado.
- * - `completed`: ya tiene resultado (aprobado o reprobado). Un taller
- *   reprobado también desbloquea el siguiente.
+ * - `completed`: ya tiene nota (aprobado o reprobado). El siguiente solo se
+ *   desbloquea con `UNLOCK_GRADE` (DEC-12).
  */
 export type WorkshopStatus = 'locked' | 'available' | 'in-progress' | 'completed';
 
@@ -37,6 +37,18 @@ export type WorkshopStatus = 'locked' | 'available' | 'in-progress' | 'completed
  * la interfaz: color semántico de desempeño (AI_GUIDELINES §4).
  */
 export type WorkshopOutcome = 'approved' | 'failed';
+
+/** Nota que abre el taller siguiente (DEC-12). */
+export const UNLOCK_GRADE = 7;
+
+/** Lo que el docente validó para un taller, visto por el estudiante. */
+export interface WorkshopResult {
+  grade: number;
+  outcome: WorkshopOutcome;
+  comment: string;
+  hints: AIFeedbackHint[];
+  gradeNotes: string;
+}
 
 /** Información de un taller (1 a 4). */
 export interface Workshop {
