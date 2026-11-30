@@ -30,6 +30,11 @@ export default function StepWizard({
   canGoToStep,
   onGoToStep,
 }: StepWizardProps) {
+  // Con más de 4 pasos (la Ficha tiene 7) los títulos no caben en la barra:
+  // quedan solo los números, más juntos. El título del paso actual se lee en
+  // el formulario, justo debajo.
+  const isCompact = steps.length > 4
+
   return (
     <nav aria-label="Pasos del registro del incidente">
       <ol className="flex items-center">
@@ -46,15 +51,15 @@ export default function StepWizard({
                 disabled={!isReachable}
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={`Paso ${step.order}: ${step.title}${isDone ? ' (completado)' : ''}`}
-                className="
-                  flex items-center gap-2 rounded-lg p-1
+                className={`
+                  flex items-center gap-2 rounded-lg ${isCompact ? 'p-0.5' : 'p-1'}
                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
                   disabled:cursor-not-allowed disabled:opacity-60
-                "
+                `}
               >
                 <span
                   className={`
-                    flex h-9 w-9 shrink-0 items-center justify-center
+                    flex shrink-0 items-center justify-center ${isCompact ? 'h-8 w-8' : 'h-9 w-9'}
                     rounded-full border-2 text-sm font-semibold transition-colors
                     ${
                       isCurrent
@@ -71,20 +76,22 @@ export default function StepWizard({
                     step.order
                   )}
                 </span>
-                <span
-                  className={`text-sm font-medium ${
-                    isCurrent
-                      ? 'hidden sm:inline text-primary'
-                      : 'hidden xl:inline text-texto/70'
-                  }`}
-                >
-                  {step.title}
-                </span>
+                {!isCompact && (
+                  <span
+                    className={`text-sm font-medium ${
+                      isCurrent
+                        ? 'hidden sm:inline text-primary'
+                        : 'hidden xl:inline text-texto/70'
+                    }`}
+                  >
+                    {step.title}
+                  </span>
+                )}
               </button>
 
               {index < steps.length - 1 && (
                 <span
-                  className={`mx-2 h-0.5 flex-1 rounded-full ${
+                  className={`h-0.5 flex-1 rounded-full ${isCompact ? 'mx-1' : 'mx-2'} ${
                     isDone ? 'bg-accent-ia' : 'bg-border'
                   }`}
                   aria-hidden="true"

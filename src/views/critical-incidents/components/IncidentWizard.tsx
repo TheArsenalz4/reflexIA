@@ -58,7 +58,8 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
     ...Object.entries(wizard.answers)
       .filter(([key]) => key.startsWith('guiding-'))
-      .map(([key, value]) => `${key}:\n${value}`),
+      // Se rotula con el título del paso, que es lo que ve el estudiante.
+      .map(([key, value]) => `${wizard.steps.find((step) => step.id === key)?.title ?? key}:\n${value}`),
     ...openEndedQuestions.map(
       (question) =>
         `${question.prompt}:\n${(wizard.answers[`choice-${question.id}`] ?? '').trim()}`,
@@ -78,6 +79,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,
+    stepTitles: Object.fromEntries(wizard.steps.map((step) => [step.id, step.title])),
   })
   const orderedSections = [...(configuration?.sections ?? [])]
     .filter((section) => section.enabled)
@@ -301,6 +303,8 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
               </section>
             )
           case 'prompt-bank':
+            // Con formulario propio, el banco de prompts ya es uno de sus pasos.
+            if (wizard.hasOwnForm) return null
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
                 <h2 className="font-heading font-semibold text-texto">Banco de prompts y análisis</h2>

@@ -53,6 +53,8 @@ export interface UseImpulseParams {
   saveDraft: () => Promise<void>;
   /** Se llama cuando se registra un intento, por ejemplo para refrescar el taller. */
   onAttemptRegistered?: () => void;
+  /** Títulos que ve el estudiante, si el taller renombra los pasos. */
+  stepTitles?: Record<string, string>;
 }
 
 /** Todo lo que el hook le entrega al panel. */
@@ -82,6 +84,8 @@ export interface UseImpulseReturn {
   /** Muestra el impulso de otro intento. */
   viewAttempt: (attemptNumber: number) => void;
 
+  /** Los cuatro pasos del relato, con los títulos que ve el estudiante. */
+  narrativeSteps: IncidentStepInfo[];
   /** Pasos que no llegan al mínimo de caracteres. */
   shortSteps: IncidentStepInfo[];
   /** Cantidad mínima de caracteres por paso para pedir un impulso. */
@@ -124,6 +128,7 @@ export function useImpulse({
   hasCompleteNarrative = true,
   saveDraft,
   onAttemptRegistered,
+  stepTitles,
 }: UseImpulseParams): UseImpulseReturn {
   const [attempts, setAttempts] = useState<WorkshopAttempt[]>([]);
   const [isLoadingAttempts, setIsLoadingAttempts] = useState(true);
@@ -189,7 +194,11 @@ export function useImpulse({
   const viewedFeedback = viewedAttempt?.feedback ?? null;
 
   // Pasos que aún no alcanzan el mínimo de caracteres.
-  const shortSteps = INCIDENT_STEPS.filter((step) => values[step.id].trim().length < minCharacters);
+  const narrativeSteps = INCIDENT_STEPS.map((step) => ({
+    ...step,
+    title: stepTitles?.[step.id] ?? step.title,
+  }));
+  const shortSteps = narrativeSteps.filter((step) => values[step.id].trim().length < minCharacters);
 
   // Se puede pedir un impulso solo si se cumplen TODAS estas condiciones.
   const canRequest =
@@ -279,6 +288,7 @@ export function useImpulse({
     viewedFeedback,
     viewedAttemptNumber,
     viewAttempt,
+    narrativeSteps,
     shortSteps,
     minCharacters,
     canRequest,

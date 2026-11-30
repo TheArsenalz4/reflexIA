@@ -28,6 +28,7 @@ import {
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
+import { WORKSHOP_FORMS } from '../data/workshopForms';
 import { workshopStructureService } from '../../../services/workshopStructureService';
 import { innovationService } from '../../innovations/services/innovationService';
 import type { WorkshopWorkResponse } from '../../innovations/models/innovation';
@@ -59,6 +60,8 @@ export interface UseIncidentWizardReturn {
   // ── Pasos ──
   /** Pasos dinámicos derivados del formato y el esquema configurados. */
   steps: WorkshopFormStep[];
+  /** true si el taller tiene formulario propio (reemplaza a la plantilla). */
+  hasOwnForm: boolean;
   /** Paso actual. */
   currentStep: WorkshopFormStep;
   /** Índice del paso actual (0-based). */
@@ -150,6 +153,25 @@ function buildConfiguredSteps(
       placeholder: '',
       order: index + 1,
     }));
+  }
+
+  // Taller con formulario propio (la Ficha del Taller 1): sus preguntas
+  // reemplazan a la plantilla.
+  const ownForm = WORKSHOP_FORMS[configuration.workshopId];
+  if (ownForm) {
+    const narrative: WorkshopFormStep[] = INCIDENT_STEPS.map((step) => ({
+      ...step,
+      ...ownForm.fields[step.id],
+    }));
+    // El id "guiding-N" hace que la respuesta se guarde y pase por la
+    // revisión de datos sensibles igual que las preguntas orientadoras.
+    const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
+      ...extra,
+      id: `guiding-${INCIDENT_STEPS.length + index}`,
+      placeholder: 'Desarrolla tu respuesta sin incluir nombres reales.',
+      order: INCIDENT_STEPS.length + index + 1,
+    }));
+    return [...narrative, ...extras];
   }
 
   const steps: WorkshopFormStep[] = INCIDENT_STEPS.map((step, index) => {
@@ -515,6 +537,16 @@ export function useIncidentWizard(
           type: question.type,
         };
       });
+    } else if (WORKSHOP_FORMS[configuration.workshopId]) {
+      // Formulario propio: se envía cada pregunta con su respuesta.
+      responses = buildConfiguredSteps(configuration).map((step) => ({
+        prompt: step.title,
+        response:
+          step.id in content
+            ? content[step.id as keyof typeof content]
+            : snapshot.answers[step.id] ?? '',
+        type: 'open-ended' as const,
+      }));
     } else {
       responses = [
         ...([
@@ -580,6 +612,9 @@ export function useIncidentWizard(
 
     // Pasos
     steps,
+    hasOwnForm:
+      configuration?.evaluationType === 'text' &&
+      WORKSHOP_FORMS[configuration.workshopId] !== undefined,
     currentStep,
     currentIndex,
     isFirstStep,
