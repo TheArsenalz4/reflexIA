@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Eye,
   Lightbulb,
+  Search,
   ShieldCheck,
   Sparkles,
   UsersRound,
@@ -19,34 +20,38 @@ import { Link } from 'react-router-dom'
    está en las dos listas de abajo y se dibuja con .map().
    ------------------------------------------------ */
 
-/** Pasos del ciclo reflexivo que se muestran en la página. */
+/**
+ * Pasos del ciclo reflexivo que se muestran en la página.
+ * Nombres y preguntas según el documento "Ciclo reflexivo del proceso" de la
+ * profesora: identificar → analizar → teorizar → transformar.
+ */
 const cycleSteps = [
   {
     number: '01',
-    title: 'Comprende',
+    title: 'Identificar',
     description:
-      'Revisa conceptos de reflexión profesional y fortalece tus bases antes de comenzar.',
-    icon: <BookOpen size={22} aria-hidden="true" />,
-  },
-  {
-    number: '02',
-    title: 'Analiza',
-    description:
-      'Describe un incidente de tu práctica con una guía paso a paso y referencias teóricas.',
+      '¿Qué ocurrió? Reconoce y relata por escrito un incidente crítico de tu práctica: los hechos, los actores y el contexto.',
     icon: <Eye size={22} aria-hidden="true" />,
   },
   {
-    number: '03',
-    title: 'Reflexiona',
+    number: '02',
+    title: 'Analizar',
     description:
-      'Examina el contexto, los actores y la relevancia pedagógica de lo ocurrido.',
-    icon: <Sparkles size={22} aria-hidden="true" />,
+      '¿Por qué ocurrió? Examina las causas, las consecuencias, las decisiones pedagógicas y los factores del contexto.',
+    icon: <Search size={22} aria-hidden="true" />,
+  },
+  {
+    number: '03',
+    title: 'Teorizar',
+    description:
+      '¿Cómo se explica desde la teoría? Confronta tu experiencia con referentes teóricos y con la mirada de pares o docentes.',
+    icon: <BookOpen size={22} aria-hidden="true" />,
   },
   {
     number: '04',
-    title: 'Propón',
+    title: 'Transformar',
     description:
-      'Transforma el análisis en una oportunidad de mejora e innovación pedagógica.',
+      '¿Qué haré diferente? Convierte lo aprendido en acciones concretas de mejora de tu práctica.',
     icon: <Lightbulb size={22} aria-hidden="true" />,
   },
 ]
@@ -56,13 +61,13 @@ const projectPrinciples = [
   {
     title: 'Reflexión con fundamento',
     description:
-      'Un recorrido estructurado conecta la experiencia en el aula con marcos teóricos y preguntas que profundizan el análisis.',
+      'Un recorrido estructurado conecta la experiencia en el aula con marcos teóricos y preguntas que profundizan el análisis, e incorpora la experiencia de quien vivió el incidente y el aporte de sus pares.',
     icon: <BookOpen size={22} aria-hidden="true" />,
   },
   {
     title: 'Acompañamiento que orienta',
     description:
-      'La inteligencia artificial se concibe como apoyo formativo: entrega orientaciones para pensar, sin escribir la reflexión por ti.',
+      'La inteligencia artificial se concibe como apoyo formativo: entrega orientaciones para profundizar el análisis que realizas, sin escribir la reflexión por ti.',
     icon: <Sparkles size={22} aria-hidden="true" />,
   },
   {
