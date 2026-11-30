@@ -32,7 +32,7 @@ Actualizado el 27 de noviembre de 2026.
 | CAM-12 (títulos de los talleres) | ✅ Implementado | `WORKSHOP_DEFINITIONS` en `criticalIncidentService.ts`, con los títulos de los documentos recibidos el 30-11-2026. Difieren de los anotados en la reunión (talleres 2 a 4). | Confirmar los títulos. |
 | CAM-13 y CAM-15 (objetivo y producto) | ✅ Implementado | Cada taller muestra su objetivo y su actividad, y su producto es lo que el estudiante llena en los pasos. | |
 | CAM-19 (marco de referencia a la derecha) | ✅ Implementado | Cada taller muestra el marco teórico de su documento en una columna a la derecha (pantalla ancha); en el celular, plegable al final. Textos en `views/critical-incidents/data/workshopTheory.ts`. | Confirmar: los marcos de los talleres 2, 3 y 4 citan autores que no están en sus lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). |
-| CAM-07 (bibliografía APA) | 🟡 Parcial | Cada taller muestra sus lecturas sugeridas en formato APA. | Mostrar la bibliografía completa en la pantalla del marco teórico. |
+| CAM-07 (bibliografía APA) | ✅ Implementado | La pantalla del marco teórico muestra la bibliografía completa antes del cuestionario y junto al resultado, por temas; cada taller muestra sus lecturas sugeridas. Textos en `models/bibliography.ts`. | — |
 | CAM-14 (pasos propios por taller) | ✅ Implementado | Formulario propio por taller (`views/critical-incidents/data/workshopForms.ts`): ficha (6 pasos), matriz de contradicciones (10), mapa y aportes de pares (6) y diseño de intervención (8). | El Impulso solo funciona en el Taller 1 y no aplica aún las rúbricas ni sus escalas. |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.

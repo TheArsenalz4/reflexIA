@@ -133,7 +133,7 @@ Cada módulo vive en `src/views/<feature>/` (ver sección 9).
 | Pantalla | RF | Rol | Módulo |
 |---|---|---|---|
 | Inicio de sesión (solo `@ucen.cl`, sin RUT) | RF-08 | Estudiante | `auth/` |
-| Panel principal del estudiante con la **rueda** y su progreso; encabezado con nombre, asignatura, código y profesor guía | RNF-04 | Estudiante | `StudentLayout` + vista de inicio **[POR DEFINIR]** |
+| Panel principal del estudiante con la **rueda** y su progreso; encabezado sin datos del curso: nombre, asignatura, código y profesor guía se mostrarán cuando el sistema los guarde (hoy no existen; se quitó la tarjeta con datos fijos) | RNF-04 | Estudiante | `StudentLayout` + vista de inicio **[POR DEFINIR]** |
 | Marco teórico + evaluación diagnóstica | RF-04 | Estudiante | `theory-verification/` |
 | Talleres 1 a 4: fundamentación, objetivos, sustento teórico, actividad y matriz del producto esperado | RF-03 | Estudiante | `critical-incidents/` |
 | Evaluación final (propuesta de innovación pedagógica) | n/d | Estudiante | **[POR DEFINIR]** no aparece en el README |
