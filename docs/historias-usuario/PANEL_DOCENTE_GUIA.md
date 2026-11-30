@@ -4,6 +4,22 @@ El panel principal del profesor guía muestra, por estudiante, su avance en el
 marco teórico y en los talleres 1 a 4, con resumen, filtros por situación y
 tabla (tarjetas en móvil). Lee datos reales de Cloud Firestore.
 
+## Conexión con la API (F-8, 30-11-2026)
+
+Reemplaza lo que más abajo dice sobre Firestore: el panel ya no lee de ahí.
+
+| Dato | De dónde sale |
+|---|---|
+| Estudiantes activos, nombre y correo | `GET /estudiantes/` |
+| Envíos e impulsos usados | `GET /reflexiones/` |
+| Nota y desempeño | `GET /evaluaciones/` |
+| Marco teórico | `GET /intentos-cuestionario/` (vacío hasta F-5) |
+| Intentos máximos | `GET /talleres/` |
+| Plazos | Los mismos que ven los estudiantes (pasan al servidor con F-4) |
+
+- Lo enviado sin nota figura **"Por revisar"**: cuenta como entregado y no como atrasado.
+- Pendiente de F-8: innovaciones y quitar Firebase (incluido `studentProgressService.sync()`).
+
 ## De dónde salen los datos
 
 Todo se cruza por el **correo institucional** del estudiante en minúsculas,
