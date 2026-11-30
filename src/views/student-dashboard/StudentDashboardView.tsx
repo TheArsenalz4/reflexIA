@@ -19,12 +19,10 @@ import { useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   ClipboardList,
-  Lightbulb,
   CheckCircle2,
   Lock,
   ArrowRight,
   AlertCircle,
-  Award,
   Sparkles,
   Clock,
 } from 'lucide-react'
@@ -75,25 +73,17 @@ export default function StudentDashboardView() {
     <div className="max-w-5xl mx-auto space-y-8">
       {/* ===== Encabezado institucional ===== */}
       <div className="bg-surface rounded-2xl border border-border p-6 md:p-8 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-secondary uppercase tracking-wider mb-2">
-              <Sparkles size={14} />
-              Práctica Profesional Pedagógica
-            </div>
-            <h1 className="font-heading text-2xl md:text-3xl font-bold text-texto">
-              Mi Progreso Reflexivo
-            </h1>
-            <p className="text-texto/70 text-sm md:text-base mt-1">
-              Plataforma de reflexión sistemática orientada a la mejora continua y transformación docente.
-            </p>
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-secondary uppercase tracking-wider mb-2">
+            <Sparkles size={14} />
+            Práctica Profesional Pedagógica
           </div>
-
-          <div className="flex flex-wrap md:flex-col items-start md:items-end gap-1.5 text-xs text-texto/60 bg-bg p-3.5 rounded-xl border border-border">
-            <span><strong>Profesor guía:</strong> Marcela Gómez</span>
-            <span><strong>Asignatura:</strong> Práctica Profesional</span>
-            <span><strong>Semestre:</strong> 2026-2</span>
-          </div>
+          <h1 className="font-heading text-2xl md:text-3xl font-bold text-texto">
+            Mi Progreso Reflexivo
+          </h1>
+          <p className="text-texto/70 text-sm md:text-base mt-1">
+            Plataforma de reflexión sistemática orientada a la mejora continua y transformación docente.
+          </p>
         </div>
       </div>
 
@@ -109,7 +99,7 @@ export default function StudentDashboardView() {
                 Paso obligatorio pendiente: Verificación del Marco Teórico
               </h3>
               <p className="text-texto/70 text-sm mt-0.5">
-                Para acceder a los talleres de incidentes críticos (RF-03), debes primero demostrar tu dominio del marco teórico aprobando la evaluación diagnóstica (RF-04).
+                Para acceder a los talleres de incidentes críticos, debes primero demostrar tu dominio del marco teórico aprobando la evaluación diagnóstica.
               </p>
             </div>
           </div>
@@ -126,7 +116,7 @@ export default function StudentDashboardView() {
       )}
 
       {/* ===== Resumen de métricas / KPI ===== */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* KPI Marco Teórico */}
         <div className="bg-surface rounded-xl border border-border p-5 flex items-center gap-4">
           <div className={`p-3 rounded-xl ${isApproved ? 'bg-accent-ia/10 text-accent-ia' : 'bg-primary/10 text-primary'}`}>
@@ -156,18 +146,6 @@ export default function StudentDashboardView() {
             <div className="text-xs text-texto/60">
               {isApproved ? 'Listos para iniciar' : 'Requiere marco teórico'}
             </div>
-          </div>
-        </div>
-
-        {/* KPI Innovaciones */}
-        <div className="bg-surface rounded-xl border border-border p-5 flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-gray-100 text-gray-400">
-            <Lightbulb size={24} />
-          </div>
-          <div>
-            <div className="text-xs text-texto/60 font-medium">Innovaciones</div>
-            <div className="font-heading text-lg font-bold text-texto">Fase final</div>
-            <div className="text-xs text-texto/60">Post-talleres reflexivos</div>
           </div>
         </div>
       </div>
@@ -203,7 +181,7 @@ export default function StudentDashboardView() {
                   </div>
 
                   <h3 className="font-heading text-lg font-bold text-texto">
-                    Verificación del Marco Teórico (REF-21 / RF-04)
+                    Verificación del Marco Teórico
                   </h3>
                   <p className="text-sm text-texto/70 max-w-2xl">
                     {isApproved
@@ -257,7 +235,7 @@ export default function StudentDashboardView() {
                   </div>
 
                   <h3 className="font-heading text-lg font-bold text-texto">
-                    Talleres de Incidentes Críticos (RF-03)
+                    Talleres de Incidentes Críticos
                   </h3>
                   <p className="text-sm text-texto/70 max-w-2xl">
                     Registro de situaciones significativas en aula a través de un asistente paso a paso con retroalimentación IA ("El Impulso").
@@ -274,44 +252,6 @@ export default function StudentDashboardView() {
                   icon={isApproved ? <ArrowRight size={16} /> : <Lock size={16} />}
                 >
                   {isApproved ? 'Ir a los talleres' : 'Bloqueado'}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* Etapa 3: Biblioteca de Innovaciones */}
-          <div className="bg-surface rounded-xl border border-border/60 p-5 md:p-6 opacity-75">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center shrink-0">
-                  <Award size={24} />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-texto/50 uppercase tracking-wider">Etapa 3</span>
-                    <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2.5 py-0.5 rounded-full">
-                      Fase final
-                    </span>
-                  </div>
-
-                  <h3 className="font-heading text-lg font-bold text-texto">
-                    Propuesta de Innovación Pedagógica (RF-07)
-                  </h3>
-                  <p className="text-sm text-texto/70 max-w-2xl">
-                    Diseño de una propuesta transformadora basada en los incidentes analizados durante la práctica, con opción a publicación en el repositorio docente.
-                  </p>
-                </div>
-              </div>
-
-              <div className="shrink-0 pt-2 sm:pt-0">
-                <Button
-                  variant="outline"
-                  size="md"
-                  disabled
-                  icon={<Lock size={16} />}
-                >
-                  Próximamente
                 </Button>
               </div>
             </div>

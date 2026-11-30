@@ -88,6 +88,33 @@ const projectPurpose =
 const learningObjective =
   'Analizar críticamente un incidente significativo ocurrido durante la práctica profesional, integrando evidencias de la experiencia y fundamentos teóricos para comprender su complejidad, fundamentar juicios profesionales y diseñar propuestas de mejora orientadas al fortalecimiento de los procesos de enseñanza y aprendizaje.'
 
+/**
+ * Regla de Oro y niveles de reflexión, copiados del documento "Fundamentación
+ * para la plataforma" de la profesora. No editar sin su visto bueno.
+ */
+const goldenRule =
+  'Reflexionar no es quejarse. Si la secuencia se convierte en una catarsis sobre "lo difícil que es el sistema educativo", perderá su valor transformador. El foco siempre debe volver a: ¿Qué cuota de control y decisión tengo yo sobre esta situación específica?'
+
+const reflectionLevels = [
+  {
+    title: '1. Reflexión Descriptiva',
+    indicator: 'Descripción técnica',
+    observed: 'Solo narra los hechos cronológicamente sin analizar causas ("Entré, grité, se callaron").',
+  },
+  {
+    title: '2. Reflexión Analítica',
+    indicator: 'Aplicación de principios',
+    observed:
+      'Explica las situaciones basándose en marcos legales, metodologías o teorías conocidas. Incluye, además, su experiencia profesional y el aporte de pares.',
+  },
+  {
+    title: '3. Reflexión Crítica',
+    indicator: 'Conciencia ética y social',
+    observed:
+      'Analiza cómo sus decisiones afectan la equidad, el género, las emociones y el contexto de sus estudiantes.',
+  },
+]
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden bg-bg text-texto">
@@ -115,7 +142,7 @@ export default function LandingPage() {
               to="/iniciar-sesion"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-base font-semibold text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:px-5"
             >
-              Explorar plataforma
+              Iniciar sesión
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -140,7 +167,7 @@ export default function LandingPage() {
                 <span className="text-primary">reflexión que transforma.</span>
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-texto/75 sm:text-lg">
-                ReflexIA es un proyecto de plataforma para acompañar a estudiantes
+                ReflexIA es una plataforma que acompaña a estudiantes
                 de pedagogía en el análisis de incidentes críticos y la creación
                 de propuestas de innovación, conectando la práctica con
                 fundamentos pedagógicos.
@@ -160,10 +187,6 @@ export default function LandingPage() {
                   Descubrir ReflexIA
                 </a>
               </div>
-              <p className="mt-4 text-sm text-texto/60">
-                Prototipo en desarrollo · La experiencia disponible puede
-                incluir funcionalidades de demostración.
-              </p>
             </div>
 
             <div className="relative mx-auto w-full max-w-lg">
@@ -248,6 +271,27 @@ export default function LandingPage() {
               </p>
             </div>
 
+            {/* Regla de Oro y niveles de reflexión */}
+            <div className="mx-auto mt-5 max-w-3xl rounded-2xl border border-border border-l-4 border-l-accent-ia bg-bg/60 p-6 sm:p-7">
+              <h3 className="font-heading text-xl font-bold text-texto">La Regla de Oro</h3>
+              <p className="mt-3 text-base leading-relaxed text-texto/80">{goldenRule}</p>
+            </div>
+
+            <div className="mt-12">
+              <h3 className="text-center font-heading text-xl font-bold text-texto">
+                Niveles de Reflexión (adaptada de Sparks-Langer y Colton)
+              </h3>
+              <ol className="mt-5 grid gap-5 md:grid-cols-3">
+                {reflectionLevels.map((level) => (
+                  <li key={level.title} className="rounded-2xl border border-border bg-bg/60 p-6 sm:p-7">
+                    <h4 className="font-heading text-lg font-bold text-texto">{level.title}</h4>
+                    <p className="mt-2 text-sm font-semibold text-secondary">{level.indicator}</p>
+                    <p className="mt-3 text-base leading-relaxed text-texto/70">{level.observed}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {projectPrinciples.map((principle) => (
                 <article
@@ -280,7 +324,7 @@ export default function LandingPage() {
                 Un proceso compartido, con roles distintos
               </h2>
               <p className="mt-4 text-base leading-relaxed text-texto/70">
-                La plataforma se proyecta para apoyar tanto el trabajo
+                La plataforma apoya tanto el trabajo
                 individual del estudiante como el acompañamiento y seguimiento
                 del profesor guía.
               </p>
@@ -314,7 +358,7 @@ export default function LandingPage() {
                   Para profesores guía
                 </h3>
                 <p className="mt-2 text-base leading-relaxed text-texto/70">
-                  Un espacio proyectado para acompañar avances, revisar
+                  Un espacio para acompañar avances, revisar
                   reflexiones y orientar el trabajo de práctica profesional.
                 </p>
                 <Link
@@ -337,7 +381,7 @@ export default function LandingPage() {
                 Cada experiencia puede abrir una nueva posibilidad.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-white/80">
-                Explora el prototipo y conoce cómo se organiza el ciclo de
+                Ingresa con tu correo institucional y comienza tu ciclo de
                 reflexión profesional.
               </p>
             </div>
@@ -345,7 +389,7 @@ export default function LandingPage() {
               to="/iniciar-sesion"
               className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-base font-semibold text-primary transition-colors hover:bg-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
             >
-              Explorar el prototipo
+              Entrar a ReflexIA
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>

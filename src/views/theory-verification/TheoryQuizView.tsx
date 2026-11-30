@@ -22,6 +22,7 @@ import { useTheoryQuiz } from './hooks/useTheoryQuiz'
 import QuizEngine from './components/QuizEngine'
 import ScoreCard from './components/ScoreCard'
 import BlockedNotice from './components/BlockedNotice'
+import BibliographyList from './components/BibliographyList'
 
 export default function TheoryQuizView() {
   const {
@@ -146,6 +147,9 @@ export default function TheoryQuizView() {
           </ul>
         </div>
 
+        {/* Lo que conviene leer antes de gastar un intento */}
+        <BibliographyList />
+
         {/* Próximo intento: número, bloque y nota máxima (T4) */}
         {hasAttempts && currentMaxGrade !== null && (
           <div className="flex flex-wrap justify-center gap-3">
@@ -240,16 +244,22 @@ export default function TheoryQuizView() {
   // ── Fase: Resultado ───────────────────────
   if (phase === 'result' && lastAttempt) {
     return (
-      <ScoreCard
-        attempt={lastAttempt}
-        approval={approval}
-        config={config}
-        isBlocked={isBlocked}
-        nextMaxGrade={currentMaxGrade}
-        startsLowerBlock={startsLowerBlock}
-        getGradePerformance={getGradePerformance}
-        onRetry={resetToIntro}
-      />
+      <>
+        <ScoreCard
+          attempt={lastAttempt}
+          approval={approval}
+          config={config}
+          isBlocked={isBlocked}
+          nextMaxGrade={currentMaxGrade}
+          startsLowerBlock={startsLowerBlock}
+          getGradePerformance={getGradePerformance}
+          onRetry={resetToIntro}
+        />
+        {/* Queda a mano como material de consulta, aunque ya haya aprobado */}
+        <div className="mx-auto max-w-3xl px-4 pb-8">
+          <BibliographyList />
+        </div>
+      </>
     )
   }
 

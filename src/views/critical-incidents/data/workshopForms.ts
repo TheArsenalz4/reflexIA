@@ -121,14 +121,14 @@ export const WORKSHOP_FORMS: Partial<Record<string, WorkshopForm>> = {
       {
         title: 'Mapa conceptual',
         instruction:
-          'Mapa conceptual que vincula tu experiencia con 1 o 2 conceptos teóricos. El mapa no debe solo nombrar conceptos, sino explicar cómo la teoría ayuda a comprender lo ocurrido en la práctica. Debe incluir teoría relevante (no solo ideas generales), explicar tu caso usando la teoría para analizar y proponer acción docente',
+          'Mapa conceptual que vincula tu experiencia con 1 o 2 conceptos teóricos. El mapa no debe solo nombrar conceptos, sino explicar cómo la teoría ayuda a comprender lo ocurrido en la práctica. Debe incluir teoría relevante (no solo ideas generales), explicar tu caso usando la teoría para analizar y proponer acción docente. Un buen mapa conceptual no solo muestra conceptos, sino que explica lo que ocurrió en la práctica.',
         // La plataforma no recibe imágenes: el mapa se escribe.
         placeholder: 'Escribe los conceptos de tu mapa y cómo se conectan. No incluyas nombres reales.',
       },
       {
         title: 'Aporte de pares: observación o sugerencia',
         instruction:
-          'Antes de la entrega final, cada estudiante deberá compartir su mapa conceptual con al menos dos compañeros o docentes para recibir retroalimentación. ¿Qué observación o sugerencia realizó mi compañero/a o docente? ¿Cómo contribuyó este aporte a mejorar mi comprensión del incidente?',
+          'Antes de la entrega final, cada estudiante deberá compartir su mapa conceptual con al menos dos compañeros o docentes para recibir retroalimentación. El propósito de esta instancia es enriquecer la comprensión del incidente, ampliar perspectivas y fortalecer la relación entre teoría y práctica. ¿Qué observación o sugerencia realizó mi compañero/a o docente? ¿Cómo contribuyó este aporte a mejorar mi comprensión del incidente?',
       },
       {
         title: 'Aporte de pares: lo cuestionado o complementado',
@@ -190,7 +190,7 @@ export const WORKSHOP_FORMS: Partial<Record<string, WorkshopForm>> = {
         instruction:
           'Aspecto a mejorar, evidencia del problema, acción de mejora, fundamento teórico e indicador de éxito.',
         placeholder:
-          'Ej. Gestión de aula · Dispersión constante · Implementar rutina inicial · Perrenoud · 90% del curso sigue instrucciones en menos de 2 minutos',
+          'Ej. 1: Gestión de aula · Dispersión constante · Implementar rutina inicial · Perrenoud · 90% del curso sigue instrucciones en menos de 2 minutos\nEj. 2: Participación · Baja atención · Actividades cooperativas · Zabala · Mayor participación observada',
       },
       {
         title: 'Banco de prompts y análisis crítico',

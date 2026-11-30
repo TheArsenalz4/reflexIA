@@ -97,7 +97,7 @@ export default function RepositoryView() {
 
           <div className="space-y-2">
             <span className="text-xs font-semibold text-primary uppercase tracking-wider bg-primary/10 px-3 py-1 rounded-full">
-              Requisito previo obligatorio (RF-03 / REF-21)
+              Requisito previo obligatorio
             </span>
             <h1 className="font-heading text-2xl md:text-3xl font-bold text-texto">
               Talleres Prácticos Bloqueados
@@ -110,7 +110,7 @@ export default function RepositoryView() {
           <div className="bg-bg rounded-xl border border-border p-4 text-left flex items-start gap-3">
             <BookOpen size={20} className="text-primary shrink-0 mt-0.5" />
             <div className="text-sm">
-              <span className="font-semibold text-texto block">Evaluación del Marco Teórico (RF-04):</span>
+              <span className="font-semibold text-texto block">Evaluación del Marco Teórico:</span>
               <span className="text-texto/70">10 preguntas aleatorias, 15 minutos, máximo 3 intentos. Requiere al menos 70% de aciertos.</span>
             </div>
           </div>

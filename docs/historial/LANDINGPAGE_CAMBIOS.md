@@ -45,5 +45,12 @@ profesional docente y los perfiles a los que se dirige el proyecto.
   la profesora las confirme.
 - La sección "El proyecto" muestra el **propósito** y el **objetivo de
   aprendizaje** del documento "Fundamentación para la plataforma", copiados sin
-  cambios. Quedan fuera la fundamentación extensa, la "Regla de oro" y los
-  niveles de reflexión.
+  cambios.
+- La misma sección muestra la **Regla de Oro** y los tres **niveles de
+  reflexión**, también copiados sin cambios. Queda fuera la fundamentación
+  extensa.
+- Los botones que llevan al inicio de sesión ya no hablan de prototipo:
+  "Explorar plataforma" pasa a **"Iniciar sesión"** y "Explorar el prototipo" a
+  **"Entrar a ReflexIA"**, con el texto que lo acompaña.
+- Se quitan la nota "Prototipo en desarrollo" y las frases que presentaban la
+  plataforma como un proyecto por hacer.
