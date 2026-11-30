@@ -4,62 +4,49 @@
  * Talleres con formulario propio. Por ahora solo el Taller 1, la "Ficha del
  * incidente" del documento de la profesora (recibido el 30-11-2026).
  *
- * Los títulos son las preguntas de la ficha y las orientaciones son las
- * definiciones de su rúbrica, sin cambios (salvo el recordatorio de no usar
- * nombres, que agrega el equipo). El paso de contexto lo agrega el equipo:
- * la rúbrica lo pide dentro de "Descripción del hecho".
+ * La actividad es texto literal de su documento. Los pasos son las seis
+ * preguntas de su "Producto", que no se repite aparte en pantalla; bajo cada
+ * una solo va el recordatorio de no usar nombres, que agrega el equipo.
  *
- * La ficha reutiliza los cuatro campos del relato (así siguen funcionando el
+ * La ficha reutiliza los campos del relato (así siguen funcionando el
  * borrador y "El Impulso") y suma preguntas adicionales, que se guardan como
- * respuestas aparte.
+ * respuestas aparte. Qué campos usa cada taller lo define `getNarrativeSteps`
+ * (models/criticalIncident).
  */
 
 import type { IncidentStep } from '../../../models/criticalIncident'
 
 export interface WorkshopForm {
-  /** Cambios sobre los cuatro campos del relato; lo que no se indique queda igual. */
-  fields: Record<IncidentStep, { title: string; instruction?: string }>
-  /** Preguntas fuera de los cuatro campos, en orden. */
+  /** Texto de la actividad del taller. */
+  activity: string
+  /** Título y orientación de los campos del relato que usa el taller. */
+  fields: Partial<Record<IncidentStep, { title: string; instruction: string }>>
+  /** Preguntas fuera de los campos del relato, en orden. */
   extras: { title: string; instruction: string }[]
 }
+
+const NO_NAMES = 'No incluyas nombres propios.'
+
+const PROMPT_BANK =
+  'Banco sistematizado de prompts utilizados, acompañado de un análisis reflexivo crítico sobre su pertinencia, utilidad y aporte al proceso de reflexión pedagógica.'
 
 /** Formularios propios, indexados por `workshopId`. */
 export const WORKSHOP_FORMS: Partial<Record<string, WorkshopForm>> = {
   'workshop-1': {
+    activity:
+      'Los estudiantes eligen una "situación crítica" reciente de su práctica; un conflicto, una clase que salió muy mal o una que salió inesperadamente bien ej. falta de participación de estudiantes, actividad que no logró el objetivo esperado, problemas de inclusión, conflictos de convivencia, uso inadecuado del tiempo pedagógico, dificultades de evaluación u otros.',
     fields: {
-      context: { title: '¿En qué contexto ocurrió?' },
-      description: {
-        title: '¿Qué ocurrió?',
-        instruction:
-          'Corresponde a la capacidad de relatar el incidente crítico de manera detallada, clara y contextualizada, incorporando información relevante del entorno, secuencia de los hechos y condiciones en que ocurrió, permitiendo comprender completamente la situación pedagógica analizada. No incluyas nombres propios.',
-      },
+      description: { title: '¿Qué ocurrió?', instruction: NO_NAMES },
       actors: {
         title: '¿Quiénes participaron?',
-        instruction:
-          'Se refiere a la capacidad de identificar y caracterizar a todos los participantes del incidente, reconociendo sus roles, interacciones y características relevantes (docente, estudiantes, contexto escolar), evidenciando comprensión de cómo influyeron en la situación. Usa roles genéricos, sin nombres reales.',
+        instruction: 'Usa roles genéricos, sin nombres reales.',
       },
-      relevance: {
-        title: '¿Por qué fue significativo?',
-        instruction:
-          'Implica justificar de manera profunda la importancia del incidente, demostrando su impacto en el proceso de enseñanza-aprendizaje, su valor para el desarrollo profesional docente y su pertinencia como objeto de análisis reflexivo.',
-      },
+      relevance: { title: '¿Por qué fue significativo?', instruction: NO_NAMES },
     },
     extras: [
-      {
-        title: '¿Qué emociones generó? ¿Qué sentí?',
-        instruction:
-          'Se relaciona con la capacidad de identificar, describir y analizar críticamente las propias emociones y las de los estudiantes, comprendiendo cómo estas influyeron en las decisiones pedagógicas y en el desarrollo de la situación.',
-      },
-      {
-        title: '¿Qué querían los estudiantes?',
-        instruction:
-          'Hace referencia a la capacidad de interpretar las necesidades, intereses, motivaciones o intenciones de los estudiantes, analizando su comportamiento desde una perspectiva pedagógica y considerando factores contextuales, sociales y emocionales.',
-      },
-      {
-        title: 'Banco de prompts y análisis crítico',
-        instruction:
-          'Banco sistematizado de prompts utilizados, acompañado de un análisis reflexivo crítico sobre su pertinencia, utilidad y aporte al proceso de reflexión pedagógica.',
-      },
+      { title: '¿Qué emociones generó? ¿Qué sentí?', instruction: NO_NAMES },
+      { title: '¿Qué querían los estudiantes?', instruction: NO_NAMES },
+      { title: 'Banco de prompts y análisis crítico', instruction: PROMPT_BANK },
     ],
   },
 }

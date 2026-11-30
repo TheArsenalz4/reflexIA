@@ -25,10 +25,11 @@ import {
   INCIDENT_STEPS,
   EMPTY_DRAFT_FIELDS,
   DEFAULT_WORKSHOP_CONFIG,
+  getNarrativeSteps,
 } from '../../../models/criticalIncident';
 import type { WorkshopStudentConfiguration } from '../../../models/workshopStructure';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
-import { WORKSHOP_FORMS } from '../data/workshopForms';
+import { WORKSHOP_FORMS, type WorkshopForm } from '../data/workshopForms';
 import { workshopStructureService } from '../../../services/workshopStructureService';
 import { innovationService } from '../../innovations/services/innovationService';
 import type { WorkshopWorkResponse } from '../../innovations/models/innovation';
@@ -60,8 +61,8 @@ export interface UseIncidentWizardReturn {
   // ── Pasos ──
   /** Pasos dinámicos derivados del formato y el esquema configurados. */
   steps: WorkshopFormStep[];
-  /** true si el taller tiene formulario propio (reemplaza a la plantilla). */
-  hasOwnForm: boolean;
+  /** Formulario propio del taller, que reemplaza a la plantilla (null si no tiene). */
+  ownForm: WorkshopForm | null;
   /** Paso actual. */
   currentStep: WorkshopFormStep;
   /** Índice del paso actual (0-based). */
@@ -159,17 +160,16 @@ function buildConfiguredSteps(
   // reemplazan a la plantilla.
   const ownForm = WORKSHOP_FORMS[configuration.workshopId];
   if (ownForm) {
-    const narrative: WorkshopFormStep[] = INCIDENT_STEPS.map((step) => ({
-      ...step,
-      ...ownForm.fields[step.id],
-    }));
+    const narrative: WorkshopFormStep[] = getNarrativeSteps(configuration.workshopId).map(
+      (step, index) => ({ ...step, ...ownForm.fields[step.id], order: index + 1 }),
+    );
     // El id "guiding-N" hace que la respuesta se guarde y pase por la
     // revisión de datos sensibles igual que las preguntas orientadoras.
     const extras: WorkshopFormStep[] = ownForm.extras.map((extra, index) => ({
       ...extra,
       id: `guiding-${INCIDENT_STEPS.length + index}`,
       placeholder: 'Desarrolla tu respuesta sin incluir nombres reales.',
-      order: INCIDENT_STEPS.length + index + 1,
+      order: narrative.length + index + 1,
     }));
     return [...narrative, ...extras];
   }
@@ -279,7 +279,8 @@ export function useIncidentWizard(
   const allStepsCompleted =
     steps.length > 0 &&
     steps.every((step) => stepCompletion[step.id]);
-  const canAdvance = stepCompletion[currentStepId];
+  // Se usa el paso visible: el id guardado puede no estar en este taller.
+  const canAdvance = currentStep ? stepCompletion[currentStep.id] : false;
   const stepError = showValidation && !canAdvance ? STEP_ERROR_MESSAGE : null;
 
   // ── Carga inicial ─────────────────────────
@@ -302,12 +303,20 @@ export function useIncidentWizard(
       setConfiguration(workshopConfiguration);
 
       if (draft) {
-        setValues({
+        const loaded = {
           context: draft.context,
           description: draft.description,
           actors: draft.actors,
           relevance: draft.relevance,
-        });
+        };
+        // Si el taller ya no pide contexto, lo escrito antes pasa a la
+        // descripción para que no se pierda ni quede oculto.
+        const usesContext = getNarrativeSteps(workshopId).some((step) => step.id === 'context');
+        if (!usesContext && loaded.context.trim()) {
+          loaded.description = [loaded.context, loaded.description].filter(Boolean).join('\n\n');
+          loaded.context = '';
+        }
+        setValues(loaded);
         setAnswers(draft.answers ?? {});
         const configuredSteps = buildConfiguredSteps(workshopConfiguration);
         setCurrentStepId(
@@ -497,7 +506,7 @@ export function useIncidentWizard(
       editVersionRef.current += 1;
       setValues(EMPTY_VALUES);
       setAnswers({});
-      setCurrentStepId(EMPTY_DRAFT_FIELDS.currentStep);
+      setCurrentStepId(buildConfiguredSteps(configuration)[0]?.id ?? EMPTY_DRAFT_FIELDS.currentStep);
       setShowValidation(false);
       setIsDirty(false);
       setHasDraft(false);
@@ -507,7 +516,7 @@ export function useIncidentWizard(
     } catch {
       setSaveStatus('error');
     }
-  }, [workshopId]);
+  }, [configuration, workshopId]);
 
   const submitWork = useCallback(async () => {
     if (!allStepsCompleted || !configuration) {
@@ -612,9 +621,10 @@ export function useIncidentWizard(
 
     // Pasos
     steps,
-    hasOwnForm:
-      configuration?.evaluationType === 'text' &&
-      WORKSHOP_FORMS[configuration.workshopId] !== undefined,
+    ownForm:
+      configuration?.evaluationType === 'text'
+        ? WORKSHOP_FORMS[configuration.workshopId] ?? null
+        : null,
     currentStep,
     currentIndex,
     isFirstStep,

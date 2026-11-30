@@ -51,15 +51,23 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
     evaluationType === 'multiple-choice'
       ? configuration?.formSchema.questions.filter((question) => question.type === 'open-ended') ?? []
       : []
+  // Con formulario propio se revisan sus pasos, rotulados como los ve el estudiante.
+  const narrativeSections = wizard.ownForm
+    ? wizard.steps.map(
+        (step) =>
+          `${step.title}:\n${(wizard.values[step.id] ?? wizard.answers[step.id] ?? '').trim()}`,
+      )
+    : [
+        `Contexto:\n${(wizard.values.context ?? '').trim()}`,
+        `Descripción del incidente:\n${(wizard.values.description ?? '').trim()}`,
+        `Actores involucrados:\n${(wizard.values.actors ?? '').trim()}`,
+        `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
+        ...Object.entries(wizard.answers)
+          .filter(([key]) => key.startsWith('guiding-'))
+          .map(([key, value]) => `${wizard.steps.find((step) => step.id === key)?.title ?? key}:\n${value}`),
+      ]
   const narrativeToCheck = [
-    `Contexto:\n${(wizard.values.context ?? '').trim()}`,
-    `Descripción del incidente:\n${(wizard.values.description ?? '').trim()}`,
-    `Actores involucrados:\n${(wizard.values.actors ?? '').trim()}`,
-    `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
-    ...Object.entries(wizard.answers)
-      .filter(([key]) => key.startsWith('guiding-'))
-      // Se rotula con el título del paso, que es lo que ve el estudiante.
-      .map(([key, value]) => `${wizard.steps.find((step) => step.id === key)?.title ?? key}:\n${value}`),
+    ...narrativeSections,
     ...openEndedQuestions.map(
       (question) =>
         `${question.prompt}:\n${(wizard.answers[`choice-${question.id}`] ?? '').trim()}`,
@@ -171,6 +179,21 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
       {orderedSections.filter((setting) => setting.id !== 'theory-framework').map((setting) => {
         switch (setting.id) {
           case 'objectives-context':
+            // Con formulario propio se muestran el objetivo y la actividad del documento.
+            if (wizard.ownForm) {
+              return (
+                <section key={setting.id} className="space-y-4 rounded-xl border border-border bg-surface p-4 md:p-6">
+                  <div className="space-y-1">
+                    <h2 className="font-heading text-lg font-semibold text-texto">Objetivo</h2>
+                    <p className="leading-relaxed text-texto/80">{wizard.workshop?.description}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="font-heading text-lg font-semibold text-texto">Actividad</h2>
+                    <p className="leading-relaxed text-texto/80">{wizard.ownForm.activity}</p>
+                  </div>
+                </section>
+              )
+            }
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4 md:p-6">
                 <h2 className="font-heading text-lg font-semibold text-texto">Objetivo y contexto</h2>
@@ -304,7 +327,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
             )
           case 'prompt-bank':
             // Con formulario propio, el banco de prompts ya es uno de sus pasos.
-            if (wizard.hasOwnForm) return null
+            if (wizard.ownForm) return null
             return (
               <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
                 <h2 className="font-heading font-semibold text-texto">Banco de prompts y análisis</h2>
