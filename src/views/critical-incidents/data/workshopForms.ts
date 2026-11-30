@@ -15,7 +15,7 @@
  * disponible todavía.
  */
 
-import type { IncidentStep } from '../../../models/criticalIncident'
+import { INCIDENT_STEPS, type IncidentStep } from '../../../models/criticalIncident'
 
 export interface WorkshopForm {
   /** Párrafos de la actividad del taller. */
@@ -199,4 +199,24 @@ export const WORKSHOP_FORMS: Partial<Record<string, WorkshopForm>> = {
       },
     ],
   },
+}
+
+/** Clave con que se guarda la respuesta a la pregunta adicional número `index`. */
+export function extraAnswerKey(index: number): string {
+  return `guiding-${INCIDENT_STEPS.length + index}`
+}
+
+/**
+ * Preguntas de un taller en el orden del formulario, con la clave donde queda
+ * cada respuesta. La usa la revisión docente para rotular lo que se envió.
+ */
+export function getWorkshopQuestions(workshopId: string): { key: string; title: string }[] {
+  const form = WORKSHOP_FORMS[workshopId]
+  if (!form) return INCIDENT_STEPS.map((step) => ({ key: step.id, title: step.title }))
+
+  const narrative = INCIDENT_STEPS.filter((step) => form.fields[step.id]).map((step) => ({
+    key: step.id as string,
+    title: form.fields[step.id]!.title,
+  }))
+  return [...narrative, ...form.extras.map((extra, index) => ({ key: extraAnswerKey(index), title: extra.title }))]
 }

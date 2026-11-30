@@ -31,7 +31,7 @@ export default function ReflectionListItem({
 }: ReflectionListItemProps) {
   const hintCount = reflection.review.hints.length
   const assignedGrade = reflection.review.assignedGrade
-  const suggestedGrade = reflection.aiFeedback.suggestedGrade
+  const suggestedGrade = reflection.aiFeedback?.suggestedGrade ?? null
 
   return (
     <li>
@@ -60,7 +60,7 @@ export default function ReflectionListItem({
         )}
 
         <span className="mt-1 block text-sm text-texto/70">
-          Taller {reflection.workshopNumber} · Intento {reflection.attemptNumber}
+          Taller {reflection.workshopNumber}
         </span>
 
         <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-texto/70">
@@ -80,7 +80,7 @@ export default function ReflectionListItem({
           ) : (
             <span className="inline-flex items-center gap-1 text-xs text-accent-ia/90">
               <Sparkles size={13} aria-hidden="true" />
-              Sugerida: {suggestedGrade.toFixed(1)} (Pendiente)
+              {suggestedGrade !== null ? `Sugerida: ${suggestedGrade.toFixed(1)} (Pendiente)` : 'Sin calificar'}
             </span>
           )}
         </span>
