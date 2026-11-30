@@ -70,6 +70,24 @@ copiados de los documentos de la profesora
   scroll porque el `<main>` del layout tiene su propio overflow.
 - **Celular y tableta:** al final de la página, plegable.
 
+## Ficha del incidente en el Taller 1 (30-11-2026)
+
+El Taller 1 tiene formulario propio (`views/critical-incidents/data/workshopForms.ts`).
+
+| Paso | Se guarda en |
+|---|---|
+| ¿En qué contexto ocurrió? | `context` |
+| ¿Qué ocurrió? | `description` |
+| ¿Quiénes participaron? | `actors` |
+| ¿Por qué fue significativo? | `relevance` |
+| Emociones, estudiantes y banco de prompts | `answers` (`guiding-4` a `guiding-6`) |
+
+- "El Impulso" evalúa los cuatro campos del relato, y se puede pedir recién con
+  los siete pasos completos (la revisión de datos sensibles está en el último).
+- Con más de 4 pasos, la barra solo muestra los números; el título del paso
+  actual se lee en el formulario.
+- La configuración docente de preguntas no afecta a este taller.
+
 ## Registro de cambios por etapa
 
 ### Etapa 1 — Modelos e interfaces TypeScript

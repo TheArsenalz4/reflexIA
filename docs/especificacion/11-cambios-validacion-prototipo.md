@@ -33,8 +33,29 @@ Actualizado el 27 de noviembre de 2026.
 | CAM-13 y CAM-15 (objetivo y producto) | 🟡 Parcial | Cada taller muestra su objetivo y su producto. | Mostrar el bloque Actividad y construir los formularios propios de cada producto (CAM-14). |
 | CAM-19 (marco de referencia a la derecha) | ✅ Implementado | Cada taller muestra el marco teórico de su documento en una columna a la derecha (pantalla ancha); en el celular, plegable al final. Textos en `views/critical-incidents/data/workshopTheory.ts`. | Confirmar: los marcos de los talleres 2, 3 y 4 citan autores que no están en sus lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). |
 | CAM-07 (bibliografía APA) | 🟡 Parcial | Cada taller muestra sus lecturas sugeridas en formato APA. | Mostrar la bibliografía completa en la pantalla del marco teórico. |
+| CAM-14 (pasos propios por taller) | 🟡 Taller 1 | Ficha del incidente en 7 pasos (`views/critical-incidents/data/workshopForms.ts`): contexto, las 5 preguntas y el banco de prompts. | Talleres 2 a 4. El Impulso evalúa solo los 4 campos del relato. |
 
 Las fichas de CAM-09 y CAM-10 describen el código **antes** del cambio; se conservan como registro de lo pedido.
+
+## Por validar con la profesora (30-11-2026)
+
+Salen de cargar su material en la aplicación. Lo marcado como del equipo no está
+en sus documentos.
+
+| N.º | Qué confirmar | Dónde se ve |
+|---|---|---|
+| 1 | Las descripciones de Identificar, Analizar, Teorizar y Transformar: las preguntas son suyas; el resto de cada frase lo resumió el equipo. | Página de inicio |
+| 2 | El propósito se copió tal cual y empieza con "La presente propuesta formativa…": ¿se mantiene ese tono en la web? | Página de inicio, "El proyecto" |
+| 3 | La página menciona la retroalimentación entre pares, que todavía no existe. | Página de inicio y taller |
+| 4 | Títulos de los talleres 2 a 4: los de sus documentos difieren de los anotados en la reunión. | Lista de talleres |
+| 5 | Los marcos teóricos citan autores que no están en las lecturas sugeridas (T2: Brevis-Yéber; T3: Schön, Perrenoud y Domingo; T4: Schön y Domingo). | Columna derecha del taller |
+| 6 | Ficha del Taller 1: el paso "¿En qué contexto ocurrió?" lo agregó el equipo (su rúbrica pide el contexto dentro de "Descripción del hecho"). | Taller 1, paso 1 |
+| 7 | Ficha: los títulos son sus preguntas (se quitó una coma en la de emociones y se acortó la del banco de prompts). Alternativa: titular con los nombres de los criterios. | Taller 1 |
+| 8 | Ficha: bajo cada pregunta se muestra la definición del criterio de su rúbrica; ¿quiere otra orientación para el estudiante? | Taller 1 |
+| 9 | Ficha: los ejemplos grises de los pasos 1 a 4 son del equipo. | Taller 1 |
+| 10 | "El Impulso" revisa solo contexto, hecho, actores y relevancia, y se puede pedir recién con los 7 pasos completos. | Taller 1 |
+| 11 | El Taller 4 no trae escala de notas, y el Taller 2 no tiene criterio de banco de prompts. | Rúbricas |
+| 12 | Las 30 preguntas no traen explicación de la respuesta, y hoy la aplicación la muestra al terminar. | Cuestionario |
 
 ## Decisiones citadas
 
