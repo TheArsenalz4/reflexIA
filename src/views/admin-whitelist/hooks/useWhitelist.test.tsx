@@ -43,6 +43,7 @@ async function renderWhitelist() {
     user: { uid: ADMIN.email, email: 'Admin@ucen.cl', name: 'Admin' },
     role: 'admin',
     status: 'authenticated',
+    sessionNotice: null,
     signIn: async () => 'admin',
     signOut: async () => undefined,
     retryAuthorization: () => undefined,

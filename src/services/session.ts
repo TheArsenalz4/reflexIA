@@ -19,6 +19,14 @@ export interface SessionUser {
   name: string
 }
 
+/**
+ * Por qué se cerró la sesión:
+ * - `expired`: el token pasó su plazo (la API respondió `sesion_vencida`).
+ *   El login lo avisa para que la persona sepa por qué tiene que volver a entrar.
+ * - `closed`: cualquier otro motivo (cerrar sesión, token inválido o acceso revocado).
+ */
+export type SessionEndReason = 'expired' | 'closed'
+
 /** Clave del token en `localStorage`. */
 export const TOKEN_STORAGE_KEY = 'reflexia_auth_token'
 
@@ -26,7 +34,7 @@ export const TOKEN_STORAGE_KEY = 'reflexia_auth_token'
 let memoryToken: string | null = null
 let currentUser: SessionUser | null = null
 // Funciones que se avisan cuando la sesión se cierra.
-const endListeners = new Set<() => void>()
+const endListeners = new Set<(reason: SessionEndReason) => void>()
 
 export function getToken(): string | null {
   try {
@@ -53,8 +61,8 @@ export function setCurrentUser(user: SessionUser | null): void {
   currentUser = user
 }
 
-/** Borra el token y el usuario, y avisa a quienes escuchan. */
-export function clearSession(): void {
+/** Borra el token y el usuario, y avisa a quienes escuchan con el motivo. */
+export function clearSession(reason: SessionEndReason = 'closed'): void {
   memoryToken = null
   currentUser = null
   try {
@@ -62,11 +70,11 @@ export function clearSession(): void {
   } catch {
     // Nada que borrar si localStorage está bloqueado.
   }
-  endListeners.forEach((listener) => listener())
+  endListeners.forEach((listener) => listener(reason))
 }
 
 /** Escucha el cierre de sesión. Devuelve la función para dejar de escuchar. */
-export function onSessionEnd(listener: () => void): () => void {
+export function onSessionEnd(listener: (reason: SessionEndReason) => void): () => void {
   endListeners.add(listener)
   return () => {
     endListeners.delete(listener)

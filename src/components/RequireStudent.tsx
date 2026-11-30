@@ -58,7 +58,7 @@ export default function RequireStudent({
     )
   }
 
-  // 2. No se pudo verificar (sin conexión, Firestore caído, etc.).
+  // 2. No se pudo verificar (sin conexión, la API no responde, etc.).
   if (status === 'error') {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
@@ -71,7 +71,8 @@ export default function RequireStudent({
     )
   }
 
-  // 3. No hay sesión: al login. "replace" evita que "Atrás" vuelva a esta ruta.
+  // 3. No hay sesión (o venció): al login, recordando la ruta para volver a
+  //    ella después de entrar. "replace" evita que "Atrás" vuelva a esta ruta.
   if (status !== 'authenticated') {
     return <Navigate to="/iniciar-sesion" replace state={{ from: location.pathname }} />
   }
