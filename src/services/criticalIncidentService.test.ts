@@ -10,10 +10,6 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { criticalIncidentService } from './criticalIncidentService';
 import { setCurrentUser, setToken } from './session';
 
-jest.mock('./studentProgressService', () => ({
-  studentProgressService: { sync: jest.fn(async () => undefined) },
-}));
-
 interface Call {
   method: string;
   path: string;

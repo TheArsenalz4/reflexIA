@@ -46,7 +46,6 @@ import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps, UNLOCK_GRADE } from '../mod
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
-import { studentProgressService } from './studentProgressService';
 import { apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
 
@@ -66,7 +65,6 @@ type DraftExtras = Pick<IncidentDraft, 'currentStep' | 'answers' | 'isAutoSaved'
 
 /**
  * Datos locales de los borradores, indexados por `workshopId`.
- * `studentProgressService` también lee esta clave para saber si hay borrador.
  */
 type DraftStore = Record<string, DraftExtras>;
 
@@ -568,9 +566,6 @@ export const criticalIncidentService = {
     drafts[payload.workshopId] = extras;
     writeUserStorage(STORAGE_KEYS.DRAFTS, drafts);
 
-    // Avisa al panel docente del avance (no espera ni interrumpe al estudiante).
-    void studentProgressService.sync();
-
     return {
       workshopId: payload.workshopId,
       context: saved.contexto,
@@ -602,7 +597,6 @@ export const criticalIncidentService = {
       method: 'PATCH',
       body: { estado: 'submitted' },
     });
-    void studentProgressService.sync();
     return draft;
   },
 
@@ -625,9 +619,6 @@ export const criticalIncidentService = {
     const drafts = readUserStorage<DraftStore>(STORAGE_KEYS.DRAFTS) ?? {};
     delete drafts[workshopId];
     writeUserStorage(STORAGE_KEYS.DRAFTS, drafts);
-
-    // Avisa al panel docente de que el taller ya no tiene borrador.
-    void studentProgressService.sync();
   },
 
   /**
@@ -698,9 +689,6 @@ export const criticalIncidentService = {
       method: 'POST',
       body: toImpulseBody(generated),
     });
-
-    // Avisa al panel docente del intento de revisión usado.
-    void studentProgressService.sync();
 
     const attempt = toAttempt(workshopId, response.retroalimentacion);
     return {
