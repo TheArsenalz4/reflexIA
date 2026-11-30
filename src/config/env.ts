@@ -23,17 +23,6 @@ export const env = {
   get openRouterApiKey(): string | undefined {
     return import.meta.env.VITE_OPENROUTER_API_KEY
   },
-  /** Configuración web de Firebase (Firestore, mientras se migra a la API). */
-  get firebase() {
-    return {
-      apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
-      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
-      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined,
-      storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined,
-      messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
-      appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
-    }
-  },
   /** true con `npm run dev`; false en el build de producción. */
   get isDev(): boolean {
     return import.meta.env.DEV

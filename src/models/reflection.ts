@@ -88,14 +88,12 @@ export interface Reflection {
   /** Identificador único de la reflexión. */
   id: string;
   /**
-   * Nombre del estudiante, leído de `profiles/{correo}` en Firestore.
-   * Es null si aún no tiene un perfil cargado: en ese caso se muestra el correo.
+   * Nombre del estudiante, según el servidor.
+   * Es null si no tiene nombre cargado: en ese caso se muestra el correo.
    */
   studentName: string | null;
   /**
-   * Correo institucional del estudiante, en minúsculas. Es el dato que une la
-   * reflexión con su nota en Firestore (`evaluations/{correo}`) y con su
-   * nombre (`profiles/{correo}`).
+   * Correo institucional del estudiante, en minúsculas.
    */
   studentEmail: string;
   /** ID del taller al que pertenece (e.g. "workshop-1"). */
