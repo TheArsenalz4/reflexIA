@@ -88,6 +88,33 @@ const projectPurpose =
 const learningObjective =
   'Analizar críticamente un incidente significativo ocurrido durante la práctica profesional, integrando evidencias de la experiencia y fundamentos teóricos para comprender su complejidad, fundamentar juicios profesionales y diseñar propuestas de mejora orientadas al fortalecimiento de los procesos de enseñanza y aprendizaje.'
 
+/**
+ * Regla de Oro y niveles de reflexión, copiados del documento "Fundamentación
+ * para la plataforma" de la profesora. No editar sin su visto bueno.
+ */
+const goldenRule =
+  'Reflexionar no es quejarse. Si la secuencia se convierte en una catarsis sobre "lo difícil que es el sistema educativo", perderá su valor transformador. El foco siempre debe volver a: ¿Qué cuota de control y decisión tengo yo sobre esta situación específica?'
+
+const reflectionLevels = [
+  {
+    title: '1. Reflexión Descriptiva',
+    indicator: 'Descripción técnica',
+    observed: 'Solo narra los hechos cronológicamente sin analizar causas ("Entré, grité, se callaron").',
+  },
+  {
+    title: '2. Reflexión Analítica',
+    indicator: 'Aplicación de principios',
+    observed:
+      'Explica las situaciones basándose en marcos legales, metodologías o teorías conocidas. Incluye, además, su experiencia profesional y el aporte de pares.',
+  },
+  {
+    title: '3. Reflexión Crítica',
+    indicator: 'Conciencia ética y social',
+    observed:
+      'Analiza cómo sus decisiones afectan la equidad, el género, las emociones y el contexto de sus estudiantes.',
+  },
+]
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden bg-bg text-texto">
@@ -246,6 +273,27 @@ export default function LandingPage() {
               <p className="mt-3 text-base leading-relaxed text-texto/80">
                 {learningObjective}
               </p>
+            </div>
+
+            {/* Regla de Oro y niveles de reflexión */}
+            <div className="mx-auto mt-5 max-w-3xl rounded-2xl border border-border border-l-4 border-l-accent-ia bg-bg/60 p-6 sm:p-7">
+              <h3 className="font-heading text-xl font-bold text-texto">La Regla de Oro</h3>
+              <p className="mt-3 text-base leading-relaxed text-texto/80">{goldenRule}</p>
+            </div>
+
+            <div className="mt-12">
+              <h3 className="text-center font-heading text-xl font-bold text-texto">
+                Niveles de Reflexión (adaptada de Sparks-Langer y Colton)
+              </h3>
+              <ol className="mt-5 grid gap-5 md:grid-cols-3">
+                {reflectionLevels.map((level) => (
+                  <li key={level.title} className="rounded-2xl border border-border bg-bg/60 p-6 sm:p-7">
+                    <h4 className="font-heading text-lg font-bold text-texto">{level.title}</h4>
+                    <p className="mt-2 text-sm font-semibold text-secondary">{level.indicator}</p>
+                    <p className="mt-3 text-base leading-relaxed text-texto/70">{level.observed}</p>
+                  </li>
+                ))}
+              </ol>
             </div>
 
             <div className="mt-12 grid gap-5 md:grid-cols-3">
