@@ -304,7 +304,7 @@ export default function IncidentWizard({ workshopId, onDraftChange }: IncidentWi
                 )}
                 {!supportsSensitiveCheck && wizard.submissionStatus === 'sent' && (
                   <p role="status" className="rounded-lg border border-accent-ia/30 bg-accent-ia/5 p-3 text-sm text-texto">
-                    Trabajo enviado al docente para revisión y posible publicación anonimizada.
+                    Trabajo enviado al docente para revisión.
                   </p>
                 )}
               </section>
