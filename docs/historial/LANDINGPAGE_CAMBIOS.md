@@ -43,3 +43,7 @@ profesional docente y los perfiles a los que se dirige el proyecto.
   realizas", no "para pensar".
 - Las descripciones de los cuatro pasos son un resumen del documento y falta que
   la profesora las confirme.
+- La sección "El proyecto" muestra el **propósito** y el **objetivo de
+  aprendizaje** del documento "Fundamentación para la plataforma", copiados sin
+  cambios. Quedan fuera la fundamentación extensa, la "Regla de oro" y los
+  niveles de reflexión.

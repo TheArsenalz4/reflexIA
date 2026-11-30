@@ -78,6 +78,16 @@ const projectPrinciples = [
   },
 ]
 
+/**
+ * Propósito y objetivo de aprendizaje, copiados del documento "Fundamentación
+ * para la plataforma" de la profesora. No editar sin su visto bueno.
+ */
+const projectPurpose =
+  'La presente propuesta formativa tiene como propósito promover el desarrollo de la reflexión crítica sobre la práctica docente mediante el análisis sistemático de incidentes significativos experimentados durante los procesos de práctica profesional. A través de una secuencia progresiva de actividades que transita desde la reconstrucción descriptiva de la experiencia hasta la elaboración de propuestas de mejora sustentadas en evidencia y referentes teóricos, se busca que los estudiantes desarrollen competencias reflexivas que les permitan comprender, interpretar y transformar su actuación pedagógica. Este proceso favorece la articulación entre teoría y práctica, el cuestionamiento de creencias y supuestos profesionales, y la construcción de respuestas innovadoras frente a los desafíos que emergen en contextos educativos reales.'
+
+const learningObjective =
+  'Analizar críticamente un incidente significativo ocurrido durante la práctica profesional, integrando evidencias de la experiencia y fundamentos teóricos para comprender su complejidad, fundamentar juicios profesionales y diseñar propuestas de mejora orientadas al fortalecimiento de los procesos de enseñanza y aprendizaje.'
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden bg-bg text-texto">
@@ -223,10 +233,18 @@ export default function LandingPage() {
               <h2 className="mt-3 font-heading text-3xl font-bold text-texto sm:text-4xl">
                 Una guía para mirar la práctica con nuevos ojos
               </h2>
-              <p className="mt-5 text-base leading-relaxed text-texto/70 sm:text-lg">
-                ReflexIA organiza el trabajo reflexivo en etapas claras. Su
-                propósito es apoyar el aprendizaje profesional y facilitar un
-                diálogo más fundamentado sobre lo que ocurre en el aula.
+              {/* Alineado a la izquierda: un párrafo largo centrado cuesta leerlo. */}
+              <p className="mt-5 text-left text-base leading-relaxed text-texto/70 sm:text-lg">
+                {projectPurpose}
+              </p>
+            </div>
+
+            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border border-l-4 border-l-primary bg-bg/60 p-6 sm:p-7">
+              <h3 className="font-heading text-xl font-bold text-texto">
+                Objetivo de aprendizaje
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-texto/80">
+                {learningObjective}
               </p>
             </div>
 
