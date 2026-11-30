@@ -25,7 +25,7 @@ import type {
   IncidentStepInfo,
   WorkshopAttempt,
 } from '../../../models/criticalIncident';
-import { DEFAULT_WORKSHOP_CONFIG, INCIDENT_STEPS } from '../../../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../../../models/criticalIncident';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
 import type { StepValues } from './useIncidentWizard';
 
@@ -47,12 +47,16 @@ export interface UseImpulseParams {
   hasPassedSensitiveCheck?: boolean;
   /** Solo el formato de relato libre genera impulsos pedagógicos actualmente. */
   impulseAvailable?: boolean;
+  /** Motivo a mostrar cuando no está disponible (si no, el del formato). */
+  unavailableReason?: string;
   /** Impide solicitar el impulso mientras existan respuestas adicionales incompletas. */
   hasCompleteNarrative?: boolean;
   /** Guarda el borrador; se llama justo antes de pedir el impulso. */
   saveDraft: () => Promise<void>;
   /** Se llama cuando se registra un intento, por ejemplo para refrescar el taller. */
   onAttemptRegistered?: () => void;
+  /** Títulos que ve el estudiante, si el taller renombra los pasos. */
+  stepTitles?: Record<string, string>;
 }
 
 /** Todo lo que el hook le entrega al panel. */
@@ -82,6 +86,8 @@ export interface UseImpulseReturn {
   /** Muestra el impulso de otro intento. */
   viewAttempt: (attemptNumber: number) => void;
 
+  /** Pasos del relato que pide el taller, con los títulos que ve el estudiante. */
+  narrativeSteps: IncidentStepInfo[];
   /** Pasos que no llegan al mínimo de caracteres. */
   shortSteps: IncidentStepInfo[];
   /** Cantidad mínima de caracteres por paso para pedir un impulso. */
@@ -121,9 +127,11 @@ export function useImpulse({
   hasSensitiveData,
   hasPassedSensitiveCheck = false,
   impulseAvailable = true,
+  unavailableReason,
   hasCompleteNarrative = true,
   saveDraft,
   onAttemptRegistered,
+  stepTitles,
 }: UseImpulseParams): UseImpulseReturn {
   const [attempts, setAttempts] = useState<WorkshopAttempt[]>([]);
   const [isLoadingAttempts, setIsLoadingAttempts] = useState(true);
@@ -189,7 +197,11 @@ export function useImpulse({
   const viewedFeedback = viewedAttempt?.feedback ?? null;
 
   // Pasos que aún no alcanzan el mínimo de caracteres.
-  const shortSteps = INCIDENT_STEPS.filter((step) => values[step.id].trim().length < minCharacters);
+  const narrativeSteps = getNarrativeSteps(workshopId).map((step) => ({
+    ...step,
+    title: stepTitles?.[step.id] ?? step.title,
+  }));
+  const shortSteps = narrativeSteps.filter((step) => values[step.id].trim().length < minCharacters);
 
   // Se puede pedir un impulso solo si se cumplen TODAS estas condiciones.
   const canRequest =
@@ -209,7 +221,7 @@ export function useImpulse({
     if (isExhausted) {
       blockedReason = `Ya usaste los ${maxAttempts} intentos de revisión de este taller.`;
     } else if (!impulseAvailable) {
-      blockedReason =
+      blockedReason = unavailableReason ??
         'El Impulso está disponible para el formato de relato libre; este formato se completa y guarda sin generar orientaciones automáticas.';
     } else if (!hasCompleteNarrative) {
       blockedReason = 'Completa todos los pasos configurados para poder pedir un impulso.';
@@ -279,6 +291,7 @@ export function useImpulse({
     viewedFeedback,
     viewedAttemptNumber,
     viewAttempt,
+    narrativeSteps,
     shortSteps,
     minCharacters,
     canRequest,

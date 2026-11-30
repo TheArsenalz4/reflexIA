@@ -260,7 +260,7 @@ export default function StudentDashboardView() {
                     Talleres de Incidentes Críticos (RF-03)
                   </h3>
                   <p className="text-sm text-texto/70 max-w-2xl">
-                    Registro de situaciones significativas en aula a través del asistente de 4 pasos (Contexto, Hecho, Actores y Relevancia Pedagógica) con retroalimentación IA ("El Impulso").
+                    Registro de situaciones significativas en aula a través de un asistente paso a paso con retroalimentación IA ("El Impulso").
                   </p>
                 </div>
               </div>

@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Eye,
   Lightbulb,
+  Search,
   ShieldCheck,
   Sparkles,
   UsersRound,
@@ -19,34 +20,38 @@ import { Link } from 'react-router-dom'
    está en las dos listas de abajo y se dibuja con .map().
    ------------------------------------------------ */
 
-/** Pasos del ciclo reflexivo que se muestran en la página. */
+/**
+ * Pasos del ciclo reflexivo que se muestran en la página.
+ * Nombres y preguntas según el documento "Ciclo reflexivo del proceso" de la
+ * profesora: identificar → analizar → teorizar → transformar.
+ */
 const cycleSteps = [
   {
     number: '01',
-    title: 'Comprende',
+    title: 'Identificar',
     description:
-      'Revisa conceptos de reflexión profesional y fortalece tus bases antes de comenzar.',
-    icon: <BookOpen size={22} aria-hidden="true" />,
-  },
-  {
-    number: '02',
-    title: 'Analiza',
-    description:
-      'Describe un incidente de tu práctica con una guía paso a paso y referencias teóricas.',
+      '¿Qué ocurrió? Reconoce y relata por escrito un incidente crítico de tu práctica: los hechos, los actores y el contexto.',
     icon: <Eye size={22} aria-hidden="true" />,
   },
   {
-    number: '03',
-    title: 'Reflexiona',
+    number: '02',
+    title: 'Analizar',
     description:
-      'Examina el contexto, los actores y la relevancia pedagógica de lo ocurrido.',
-    icon: <Sparkles size={22} aria-hidden="true" />,
+      '¿Por qué ocurrió? Examina las causas, las consecuencias, las decisiones pedagógicas y los factores del contexto.',
+    icon: <Search size={22} aria-hidden="true" />,
+  },
+  {
+    number: '03',
+    title: 'Teorizar',
+    description:
+      '¿Cómo se explica desde la teoría? Confronta tu experiencia con referentes teóricos y con la mirada de pares o docentes.',
+    icon: <BookOpen size={22} aria-hidden="true" />,
   },
   {
     number: '04',
-    title: 'Propón',
+    title: 'Transformar',
     description:
-      'Transforma el análisis en una oportunidad de mejora e innovación pedagógica.',
+      '¿Qué haré diferente? Convierte lo aprendido en acciones concretas de mejora de tu práctica.',
     icon: <Lightbulb size={22} aria-hidden="true" />,
   },
 ]
@@ -56,13 +61,13 @@ const projectPrinciples = [
   {
     title: 'Reflexión con fundamento',
     description:
-      'Un recorrido estructurado conecta la experiencia en el aula con marcos teóricos y preguntas que profundizan el análisis.',
+      'Un recorrido estructurado conecta la experiencia en el aula con marcos teóricos y preguntas que profundizan el análisis, e incorpora la experiencia de quien vivió el incidente y el aporte de sus pares.',
     icon: <BookOpen size={22} aria-hidden="true" />,
   },
   {
     title: 'Acompañamiento que orienta',
     description:
-      'La inteligencia artificial se concibe como apoyo formativo: entrega orientaciones para pensar, sin escribir la reflexión por ti.',
+      'La inteligencia artificial se concibe como apoyo formativo: entrega orientaciones para profundizar el análisis que realizas, sin escribir la reflexión por ti.',
     icon: <Sparkles size={22} aria-hidden="true" />,
   },
   {
@@ -72,6 +77,16 @@ const projectPrinciples = [
     icon: <ShieldCheck size={22} aria-hidden="true" />,
   },
 ]
+
+/**
+ * Propósito y objetivo de aprendizaje, copiados del documento "Fundamentación
+ * para la plataforma" de la profesora. No editar sin su visto bueno.
+ */
+const projectPurpose =
+  'La presente propuesta formativa tiene como propósito promover el desarrollo de la reflexión crítica sobre la práctica docente mediante el análisis sistemático de incidentes significativos experimentados durante los procesos de práctica profesional. A través de una secuencia progresiva de actividades que transita desde la reconstrucción descriptiva de la experiencia hasta la elaboración de propuestas de mejora sustentadas en evidencia y referentes teóricos, se busca que los estudiantes desarrollen competencias reflexivas que les permitan comprender, interpretar y transformar su actuación pedagógica. Este proceso favorece la articulación entre teoría y práctica, el cuestionamiento de creencias y supuestos profesionales, y la construcción de respuestas innovadoras frente a los desafíos que emergen en contextos educativos reales.'
+
+const learningObjective =
+  'Analizar críticamente un incidente significativo ocurrido durante la práctica profesional, integrando evidencias de la experiencia y fundamentos teóricos para comprender su complejidad, fundamentar juicios profesionales y diseñar propuestas de mejora orientadas al fortalecimiento de los procesos de enseñanza y aprendizaje.'
 
 export default function LandingPage() {
   return (
@@ -218,10 +233,18 @@ export default function LandingPage() {
               <h2 className="mt-3 font-heading text-3xl font-bold text-texto sm:text-4xl">
                 Una guía para mirar la práctica con nuevos ojos
               </h2>
-              <p className="mt-5 text-base leading-relaxed text-texto/70 sm:text-lg">
-                ReflexIA organiza el trabajo reflexivo en etapas claras. Su
-                propósito es apoyar el aprendizaje profesional y facilitar un
-                diálogo más fundamentado sobre lo que ocurre en el aula.
+              {/* Alineado a la izquierda: un párrafo largo centrado cuesta leerlo. */}
+              <p className="mt-5 text-left text-base leading-relaxed text-texto/70 sm:text-lg">
+                {projectPurpose}
+              </p>
+            </div>
+
+            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border border-l-4 border-l-primary bg-bg/60 p-6 sm:p-7">
+              <h3 className="font-heading text-xl font-bold text-texto">
+                Objetivo de aprendizaje
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-texto/80">
+                {learningObjective}
               </p>
             </div>
 

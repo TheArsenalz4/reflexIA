@@ -29,3 +29,21 @@ profesional docente y los perfiles a los que se dirige el proyecto.
 ## Validación
 
 - Verificación TypeScript y compilación de producción con `npm run build`.
+
+## Cambios de la validación con la profesora (30-11-2026)
+
+- El ciclo reflexivo pasa a ser **Identificar → Analizar → Teorizar →
+  Transformar**, según el documento "Ciclo reflexivo del proceso" que envió la
+  profesora. Reemplaza "Comprende, Analiza, Reflexiona, Propón" y las
+  redacciones propuestas en CAM-01 y CAM-02.
+- CAM-03: "Reflexión con fundamento" suma la experiencia de quien vivió el
+  incidente y el aporte de sus pares (la retroalimentación entre pares todavía
+  no está implementada).
+- CAM-04: la IA entrega orientaciones "para profundizar el análisis que
+  realizas", no "para pensar".
+- Las descripciones de los cuatro pasos son un resumen del documento y falta que
+  la profesora las confirme.
+- La sección "El proyecto" muestra el **propósito** y el **objetivo de
+  aprendizaje** del documento "Fundamentación para la plataforma", copiados sin
+  cambios. Quedan fuera la fundamentación extensa, la "Regla de oro" y los
+  niveles de reflexión.

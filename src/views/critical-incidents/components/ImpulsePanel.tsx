@@ -1,7 +1,6 @@
 import { CircleAlert, Info, Sparkles, X } from 'lucide-react'
 
 import Button from '../../../components/Button'
-import { INCIDENT_STEPS } from '../../../models/criticalIncident'
 import { formatDateTime } from '../../../utils/formatDateTime'
 import type { UseImpulseReturn } from '../hooks/useImpulse'
 
@@ -51,11 +50,12 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
     requestError,
     dismissRequestError,
     requestImpulse,
+    narrativeSteps,
   } = impulse
 
   // Orientaciones del intento elegido, agrupadas por paso en el orden del asistente.
   const groups = viewedFeedback
-    ? INCIDENT_STEPS.map((step) => ({
+    ? narrativeSteps.map((step) => ({
         step,
         hints: viewedFeedback.hints.filter((hint) => hint.step === step.id),
       })).filter((group) => group.hints.length > 0)
@@ -208,7 +208,7 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
         </div>
       ) : (
         <p className="text-base leading-relaxed text-texto/70">
-          Aún no pediste un impulso. Cuando completes los 4 pasos, pídelo para saber qué
+          Aún no pediste un impulso. Cuando completes todos los pasos, pídelo para saber qué
           aspectos de tu relato puedes profundizar.
         </p>
       )}
