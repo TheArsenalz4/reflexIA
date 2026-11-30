@@ -316,21 +316,15 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
                 )}
               </section>
             )
+          // El intercambio entre estudiantes no existe: la sección no se muestra.
+          // Los aportes de pares se registran en los pasos del Taller 3.
           case 'peer-feedback':
-            return (
-              <section key={setting.id} className="space-y-2 rounded-xl border border-border bg-surface p-4">
-                <h2 className="font-heading font-semibold text-texto">Retroalimentación con pares</h2>
-                <p className="text-sm text-texto/70">
-                  Esta sección está configurada, pero el intercambio de comentarios entre estudiantes
-                  aún no está disponible en la plataforma.
-                </p>
-              </section>
-            )
+            return null
           case 'evaluation-rubric':
             return (
               <section key={setting.id} className="space-y-4 rounded-xl border border-border bg-surface p-4">
                 <div>
-                  <h2 className="font-heading font-semibold text-texto">Rúbrica y escala de evaluación</h2>
+                  <h2 className="font-heading font-semibold text-texto">Revisión y El Impulso</h2>
                   <p className="mt-1 text-sm text-texto/70">
                     La revisión oficial corresponde al docente guía y utiliza la escala institucional
                     de 1.0 a 7.0. Los intentos se consumen solo al pedir un impulso.
