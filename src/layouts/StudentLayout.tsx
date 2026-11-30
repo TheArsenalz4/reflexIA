@@ -191,7 +191,7 @@ export default function StudentLayout() {
                   {isTalleresItem && isTheoryApproved === false && (
                     <span
                       className="text-texto/40"
-                      title="Bloqueado hasta aprobar el marco teórico (RF-03)"
+                      title="Bloqueado hasta aprobar el marco teórico"
                     >
                       <Lock size={13} />
                     </span>

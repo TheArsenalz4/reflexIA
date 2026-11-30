@@ -267,7 +267,7 @@ const QUESTION_BANK: QuizQuestion[] = [
       { id: 'd', label: 'No hay razón pedagógica; es una limitación técnica.' },
     ],
     correctOptionId: 'b',
-    explanation: 'Limitar los intentos promueve que el estudiante reflexione con cuidado antes de enviar, evitando entregas impulsivas y fomentando la rigurosidad en el análisis (RF-06).',
+    explanation: 'Limitar los intentos promueve que el estudiante reflexione con cuidado antes de enviar, evitando entregas impulsivas y fomentando la rigurosidad en el análisis.',
   },
   {
     id: 'q-19',
