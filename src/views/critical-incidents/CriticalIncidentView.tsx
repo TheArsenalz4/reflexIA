@@ -2,10 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { Lock } from 'lucide-react'
 
 import Button from '../../components/Button'
-import DevTheoryToggle from './components/DevTheoryToggle'
 import WorkshopWorkspace from './components/WorkshopWorkspace'
 import { useTheoryGate } from './hooks/useTheoryGate'
-import { setSimulatedTheoryApproval } from './dev/theoryApprovalSimulator'
 
 /* ------------------------------------------------
    CriticalIncidentView — HU-03 / RF-03
@@ -18,12 +16,6 @@ export default function CriticalIncidentView() {
   const navigate = useNavigate()
   // Único punto donde se consulta si el marco teórico está aprobado (HU-03 → HU-04).
   const { isApproved, isLoading, error, refresh } = useTheoryGate()
-
-  /* Solo desarrollo: alterna la aprobación simulada y vuelve a consultar. */
-  function handleToggleSimulation() {
-    setSimulatedTheoryApproval(!isApproved)
-    refresh()
-  }
 
   /** Elige qué mostrar: carga, error, bloqueo o el espacio de trabajo del taller. */
   function renderContent() {
@@ -95,8 +87,6 @@ export default function CriticalIncidentView() {
           Registra y analiza, paso a paso, un incidente crítico de tu práctica.
         </p>
       </header>
-
-      <DevTheoryToggle isApproved={isApproved} onToggle={handleToggleSimulation} />
 
       {renderContent()}
     </div>
