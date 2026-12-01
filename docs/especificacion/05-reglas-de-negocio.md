@@ -31,7 +31,7 @@ Estado: ✅ Cumple · 🟡 Cumple parcialmente · ❌ No implementada · ❔ Por
 | RN-11 | Cada solicitud de impulso a la IA descuenta 1 intento del taller. Al llegar a cero se bloquea la edición y la entrega se registra con su estado actual. El límite por taller es 3 por defecto y lo puede modificar el profesor guía (DEC-11). | HU-02, HU-06, DEC-11 | ✅ |
 | RN-12 | La IA evalúa según la rúbrica del taller, responde en ≤ 10 s y **nunca redacta ni corrige** el texto del estudiante: solo señala criterios omitidos mediante orientaciones. | Lab 5 (RF-02) | 🟡 IA simulada (GAP-07) |
 | RN-13 | Si el relato contiene nombres de personas, colegios o ubicaciones sin anonimizar, se resaltan, se muestra la norma y se deshabilita el envío a la IA hasta corregirlos. | Lab 5 (RF-05) | 🟡 (GAP-06) |
-| RN-14 | Se avanza al taller siguiente cuando la nota del taller es 7,0 (100% de la rúbrica) o cuando el taller se cierra por intentos agotados. Al agotar los intentos queda como nota la más alta obtenida (DEC-12). | Lab 5 (RF-06), DEC-12 | 🟡 Cierre por intentos agotados sin implementar (GAP-05) |
+| RN-14 | Se avanza al taller siguiente cuando la nota del taller es **4,0 o más** (DEC-18; antes 7,0) o cuando el taller se cierra por intentos agotados. Con menos de 4,0, el estudiante mejora su trabajo y lo vuelve a enviar. Al agotar los intentos queda como nota la más alta obtenida (DEC-12). | Lab 5 (RF-06), DEC-12, DEC-18 | 🟡 Cierre por intentos agotados sin implementar (GAP-05) |
 | RN-15 | El plazo de cada taller lo configura el profesor guía. Al vencer, el taller se cierra automáticamente: queda la nota más alta obtenida, o 1,0 (gris) si no hubo ninguna revisión, y se abre el siguiente (DEC-13). | Lab 5 (RF-06), DEC-13 | ❌ (GAP-05) |
 
 ## Evaluación y visualización
