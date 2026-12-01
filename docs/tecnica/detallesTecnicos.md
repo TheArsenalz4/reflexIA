@@ -120,8 +120,6 @@ referencias, la privacidad y “El Impulso”.
 | `SensitiveDataPreview` | Presenta el texto analizado y destaca los posibles datos sensibles sin reescribir el relato; contiene una vista interna para el estado detectado. |
 | `ImpulsePanel` | Presenta orientaciones de “El Impulso”, estados de carga/error y el contador e historial de intentos. |
 | `WorkshopResultBanner` | Comunica el resultado registrado para el taller y sus efectos en el recorrido. |
-| `DevTheoryToggle` | Control de desarrollo para simular la aprobación del marco teórico. |
-| `DevWorkshopResultToggle` | Control de desarrollo para simular o restablecer el resultado de un taller. |
 
 Los dos controles `Dev*` son herramientas de demostración y se muestran solo
 en desarrollo. `SensitiveDataPreview` puede representar distintos subestados

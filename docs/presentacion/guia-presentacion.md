@@ -110,7 +110,7 @@ npm run dev
 | 13 | Profesor guía | `/docente/reflexiones`: ver la propuesta de la IA, editarla y validarla | HU-02 |
 | 14 | Profesor guía | `/docente/innovaciones`: evaluar entregas, anonimizar/publicar las elegibles y consultar la biblioteca compartida | HU-07 |
 
-**Truco de demo:** con `npm run dev` aparecen botones de simulación en los talleres (`DevTheoryToggle` y `DevWorkshopResultToggle`). Sirven para aprobar el marco teórico o simular el resultado de un taller sin repetir todo el flujo. No aparecen en producción (`import.meta.env.DEV`).
+**Para la demo:** el marco teórico se aprueba de verdad (8 de 10), porque el servidor corrige y guarda el intento. Conviene tener lista una cuenta de estudiante que ya lo aprobó.
 
 **Responsive (RNF-03):** mostrar alguna pantalla a 360 px de ancho con las herramientas de desarrollo del navegador (modo dispositivo).
 
