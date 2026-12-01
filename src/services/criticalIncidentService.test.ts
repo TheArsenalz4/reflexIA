@@ -251,7 +251,7 @@ describe('nota del taller y desbloqueo (F-7)', () => {
     fecha: '2026-11-30T15:00:00-03:00',
   });
 
-  it.each([3.5, 6.9])('con %s el taller siguiente sigue bloqueado', async (nota) => {
+  it.each([1, 3.9])('con %s el taller siguiente sigue bloqueado', async (nota) => {
     evaluations = [grade(nota)];
 
     const { workshops } = await criticalIncidentService.fetchWorkshops();
@@ -260,8 +260,8 @@ describe('nota del taller y desbloqueo (F-7)', () => {
     expect(workshops[1].status).toBe('locked');
   });
 
-  it('con 7,0 se abre solo el taller siguiente', async () => {
-    evaluations = [grade(7)];
+  it.each([4, 7])('con %s se abre solo el taller siguiente', async (nota) => {
+    evaluations = [grade(nota)];
 
     const { workshops } = await criticalIncidentService.fetchWorkshops();
 
