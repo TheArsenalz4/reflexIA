@@ -2,6 +2,8 @@
 
 ReflexIA es una aplicación web orientada a la práctica profesional docente de la Universidad Central de Chile (`@ucen.cl`), diseñada para estructurar la reflexión pedagógica profunda, acompañar el análisis de incidentes críticos de aula mediante inteligencia artificial formativa y resguardar la privacidad ética de los relatos escolares.
 
+**Sitio publicado:** **https://reflex-ia-iota.vercel.app** (Vercel) · **API:** **https://reflexia-backend.onrender.com/api** (Render, repositorio [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)).
+
 ---
 
 ## 📋 Requisitos Funcionales (RF) y Estado de Implementación
@@ -110,9 +112,9 @@ Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](htt
 
 ### Despliegue
 
-- **Frontend:** **Vercel** (plan gratuito), desde `main`.
-- **Backend:** **Render** (plan gratuito), en el repositorio [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd).
-- La dirección de la API llega por la variable `VITE_API_URL`, definida en el panel de Vercel; no se escribe en el código.
+- **Frontend:** **Vercel** (plan gratuito), desde `main`: https://reflex-ia-iota.vercel.app
+- **Backend:** **Render** (plan gratuito), en el repositorio [reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd): https://reflexia-backend.onrender.com (la API en `/api`). Tras 15 minutos sin visitas se duerme y la primera petición puede tardar cerca de un minuto.
+- La dirección de la API llega por la variable `VITE_API_URL` (`https://reflexia-backend.onrender.com/api`), definida en el panel de Vercel; no se escribe en el código. Cambiarla exige un **Redeploy**.
 
 Pasos, variables y verificación: guía [`integracion-y-despliegue.md`](https://github.com/jimm-96/reflexIA_BackEnd/blob/main/docs/integracion-y-despliegue.md) del backend (tareas F-9 y B-6).
 
