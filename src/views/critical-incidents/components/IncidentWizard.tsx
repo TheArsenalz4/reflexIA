@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { ArrowLeft, ArrowRight, Lock, Save, Shield } from 'lucide-react'
 
 import Button from '../../../components/Button'
+import { UNLOCK_GRADE } from '../../../models/criticalIncident'
+import { formatGrade } from '../../../utils/formatGrade'
 import { useIncidentWizard } from '../hooks/useIncidentWizard'
 import { useTheoryReferences } from '../hooks/useTheoryReferences'
 import { useSensitiveDataDetector } from '../hooks/useSensitiveDataDetector'
@@ -161,7 +163,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
             {wizard.workshop.title} bloqueado
           </h2>
           <p className="text-texto/70">
-            Este taller se abre cuando tengas un 7.0 en el taller anterior.
+            Este taller se abre cuando apruebes el anterior con un {formatGrade(UNLOCK_GRADE)} o más.
           </p>
         </div>
       </div>

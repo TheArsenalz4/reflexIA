@@ -46,6 +46,7 @@ import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps, UNLOCK_GRADE } from '../mod
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
 import { generateImpulse } from '../utils/impulseGenerator';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
+import { formatGrade } from '../utils/formatGrade';
 import { apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
 
@@ -336,7 +337,7 @@ function toAttempt(workshopId: string, stored: ApiFeedback): WorkshopAttempt {
  *
  * Prioridad del estado: `completed` > `locked` > `in-progress` > `available`.
  * Un taller con nota, aprobado o reprobado, cuenta como completado. El
- * siguiente solo se desbloquea si esa nota es 7,0 (DEC-12). El bloqueo por
+ * siguiente solo se desbloquea con `UNLOCK_GRADE` (4,0). El bloqueo por
  * aprobación de HU-04 NO se calcula aquí (ver `useTheoryGate`).
  */
 function buildWorkshops(
@@ -416,7 +417,7 @@ async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
   }
   if (workshop.status === 'locked') {
     throw new Error(
-      'Este taller aún está bloqueado. Necesitas un 7.0 en el taller anterior.',
+      `Este taller aún está bloqueado. Necesitas un ${formatGrade(UNLOCK_GRADE)} en el taller anterior.`,
     );
   }
   if (workshop.attemptsUsed >= workshop.maxAttempts) {

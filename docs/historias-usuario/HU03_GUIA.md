@@ -64,7 +64,7 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 | Intentos usados y máximo | `intentos_usados` de la reflexión e `intentos_maximos` de `/talleres/` |
 | Respuestas de las preguntas del taller (`answers`) | `respuestas` en `/reflexiones/` (B-10) |
 | Paso actual | `localStorage` (el backend no lo guarda) |
-| Resultado del taller | `/evaluaciones/`; el siguiente se abre solo con 7,0 (F-7) |
+| Resultado del taller | `/evaluaciones/`; el siguiente se abre con 4,0 o más (F-7, DEC-18) |
 
 - **Descartar** un borrador vacía los textos: el estudiante no puede eliminar reflexiones.
 - **Plantilla:** el estudiante recibe siempre la plantilla por defecto; la configuración docente llega con B-9.
