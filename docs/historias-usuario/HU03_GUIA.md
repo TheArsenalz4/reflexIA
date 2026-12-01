@@ -43,12 +43,7 @@ src/
         │   ├── StepWizard.tsx               # Indicador de los 4 pasos
         │   ├── IncidentStepForm.tsx         # Campo de texto de cada paso
         │   ├── TheoryReferenceSidebar.tsx   # Panel de referencias
-        │   ├── DraftManager.tsx             # Guardar y descartar borrador
-        │   ├── DevTheoryToggle.tsx          # Solo desarrollo: simula la aprobación
-        │   └── DevWorkshopResultToggle.tsx  # Solo desarrollo: simula el resultado del taller
-        ├── dev/
-        │   ├── theoryApprovalSimulator.ts   # Solo desarrollo
-        │   └── useWorkshopResultSimulator.ts # Solo desarrollo: resultado del taller
+        │   └── DraftManager.tsx             # Guardar y descartar borrador
         ├── hooks/
         │   ├── useTheoryGate.ts             # Único punto de contacto con HU-04
         │   ├── useIncidentWizard.ts         # Lógica y estado del asistente
@@ -179,7 +174,7 @@ Los 4 talleres (tema, resumen, descripción y plazo) están definidos en el serv
 
 - **`useTheoryGate`**: único punto de contacto con HU-04. Llama a `theoryQuizService.getApprovalStatus()` y **falla cerrado**: si no puede verificar la aprobación, trata al estudiante como no aprobado y muestra el error.
 - **`CriticalIncidentView`**: muestra los estados de carga, error con reintento, bloqueado (con enlace al marco teórico) y desbloqueado. El bloqueo se aplica en la vista, no solo en el menú, así que entrar por URL directa tampoco lo evita.
-- **`DevTheoryToggle` y `theoryApprovalSimulator`**: permiten simular la aprobación solo con `npm run dev` (`import.meta.env.DEV`), mientras la vista de HU-04 no esté integrada. Escriben directamente la clave `reflexia_theory_approval` del servicio de HU-04, un acoplamiento deliberado y temporal; se eliminan al integrar HU-04.
+- **`DevTheoryToggle` y `theoryApprovalSimulator`**: permitían simular la aprobación solo con `npm run dev` mientras HU-04 no estaba integrada. Se eliminaron con F-5: la aprobación ahora viene de la API.
 - **`vite-env.d.ts`**: archivo estándar de Vite que faltaba; sin él TypeScript no reconoce `import.meta.env`.
 
 ### Etapa 4 — Hook de lógica y estado del asistente
@@ -307,8 +302,6 @@ Hasta la Etapa 10, el botón de un taller llevaba a `/estudiante/innovaciones/:w
 | Colores del resultado | El taller aprobado usa `perf-excellent` (verde esmeralda) a pedido del equipo; AI_GUIDELINES §4 define "aprobado" como azul verdoso (`perf-pass`) y reserva el esmeralda para "sobresaliente". | `AI_GUIDELINES.md` §4 |
 | Mínimo de caracteres | `minCharactersPerField` (50) está definido pero sin uso: el avance exige solo texto no vacío; el mínimo aplicará al envío. | Decisión del equipo |
 | Intentos por taller | ¿2 o 3? Se usa 3 por defecto. | `AI_GUIDELINES.md` §11 |
-| Integración con HU-04 | La vista del marco teórico ya está integrada en `main`: `DevTheoryToggle` y `theoryApprovalSimulator` pueden eliminarse si el equipo lo decide; `useTheoryGate` no necesita cambios. | Coordinación con HU-04 |
-| Herramientas de desarrollo | `DevTheoryToggle`, `theoryApprovalSimulator`, `DevWorkshopResultToggle` y `useWorkshopResultSimulator` solo se muestran con `npm run dev`; eliminarlas al conectar HU-04 y el backend. | Antes del paso a producción |
 | Rutas | Los talleres (lista y asistente) están en `/estudiante/talleres` y `/estudiante/talleres/:workshopId`, como pide AI_GUIDELINES §6; `/estudiante/innovaciones` es un placeholder para RF-07. Falta decidir en qué carpeta vive cada vista: `repository/` contiene hoy la lista de talleres, no la biblioteca de innovaciones. Las rutas se cambian en `utils/routes.ts` y en `App.tsx`. | Acordar con el equipo |
 | Dashboard | La tarjeta "Talleres Prácticos" muestra "Habilitados (4)" fijo; podría leer `useWorkshops`. | Coordinación con HU-04 |
 | Backend | No existe; el servicio usa `localStorage` y cada método tiene su `TODO` de Axios. | Coordinación con backend |

@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **164 pruebas en 17 archivos, todas pasan**, sin errores de tipos.
+Al cierre de este documento: **170 pruebas en 18 archivos, todas pasan**, sin errores de tipos.
 
 ---
 
@@ -68,7 +68,8 @@ Al cierre de este documento: **164 pruebas en 17 archivos, todas pasan**, sin er
 |---|---|---|---|
 | `src/utils/theoryQuizGrading.test.ts` | Reglas del cuestionario (DEC-15): tope de nota por bloque de intentos (7,0 / 5,0 / 4,0), escala de 1,0 a 7,0 con exigencia del 60 %, nota con tope, aprobación con 8 de 10, intentos restantes y bloqueo al agotar los 9. | 32 | CU-08 |
 | `src/utils/formatGrade.test.ts` | Las notas se muestran con un decimal y coma (por ejemplo, `6,3`). | 5 | CU-08 |
-| `src/services/theoryQuizService.test.ts` | `submitAttempt` guarda la nota de cada intento con el tope del bloque, toma el número de intento del historial y marca el intento que se acaba por tiempo. Rechaza envíos después de aprobar o tras 9 intentos. Corrige el historial guardado antes de las reglas nuevas. Hoy prueba el almacenamiento local; cambiará con F-5. | 12 | CU-08 |
+| `src/services/theoryQuizService.test.ts` | Con `fetch` simulado: elige 10 preguntas distintas de `/preguntas/`, revuelve sus alternativas y nunca recibe la respuesta correcta; falla si hay menos de 10. Envía a `/intentos-cuestionario/rendir/` solo las respuestas (una sin responder va como `null`) y usa la nota del servidor. Convierte los rechazos "Ya aprobaste" y "Usaste los 9 intentos" en `TheoryQuizSubmitError`. Ordena el historial y calcula la aprobación (sin intentos, aprobado y bloqueado). | 13 | F-5 |
+| `src/views/theory-verification/TheoryQuizView.test.tsx` | Con `fetch` simulado, recorre la pantalla como un estudiante: sin intentos muestra las instrucciones y el intento 1 de 9; al rendir muestra la nota que calculó el servidor y cuántas respuestas fueron correctas e incorrectas, sin decir cuáles, y envía solo las respuestas. Si ya aprobó abre en el resultado con el acceso a los talleres; con 9 intentos sin aprobar muestra el bloqueo; sin conexión muestra el error. | 5 | P-3 |
 
 ### Biblioteca de innovaciones (HU-07)
 
@@ -78,11 +79,7 @@ Al cierre de este documento: **164 pruebas en 17 archivos, todas pasan**, sin er
 
 ### Pendientes
 
-| Archivo | Qué debe probar | Responsable | Depende de |
-|---|---|---|---|
-| `src/views/theory-verification/TheoryQuizView.test.tsx` | Con `fetch` simulado, muestra las preguntas y, al enviar, la nota que devolvió la API. | Estudiante 3 (P-3) | F-5 |
-
-Al terminar cada una, muevan su fila a la sección que corresponde y actualicen el total.
+No quedan pruebas pendientes. Las nuevas se agregan en la sección que corresponde, actualizando el total.
 
 ---
 
@@ -114,7 +111,7 @@ Al terminar cada una, muevan su fila a la sección que corresponde y actualicen 
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] });
   ```
-- **Reemplazar un módulo:** `jest.mock('./ruta', () => ({ … }))`. Jest lo mueve al inicio del archivo, antes de los `import`, así que dentro solo puede usar variables cuyo nombre empiece con `mock` (ver `theoryQuizService.test.ts`).
+- **Reemplazar un módulo:** `jest.mock('./ruta', () => ({ … }))`. Jest lo mueve al inicio del archivo, antes de los `import`, así que dentro solo puede usar variables cuyo nombre empiece con `mock` (ver `useWhitelist.test.tsx`).
 - **Pantallas con sesión:** envuelvan el componente en `AuthContext.Provider` con un valor simulado, y en `MemoryRouter` si navega (ver `LoginView.test.tsx`). Para el `AuthProvider` real, ver `AuthContext.test.tsx`.
 - **Interacción:** usen `userEvent` (escribe y hace clic como una persona) y busquen por lo que ve el usuario: `getByRole`, `getByLabelText`, `findByText`.
 - **`MemoryRouter`:** pásenle `future={{ v7_startTransition: true, v7_relativeSplatPath: true }}` para evitar los avisos de React Router v7 en la salida.

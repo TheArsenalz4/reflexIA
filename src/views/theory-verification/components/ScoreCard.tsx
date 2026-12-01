@@ -4,8 +4,10 @@
  * Pantalla de resultados tras completar un intento del cuestionario.
  *
  * Muestra: puntaje con indicador visual circular, estado de
- * aprobación/reprobación, detalle por pregunta con explicación,
- * intentos restantes y acciones (reintentar o continuar a talleres).
+ * aprobación/reprobación, cuántas respuestas fueron correctas e
+ * incorrectas, intentos restantes y acciones (reintentar o continuar a
+ * talleres). No dice cuáles fueron correctas, para no delatar el banco de
+ * preguntas (decidido el 30-11-2026, F-5).
  *
  * No tiene estado propio (R5): recibe todo desde useTheoryQuiz.
  * Usa solo tokens de color y tipografía (R3).
@@ -13,7 +15,7 @@
  */
 
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Minus, RotateCcw, X } from 'lucide-react'
+import { ArrowRight, RotateCcw } from 'lucide-react'
 import Button from '../../../components/Button'
 import type { QuizAttempt, TheoryApprovalStatus, QuizConfig } from '../../../models/theoryQuiz'
 import type { PerformanceStatus } from '../../../models/teacherDashboard'
@@ -61,7 +63,9 @@ export default function ScoreCard({
   onRetry,
 }: ScoreCardProps) {
   const navigate = useNavigate()
-  const { score, totalQuestions, answers, questions, status, attemptNumber, grade, maxGrade } = attempt
+  const { score, totalQuestions, status, attemptNumber, grade, maxGrade } = attempt
+  // Las no respondidas (por tiempo agotado) cuentan como incorrectas.
+  const incorrect = totalQuestions - score
   const percentage = Math.round((score / totalQuestions) * 100)
   const passed = score >= config.passingScore
   const hasAttemptsRemaining = approval.result
@@ -169,6 +173,9 @@ export default function ScoreCard({
             Intento {attemptNumber} de {config.maxAttempts} · Bloque {block} · Nota máxima {formatGrade(maxGrade)}
           </div>
           <div className="rounded-lg border border-border bg-surface px-4 py-2 text-sm text-texto">
+            Correctas: <strong>{score}</strong> · Incorrectas: <strong>{incorrect}</strong>
+          </div>
+          <div className="rounded-lg border border-border bg-surface px-4 py-2 text-sm text-texto">
             Mínimo para aprobar: {config.passingScore}/{totalQuestions}
           </div>
         </div>
@@ -205,86 +212,6 @@ export default function ScoreCard({
           ) : (
             <BlockedNotice maxAttempts={config.maxAttempts} />
           )}
-        </div>
-      </div>
-
-      {/* Detalle por pregunta */}
-      <div>
-        <h3 className="mb-4 font-heading text-lg font-semibold text-texto">
-          Revisión de respuestas
-        </h3>
-
-        <div className="flex flex-col gap-3">
-          {questions.map((question, index) => {
-            const answer = answers.find((a) => a.questionId === question.id)
-            const isCorrect = answer?.isCorrect ?? false
-            const selectedOption = question.options.find(
-              (o) => o.id === answer?.selectedOptionId,
-            )
-            const correctOption = question.options.find(
-              (o) => o.id === question.correctOptionId,
-            )
-            const wasNotAnswered = !answer || answer.selectedOptionId === ''
-
-            return (
-              <details
-                key={question.id}
-                className={`overflow-hidden rounded-xl border transition-colors ${
-                  isCorrect
-                    ? 'border-accent-ia/30 bg-surface'
-                    : wasNotAnswered
-                      ? 'border-border bg-surface'
-                      : 'border-perf-fail/30 bg-surface'
-                }`}
-              >
-                <summary
-                  className={`flex cursor-pointer items-center gap-3 p-4 text-sm font-medium transition-colors ${
-                    isCorrect
-                      ? 'bg-accent-ia/5 text-texto'
-                      : wasNotAnswered
-                        ? 'bg-bg text-texto/80'
-                        : 'bg-perf-fail/5 text-texto'
-                  }`}
-                >
-                  {/* Ícono de estado */}
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-                      isCorrect
-                        ? 'bg-accent-ia'
-                        : wasNotAnswered
-                          ? 'bg-perf-none'
-                          : 'bg-perf-fail'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {isCorrect ? <Check size={14} /> : wasNotAnswered ? <Minus size={14} /> : <X size={14} />}
-                  </span>
-                  <span className="flex-1">
-                    <strong>Pregunta {index + 1}:</strong> {question.statement.slice(0, 80)}
-                    {question.statement.length > 80 ? '…' : ''}
-                  </span>
-                </summary>
-
-                <div className="flex flex-col gap-2 border-t border-border/50 bg-surface p-4 pl-12 text-sm leading-relaxed text-texto">
-                  {wasNotAnswered ? (
-                    <p className="italic text-texto/70">No respondida.</p>
-                  ) : (
-                    <p>
-                      <strong>Tu respuesta:</strong> {selectedOption?.label ?? '—'}
-                    </p>
-                  )}
-                  {!isCorrect && (
-                    <p className="text-accent-ia">
-                      <strong>Respuesta correcta:</strong> {correctOption?.label ?? '—'}
-                    </p>
-                  )}
-                  <p className="mt-1 rounded-lg border-l-4 border-accent-ia bg-bg p-3 text-xs leading-relaxed text-texto/85">
-                    {question.explanation}
-                  </p>
-                </div>
-              </details>
-            )
-          })}
         </div>
       </div>
     </div>

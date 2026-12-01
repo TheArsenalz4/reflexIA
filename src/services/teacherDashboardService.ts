@@ -8,8 +8,7 @@
  * - `/estudiantes/`: los estudiantes activos, con su nombre y correo (B-8).
  * - `/reflexiones/`: lo que enviaron y los impulsos usados en cada taller.
  * - `/evaluaciones/`: la nota y el resultado que validó el docente.
- * - `/intentos-cuestionario/`: el marco teórico. El cuestionario todavía no
- *   guarda ahí sus resultados (F-5), así que hoy llega vacío.
+ * - `/intentos-cuestionario/`: el marco teórico (los guarda `rendir`, F-5).
  * - `/talleres/`: los intentos máximos de cada taller.
  *
  * Los plazos son los mismos que hoy ven los estudiantes; leerlos del servidor
