@@ -2,12 +2,13 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 
 import { UNLOCK_GRADE, type WorkshopResult } from '../../../models/criticalIncident'
 import { getWorkshopQuestions } from '../data/workshopForms'
+import { formatGrade } from '../../../utils/formatGrade'
 
 /* ------------------------------------------------
    WorkshopResultBanner — resultado del taller (RF-03)
    Muestra la nota que validó el docente, su comentario,
    las orientaciones y las observaciones de la nota. El
-   siguiente taller solo se abre con 7,0 (DEC-12). El
+   siguiente taller se abre con 4,0 (`UNLOCK_GRADE`). El
    resultado se indica con ícono y texto, no solo con
    color. El rojo es el color semántico de desempeño
    reprobatorio (AI_GUIDELINES §4).
@@ -26,7 +27,9 @@ function nextStepMessage(grade: number, hasNext: boolean): string {
     return hasNext ? 'Ya puedes continuar con el siguiente taller.' : 'Completaste el último taller.'
   }
   const improve = 'Revisa los comentarios, mejora tu trabajo y vuelve a enviarlo.'
-  return hasNext ? `El siguiente taller se abre con un 7.0. ${improve}` : improve
+  return hasNext
+    ? `El siguiente taller se abre con un ${formatGrade(UNLOCK_GRADE)} o más. ${improve}`
+    : improve
 }
 
 export default function WorkshopResultBanner({
