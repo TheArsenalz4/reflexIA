@@ -91,6 +91,8 @@ interface ApiReflection extends ApiTexts {
 interface ApiWorkshop {
   id: number;
   numero: number;
+  titulo: string;
+  fecha_limite: string | null;
   intentos_maximos: number;
 }
 
@@ -161,7 +163,7 @@ const WORKSHOP_DEFINITIONS: Pick<
     description:
       'Evocar una experiencia de aula significativa y sacarla a la luz sin ' +
       'juzgarla aún.',
-    deadline: '2026-10-15',
+    deadline: null,
   },
   {
     id: 'workshop-2',
@@ -174,7 +176,7 @@ const WORKSHOP_DEFINITIONS: Pick<
       'identificando las causas, decisiones pedagógicas, factores contextuales ' +
       'y creencias docentes involucradas, con el propósito de comprender su ' +
       'impacto en los procesos de enseñanza y aprendizaje.',
-    deadline: '2026-10-22',
+    deadline: null,
   },
   {
     id: 'workshop-3',
@@ -185,7 +187,7 @@ const WORKSHOP_DEFINITIONS: Pick<
     description:
       'Iluminar el problema con teoría pedagógica para evitar que la reflexión ' +
       'sea solo "sentido común".',
-    deadline: '2026-10-29',
+    deadline: null,
   },
   {
     id: 'workshop-4',
@@ -200,7 +202,7 @@ const WORKSHOP_DEFINITIONS: Pick<
       'el proceso reflexivo, los referentes teóricos estudiados y evidencias ' +
       'de la práctica, con el propósito de mejorar la toma de decisiones ' +
       'pedagógicas y fortalecer el desarrollo profesional docente.',
-    deadline: '2026-11-05',
+    deadline: null,
   },
 ];
 
@@ -345,11 +347,16 @@ function buildWorkshops(
   drafts: Record<string, unknown>,
   usage: UsageStore,
   results: ResultStore,
+  apiWorkshops: ApiWorkshop[],
 ): Workshop[] {
   const { maxAttemptsPerWorkshop } = DEFAULT_WORKSHOP_CONFIG;
   const workshops: Workshop[] = [];
 
   WORKSHOP_DEFINITIONS.forEach((definition, index) => {
+    const apiWorkshop = apiWorkshops.find((workshop) => workshop.numero === definition.number);
+    if (!apiWorkshop) {
+      throw new Error(`El taller ${definition.number} no está cargado en el servidor.`);
+    }
     const used = usage[definition.id];
     const result = results[definition.id];
     const previousUnlocks =
@@ -363,6 +370,8 @@ function buildWorkshops(
 
     workshops.push({
       ...definition,
+      title: apiWorkshop.titulo,
+      deadline: apiWorkshop.fecha_limite,
       status,
       bestScore: result ? result.grade : null,
       attemptsUsed: used?.used ?? 0,
@@ -492,7 +501,7 @@ export const criticalIncidentService = {
     );
 
     return {
-      workshops: buildWorkshops(drafts, usage, results),
+      workshops: buildWorkshops(drafts, usage, results, talleres),
       config: DEFAULT_WORKSHOP_CONFIG,
     };
   },

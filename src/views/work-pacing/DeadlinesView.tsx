@@ -70,7 +70,7 @@ export default function DeadlinesView() {
         </Button>
       </header>
 
-      {/* Aclara que los datos son simulados (prototipo). */}
+      {/* Aclara qué ajustes ya se aplican y cuál sigue siendo local. */}
       <PrototypeNotice />
 
       {/* Aviso del resultado de guardar o restablecer. */}

@@ -20,6 +20,7 @@ let calls: Call[] = [];
 let reflections: Record<string, unknown>[] = [];
 let feedbacks: Record<string, unknown>[] = [];
 let maxAttempts = 3;
+let workshopDeadline: string | null = null;
 let evaluations: Record<string, unknown>[] = [];
 /** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
 let storesAnswers = true;
@@ -61,7 +62,15 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   calls.push({ method, path, body });
 
   let data: unknown = reflections;
-  if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: maxAttempts }];
+  if (path === '/talleres/') {
+    data = [1, 2, 3, 4].map((numero) => ({
+      id: 10 + numero,
+      numero,
+      titulo: `Título oficial ${numero}`,
+      fecha_limite: workshopDeadline,
+      intentos_maximos: maxAttempts,
+    }));
+  }
   if (path === '/retroalimentaciones/') data = feedbacks;
   if (path === '/evaluaciones/') data = evaluations;
   if (method === 'POST') data = reflection(body);
@@ -102,6 +111,7 @@ beforeEach(() => {
   reflections = [];
   feedbacks = [];
   maxAttempts = 3;
+  workshopDeadline = null;
   storesAnswers = true;
   evaluations = [];
 });
@@ -176,6 +186,21 @@ describe('borradores contra la API', () => {
 
     expect(workshops[0].status).toBe('in-progress');
     expect(workshops[1].status).toBe('locked');
+  });
+
+  it('usa la configuración de la API en la vista y conserva por separado los valores por defecto', async () => {
+    maxAttempts = 2;
+    workshopDeadline = '2026-12-15';
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+    const defaults = await criticalIncidentService.fetchWorkshopPacingDefaults();
+
+    expect(workshops[0]).toMatchObject({
+      title: 'Título oficial 1',
+      deadline: workshopDeadline,
+      maxAttempts: 2,
+    });
+    expect(defaults[0]).toMatchObject({ deadline: null, maxAttempts: 3 });
   });
 });
 
