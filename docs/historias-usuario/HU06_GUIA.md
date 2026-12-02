@@ -9,7 +9,7 @@ Este módulo implementa el **panel de plazos e intentos** para el rol **Profesor
 Para cada actividad del flujo del estudiante (el **marco teórico** y los **talleres 1 a 4**), el profesor puede configurar:
 
 - La **fecha límite** de entrega (o dejarla sin plazo).
-- El **máximo de intentos** de revisión, entre 1 y 10.
+- El **máximo de intentos** de revisión, entre 1 y 3.
 
 Además puede ver un resumen, guardar o descartar cambios, y restablecer todo a los valores originales.
 
@@ -20,7 +20,7 @@ Criterios de aceptación y dónde se cumplen:
 | El panel es accesible en un máximo de 2 clics desde la pantalla principal, con el menú visual institucional (azules y verde esmeralda) | `TeacherLayout`: la opción **Plazos e intentos** del menú lateral está a **1 clic** del panel docente |
 | La interfaz se ve de forma óptima en cualquier dispositivo (móviles desde 360 px, tablets y escritorios) | Diseño móvil primero: tarjetas en columna, campos de 16 px, barra de guardado adaptada. Falta revisarlo en dispositivos reales (ver "Cómo probar") |
 
-> **Alcance — leer antes de probar.** El proyecto es **solo frontend**. La configuración se guarda en `localStorage`, es decir, **solo en el navegador de quien la edita**, y **todavía no modifica** los plazos ni los intentos que ven los estudiantes: los servicios de talleres (HU-03) y del marco teórico (HU-04) siguen usando sus valores fijos. Por eso el panel muestra el aviso **"Datos simulados"**. Cómo conectarlo está en "Modificaciones futuras".
+> **Alcance — leer antes de probar.** Los plazos e intentos de los talleres 1 a 4 se leen y guardan en la API (`GET/PATCH /talleres/`) y los estudiantes reciben esos valores. El ajuste del marco teórico aún se conserva solo en `localStorage` y no cambia las reglas del cuestionario. Los plazos de los talleres se muestran, pero el backend todavía no impide entregas tardías.
 
 ### Ubicación en el código
 
@@ -29,7 +29,7 @@ src/
 ├── models/
 │   └── workPacing.ts                    # Tipos, límites de intentos y el id del marco teórico
 ├── services/
-│   └── workPacingService.ts             # Mock con localStorage (firmas estables)
+│   └── workPacingService.ts             # Talleres en API; ajuste del marco teórico local
 ├── utils/
 │   └── workPacingDates.ts               # Validar, comparar y dar formato a fechas límite
 ├── layouts/
@@ -46,7 +46,7 @@ src/
             ├── PacingSaveBar.tsx        # Barra fija: guardar o descartar
             ├── ResetDefaultsModal.tsx   # Confirmar el restablecimiento
             ├── PacingNotice.tsx         # Aviso del resultado de guardar o restablecer
-            ├── PrototypeNotice.tsx      # Aviso de "Datos simulados"
+            ├── PrototypeNotice.tsx      # Aviso sobre el alcance de la persistencia
             └── fieldStyles.ts           # Estilos compartidos de los campos
 ```
 
@@ -74,7 +74,7 @@ Hay **5 tarjetas**: el marco teórico y los talleres 1 a 4, en el orden del fluj
 - La **insignia del plazo**: *Sin plazo*, *Vence en N días*, *Vence hoy* o *Vencido hace N días*. Cada estado se distingue por ícono y texto, no solo por color.
 - La etiqueta **Modificado**, si los valores guardados difieren de los originales.
 - **Fecha límite**: un selector de fecha, con el botón **Quitar plazo** para dejar la actividad sin fecha.
-- **Intentos máximos**: botones **−** y **+** con el número en medio. Se limita entre 1 y 10.
+- **Intentos máximos**: botones **−** y **+** con el número en medio. Se limita entre 1 y 3.
 - Una **vista previa** de lo que verá el estudiante, por ejemplo *"Intentos de revisión: 0 de 3 · Plazo: 15 oct 2026"*, y los valores originales si hubo cambios.
 
 ### Validación del orden de los plazos
@@ -103,7 +103,7 @@ El módulo sigue el patrón del proyecto (ver `CLAUDE.md`):
 
 ```text
 models/workPacing.ts           → tipos y constantes
-services/workPacingService.ts  → datos (hoy localStorage, mañana API)
+services/workPacingService.ts  → configuración de talleres en API; marco teórico local
 views/work-pacing/hooks/       → toda la lógica y el estado
 views/work-pacing/components/  → solo presentación
 DeadlinesView.tsx              → conecta el hook con los componentes
@@ -127,19 +127,19 @@ Comparar `draft` con `saved` indica si **hay cambios sin guardar** (`isDirty`). 
 
 El servicio guarda únicamente las actividades cuyos valores **difieren de los originales** (`overrides`), no las cinco. La ventaja: los valores originales siguen siendo los de la plataforma. Si mañana alguien cambia el plazo por defecto del Taller 3 y el profesor nunca lo tocó, el cambio se refleja solo.
 
-### 4. Servicio mock con firmas estables
+### 4. Servicio conectado a la API
 
-`workPacingService` expone tres métodos `async` que hoy leen y escriben `localStorage`, con latencia simulada de 400 ms y con el `TODO` del endpoint que los reemplazará:
+`workPacingService` obtiene y modifica en la API la configuración de los cuatro talleres. El ajuste del marco teórico sigue siendo local porque el backend aún no tiene un endpoint para esa actividad:
 
 | Método | Qué hace | Endpoint previsto |
 |---|---|---|
-| `fetchConfig()` | Devuelve lo que el profesor configuró (solo las actividades modificadas) | `GET /api/work-pacing` |
-| `saveConfig(overrides)` | Guarda la configuración, reemplazando la anterior | `PUT /api/work-pacing` |
-| `resetConfig()` | Borra todo: vuelve a los valores originales | `DELETE /api/work-pacing` |
+| `fetchConfig()` | Devuelve valores vigentes de talleres y el ajuste local del marco teórico | `GET /talleres/` |
+| `saveConfig(overrides)` | Envía los cambios de talleres; conserva localmente el ajuste del marco teórico | `PATCH /talleres/<id>/` |
+| `resetConfig()` | Restaura los cuatro talleres a fecha nula y 3 intentos; borra el ajuste local | `PATCH /talleres/<id>/` |
 
-- Clave de `localStorage`: **`reflexia_work_pacing`**. Si el JSON está dañado, se parte de una configuración vacía en vez de romper la pantalla.
-- Al guardar, el servicio **valida** como lo haría un backend: intentos enteros entre 1 y 10, y fechas que existan (el 30 de febrero se rechaza). Si falla, lanza un `WorkPacingError` con un código (`invalid-attempts` o `invalid-deadline`).
-- El servicio **no conoce los talleres ni el marco teórico**: guarda por el id de la actividad. Los ids son `theory-quiz` y `workshop-1` a `workshop-4`.
+- El backend es la fuente de verdad para fechas e intentos de talleres. `criticalIncidentService.fetchWorkshops()` también usa esos campos al presentar las actividades a los estudiantes.
+- La clave `reflexia_work_pacing` solo conserva el ajuste local del marco teórico. Si el contenido está dañado, el panel muestra un error en vez de reemplazarlo silenciosamente.
+- Al guardar, el servicio valida intentos enteros entre 1 y 3 y fechas reales. Si falla una actualización de varios talleres, intenta revertir las anteriores; si no puede hacerlo, pide recargar el panel para consultar el estado real.
 
 ### 5. Errores con código y mensajes para el usuario
 
@@ -150,7 +150,7 @@ Igual que en la whitelist, el servicio no devuelve textos de interfaz, solo cód
 El hook arma las 5 actividades así:
 
 - El **marco teórico** se define en el propio hook: sin plazo por defecto y con los intentos de `DEFAULT_QUIZ_CONFIG` (HU-04).
-- Los **talleres** salen de `criticalIncidentService.fetchWorkshopPacingDefaults()` (HU-03): devuelve su título, tema, fecha límite e intentos por defecto, sin leer el progreso de un estudiante ni requerir una sesión estudiantil. El hook solo **lee**; no modifica nada del servicio de HU-03. Así el profesor puede abrir el panel sin autenticarse como estudiante y no se repiten los datos de los talleres.
+- Los **valores originales** de los talleres salen de `criticalIncidentService.fetchWorkshopPacingDefaults()`; los valores actuales guardados se leen desde la API. Mantenerlos separados permite que las etiquetas **Modificado** y **Restablecer** sigan funcionando tras editar un taller.
 
 Esta dependencia importa para las modificaciones futuras (ver abajo, punto "Ojo con los valores por defecto").
 
@@ -180,7 +180,7 @@ Igual que en otros hooks del proyecto, `useWorkPacing` cuenta las cargas (`lates
 
 ### Etapa 1 — Modelo y utilidades de fechas (`de65ecb`)
 
-`models/workPacing.ts` (actividades, `ActivityPacing`, límites de 1 a 10 intentos, id del marco teórico) y `utils/workPacingDates.ts` (validar, comparar y dar formato a fechas).
+`models/workPacing.ts` (actividades, `ActivityPacing`, límites de 1 a 3 intentos, id del marco teórico) y `utils/workPacingDates.ts` (validar, comparar y dar formato a fechas).
 
 ### Etapa 2 — Servicio mock (`488d96e`)
 
@@ -219,86 +219,31 @@ Esta guía.
 ## Cómo probar
 
 1. `npm run dev`, entrar al panel docente (`/docente`) y abrir **Plazos e intentos** desde el menú lateral (un solo clic).
-2. Revisar el aviso de **Datos simulados**, las 3 tarjetas de resumen y las 5 actividades. Con los valores originales, "Personalizadas" debe decir "0 de 5" y el botón **Restablecer** debe estar deshabilitado.
+2. Revisar el aviso de alcance, las 3 tarjetas de resumen y las 5 actividades. Con los valores originales, "Personalizadas" debe decir "0 de 5" y el botón **Restablecer** debe estar deshabilitado.
 3. Subir los intentos de un taller con **+**: aparece la barra inferior, la etiqueta **Modificado** y "Valores originales" bajo la vista previa.
 4. Poner el plazo del **Taller 2** anterior al del **Taller 1**: la tarjeta muestra el error y **Guardar cambios** se bloquea. Corregir la fecha y el error desaparece.
-5. Pulsar **Guardar cambios**: aparece el aviso de éxito y la barra desaparece. Recargar la página y comprobar que los valores se mantienen.
+5. Pulsar **Guardar cambios**: aparece el aviso de éxito y la barra desaparece. Comprobar que los talleres cambian en el servidor (y en otra sesión) y recargar la página.
 6. Pulsar **Descartar** tras cambiar algo: el panel vuelve a lo guardado.
 7. Pulsar **Quitar plazo** en una actividad: la insignia pasa a "Sin plazo".
 8. **Restablecer valores por defecto**: abre la confirmación; al aceptar, todo vuelve a los valores originales.
 9. Repetir lo anterior en un ancho de **360 px** (herramientas de desarrollo → modo dispositivo): las tarjetas van en columna y los botones de la barra inferior ocupan todo el ancho. Comprobar también que la barra no tape el final de la página.
-10. `npx tsc --noEmit` para la verificación de tipos (no hay tests en el proyecto).
+10. Ejecutar `npm test`, `npm run lint` y `npm run build`.
 
-Para volver a los datos iniciales, borrar la clave `reflexia_work_pacing` en las herramientas de desarrollo (**Application → Local Storage**), o ejecutar `localStorage.removeItem('reflexia_work_pacing')` en la consola y recargar.
+Para restaurar los talleres usa **Restablecer valores por defecto**. La clave `reflexia_work_pacing` solo guarda el ajuste local del marco teórico.
 
 ---
 
 ## Modificaciones futuras
 
-Esta sección deja por escrito lo que falta para que el panel tenga efecto real. Las modificaciones tocan código de **HU-03** (talleres) y **HU-04** (marco teórico), así que hay que **acordarlas con sus responsables** antes de hacerlas.
+La integración F-4 conecta los talleres con el backend. Los valores originales (`fecha_limite: null`, 3 intentos) se mantienen separados de los valores vigentes de la API para que **Modificado** y **Restablecer** sigan funcionando.
 
-### 1. Que la configuración llegue a los estudiantes
+### 1. Integrar la configuración del marco teórico
 
-Hoy los valores nacen fijos en estos lugares:
+El backend todavía no tiene un campo ni un endpoint para la fecha límite o el máximo de intentos del cuestionario. Por eso el ajuste `theory-quiz` es local y no modifica las reglas de `theoryQuizService`. Para conectarlo hay que acordar y modelar esa configuración en el backend antes de sustituir el almacenamiento local.
 
-| Qué | Dónde está hoy fijo | Historia |
-|---|---|---|
-| Fecha límite de cada taller | `WORKSHOP_DEFINITIONS` en `services/criticalIncidentService.ts` (`deadline` de cada taller) | HU-03 |
-| Intentos máximos de cada taller | `DEFAULT_WORKSHOP_CONFIG.maxAttemptsPerWorkshop` en `models/criticalIncident.ts`, leído en `buildWorkshops` (`maxAttempts: maxAttemptsPerWorkshop`) | HU-03 |
-| Intentos máximos del marco teórico | `DEFAULT_QUIZ_CONFIG.maxAttempts` en `models/theoryQuiz.ts`, usado en `services/theoryQuizService.ts` (`fetchQuestions`, `submitAttempt` y `getConfig`) | HU-04 |
+### 2. Alcance actual de los valores de taller
 
-Las pantallas del estudiante **ya muestran** "Intentos de revisión: X de Y" y las fechas, y leen esos valores de las listas de talleres y de la configuración. Por eso **no habría que cambiar las vistas**: basta con que los servicios dejen de usar el valor fijo y consulten primero la configuración del profesor.
-
-**HU-03 — `criticalIncidentService.ts`:** en `fetchWorkshops`, leer la configuración y pasársela a `buildWorkshops`:
-
-```ts
-import { workPacingService } from './workPacingService';
-
-// en fetchWorkshops():
-const { overrides } = await workPacingService.fetchConfig();
-return {
-  workshops: buildWorkshops(drafts, attempts, results, overrides),
-  config: DEFAULT_WORKSHOP_CONFIG,
-};
-
-// en buildWorkshops(), al armar cada taller:
-const override = overrides[definition.id];
-workshops.push({
-  ...definition,
-  // Si el profesor configuró el taller, manda su valor, incluso "sin plazo".
-  deadline: override ? override.deadline : definition.deadline,
-  maxAttempts: override ? override.maxAttempts : maxAttemptsPerWorkshop,
-  // ...el resto igual
-});
-```
-
-> **Cuidado con `??`.** No usar `override?.deadline ?? definition.deadline`: cuando el profesor **quita** un plazo (`null`), el `??` lo reemplazaría por el plazo original. Hay que decidir por la **existencia del override**, como en el ejemplo.
-
-**HU-04 — `theoryQuizService.ts`:** reemplazar las tres apariciones de `const config = DEFAULT_QUIZ_CONFIG` (y el `return DEFAULT_QUIZ_CONFIG` de `getConfig`) por una función que combine la configuración:
-
-```ts
-import { THEORY_ACTIVITY_ID } from '../models/workPacing';
-import { workPacingService } from './workPacingService';
-
-async function getEffectiveConfig(): Promise<QuizConfig> {
-  const { overrides } = await workPacingService.fetchConfig();
-  const override = overrides[THEORY_ACTIVITY_ID];
-  return override
-    ? { ...DEFAULT_QUIZ_CONFIG, maxAttempts: override.maxAttempts }
-    : DEFAULT_QUIZ_CONFIG;
-}
-// uso: const config = await getEffectiveConfig();
-```
-
-Además, `useTheoryQuiz` parte con `useState(DEFAULT_QUIZ_CONFIG)`; conviene que cargue la configuración desde `theoryQuizService.getConfig()` para mostrar el valor real desde el inicio.
-
-**Decisión de diseño a acordar.** Hoy los servicios de HU-03 y HU-04 **no se conocen entre sí** (por ejemplo, el de incidentes no sabe nada de HU-04). Con esta modificación ambos pasarían a importar `workPacingService`. Alternativa: que los hooks de cada historia lean la configuración y la pasen al servicio, sin que los servicios dependan unos de otros. Hay que elegir una.
-
-### 2. Ojo con los valores por defecto
-
-Hoy `useWorkPacing` obtiene los **valores originales** de los talleres llamando a `criticalIncidentService.fetchWorkshopPacingDefaults()`. Si esa función empieza a devolver los valores **ya modificados** por el profesor (modificación anterior), el panel los tomaría como si fueran los originales: se perdería la etiqueta **Modificado** y **Restablecer** dejaría de devolver a lo original.
-
-Solución recomendada: que los valores por defecto vivan en **un solo lugar**, por ejemplo una constante `DEFAULT_PACING` en `models/workPacing.ts` con la fecha y los intentos originales de cada actividad. Los servicios de HU-03 y HU-04 y el hook del panel la leerían, y desaparecería la duplicación de fechas fijas. Es la modificación más importante para mantener el proyecto **coherente**.
+`criticalIncidentService.fetchWorkshops()` toma `fecha_limite` e `intentos_maximos` de `GET /talleres/`; el panel docente los actualiza con `PATCH /talleres/<id>/`. El estudiante ve el plazo y el backend aplica el máximo de intentos al pedir una revisión. La fecha aún es informativa: su cumplimiento requiere la decisión de diseño de la sección siguiente.
 
 ### 3. Hacer cumplir los plazos
 
@@ -312,18 +257,12 @@ Hoy ningún código **impide** guardar o enviar un taller después de su fecha l
 
 RF-06 pide "visualizar contadores de intentos restantes". En el lado del estudiante **ya existen** ("Intentos de revisión: X de Y", "Intentos usados: X de Y"). Un contador **por estudiante en el panel del profesor** requiere datos de varios estudiantes, que hoy no existen: los servicios actuales guardan el progreso de un único estudiante, sin identificador. Es una evolución del panel docente de seguimiento, no de esta pantalla.
 
-### 5. Conectar el backend
+### 5. Trabajo pendiente
 
-1. En `workPacingService.ts`, reemplazar el cuerpo de cada método por la llamada Axios de su `TODO`, sin cambiar las firmas.
-2. Eliminar la latencia simulada y las funciones de `localStorage`.
-3. Mantener los códigos de `WorkPacingError` en las respuestas de error, para que `useWorkPacing` siga mostrando los mismos mensajes.
-4. El backend debe **repetir las validaciones** (intentos de 1 a 10, fechas reales y orden de plazos): la validación del frontend solo sirve para avisar rápido al usuario.
-5. Con un backend, la configuración es **compartida**: lo que el profesor guarde lo verán los estudiantes en cualquier navegador. Hoy no es así: el profesor y el estudiante solo comparten la configuración si usan **el mismo navegador**.
-
-### 6. Documentación a actualizar cuando se integre
-
-- `CLAUDE.md`: agregar la clave `reflexia_work_pacing` a las claves de `localStorage` y anotar que HU-06 está integrada, indicando si ya llega a los estudiantes.
-- `AI_GUIDELINES.md` §11: la pregunta "¿2 o 3 intentos?" pasa a ser una decisión del profesor (1 a 10 en este panel).
+- Incorporar al backend la configuración del marco teórico antes de conectar ese ajuste.
+- Acordar si los plazos serán solo informativos o impedirán envíos tardíos.
+- Mantener los límites del frontend (1 a 3) alineados con las validaciones del backend.
+- Si se requiere trazabilidad, agregar al modelo del backend quién modificó la configuración y cuándo.
 
 ---
 
@@ -331,14 +270,11 @@ RF-06 pide "visualizar contadores de intentos restantes". En el lado del estudia
 
 | Tema | Detalle | Referencia |
 |---|---|---|
-| La configuración no llega a los estudiantes | Los servicios de HU-03 y HU-04 usan valores fijos. Ver "Modificaciones futuras" § 1 | RF-06 |
-| Valores por defecto duplicados | Los plazos originales están fijos en `criticalIncidentService` y los lee el panel. Conviene una única fuente (`DEFAULT_PACING`). Ver § 2 | Coordinación con HU-03 |
+| Marco teórico no conectado | El ajuste del cuestionario queda en `localStorage`; el backend no tiene configuración equivalente | Coordinación con HU-04 |
 | Plazos sin efecto | Pasada la fecha límite no se bloquea nada. Ver § 3 | Por definir con la cliente |
-| Límite de intentos | El rango de 1 a 10 es provisional. `AI_GUIDELINES` §11 deja abierto si son 2 o 3 | `AI_GUIDELINES.md` §11 |
-| Sin plazo para el marco teórico | HU-04 no tiene el concepto de fecha límite; el panel permite configurarla pero nada la muestra | Coordinación con HU-04 |
-| Mismo navegador | La configuración vive en `localStorage`, así que solo la ve quien la edita | Backend |
+| Límite de intentos | El frontend y el backend permiten configurar entre 1 y 3 intentos | HU-03 |
+| Sin plazo para el marco teórico | HU-04 no tiene un campo de fecha límite; ese ajuste local no se aplica al cuestionario | Coordinación con HU-04 |
 | Sin historial | No se registra quién cambió un plazo ni cuándo (solo la fecha del último guardado). RF-01 y la trazabilidad lo piden para otros módulos | Backend |
 | Plazos sin hora | La fecha límite es solo un día, sin hora de cierre | Decisión de diseño |
 | Código repetido | La tarjeta de resumen y los estilos de campo son copias de los de la whitelist. Mover a `src/components/` (regla R2) | Acordar con el equipo |
 | Pantalla no revisada en dispositivos | El diseño es móvil primero, pero falta una revisión visual en 360 px y en tablet | RNF-03 |
-| Backend | No existe; el servicio usa `localStorage` y cada método tiene su `TODO` de Axios | Coordinación con backend |
