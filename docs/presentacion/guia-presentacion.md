@@ -17,7 +17,7 @@ Guía para presentar el proyecto según la pauta de evaluación. Sigue el mismo 
 - [ ] Node.js 18 o superior instalado (`node -v`).
 - [ ] Probado en limpio: clonar `main` en otra carpeta, `npm install` y `npm run dev` sin errores.
 - [ ] `npm run lint` y `npm run build` pasan.
-- [ ] Archivo `.env` listo con `VITE_OPENROUTER_API_KEY` (lo necesita la detección de datos sensibles, HU-05). **No se sube a GitHub.**
+- [ ] `OPENROUTER_API_KEY` configurada como secreto del backend para generar impulsos; nunca en el `.env` de Vite.
 - [ ] Una cuenta por rol, registrada en Firebase **y** activa en la whitelist: estudiante, profesor guía y administrador. Las contraseñas las maneja cada uno; **nunca** se escriben en este archivo ni en el repositorio.
 - [ ] Navegador con la sesión cerrada, para mostrar el login desde cero.
 - [ ] Repartido quién presenta cada parte (ver sección 5).
@@ -74,9 +74,9 @@ cd reflexIA
 # 2. Instalar dependencias (crea node_modules)
 npm install
 
-# 3. Crear el .env a partir del ejemplo y poner la API key de OpenRouter
+# 3. Crear el .env local del frontend para la dirección de la API
 cp .env.example .env          # en Windows (cmd): copy .env.example .env
-#    editar .env → VITE_OPENROUTER_API_KEY=...
+#    editar .env → VITE_API_URL=http://localhost:8000/api
 
 # 4. Levantar el servidor de desarrollo
 npm run dev
@@ -84,7 +84,7 @@ npm run dev
 ```
 
 - Firebase **no** necesita configuración: `src/services/firebase.ts` trae la configuración web pública por defecto.
-- Sin `VITE_OPENROUTER_API_KEY`, todo funciona **excepto** la detección de datos sensibles (HU-05).
+- El detector de datos sensibles funciona localmente y no requiere API key. El impulso real requiere `OPENROUTER_API_KEY` en el backend.
 - Comprobaciones de calidad: `npm run lint` (tipos de TypeScript) y `npm run build` (compilación de producción).
 
 ---
@@ -119,10 +119,10 @@ npm run dev
 | HU | Qué resuelve | Ruta | Archivos principales |
 |---|---|---|---|
 | HU-01 Whitelist | Quién puede entrar | `/admin/whitelist` | `models/whitelist.ts` → `services/whitelistService.ts` (Firestore) → `views/admin-whitelist/hooks/useWhitelist.ts`, `useBulkUpload.ts` → `WhiteListView.tsx` |
-| HU-02 Retroalimentación | El Impulso (estudiante) y revisión (profesor) | `/estudiante/talleres/:id`, `/docente/reflexiones` | `utils/impulseGenerator.ts`, `views/critical-incidents/hooks/useImpulse.ts`; `models/reflection.ts` → `services/reflectionService.ts` → `views/reflections/hooks/useReflections.ts`, `useReflectionReview.ts` |
+| HU-02 Retroalimentación | El Impulso con contexto pedagógico (estudiante) y revisión (profesor) | `/estudiante/talleres/:id`, `/docente/reflexiones` | `services/criticalIncidentService.ts` → `views/critical-incidents/hooks/useImpulse.ts`; `models/reflection.ts` → `services/reflectionService.ts` → revisión docente |
 | HU-03 Incidentes críticos | Asistente paso a paso con borradores | `/estudiante/talleres/:workshopId` | `models/criticalIncident.ts` → `services/criticalIncidentService.ts` → `hooks/useIncidentWizard.ts` → `components/IncidentWizard.tsx` |
 | HU-04 Marco teórico | Cuestionario que desbloquea los talleres | `/estudiante/marco-teorico` | `models/theoryQuiz.ts` → `services/theoryQuizService.ts` → `views/theory-verification/hooks/useTheoryQuiz.ts` → `TheoryQuizView.tsx` |
-| HU-05 Datos sensibles | Detectar nombres y colegios en el relato | Dentro del asistente | `models/sensitiveData.ts` → `services/openRouterService.ts` (IA) → `hooks/useSensitiveDataDetector.ts` → `components/SensitiveDataPreview.tsx` |
+| HU-05 Datos sensibles | Detectar identificadores habituales localmente y solicitar revisión/confirmación | Dentro del asistente | `models/sensitiveData.ts` → `services/localSensitiveDataService.ts` (reglas locales) → `hooks/useSensitiveDataDetector.ts` → `components/SensitiveDataPreview.tsx` |
 | HU-06 Plazos e intentos | El profesor regula el ritmo | `/docente/plazos` | `models/workPacing.ts` → `services/workPacingService.ts` → `views/work-pacing/hooks/useWorkPacing.ts` → `DeadlinesView.tsx` |
 | HU-07 Innovaciones | Entregas privadas, revisión docente y biblioteca pública anonimizada | `/estudiante/innovaciones`, `/docente/innovaciones` | `innovationService.ts` → `useInnovations.ts` / `useInnovationReview.ts` → `InnovationsView.tsx` |
 | HU-08 Autenticación | Login por rol | `/iniciar-sesion` | `services/firebase.ts`, `services/authService.ts` → `context/AuthContext.tsx` → `hooks/useAuth.ts` → `components/RequireStudent.tsx`, `views/auth/LoginView.tsx` |
@@ -141,7 +141,7 @@ Cada HU tiene una guía detallada en [`../historias-usuario/`](../historias-usua
 - **Tailwind CSS v3**: estilos con tokens de color propios (`primary`, `accent-ia`, `perf-*`…), en `tailwind.config.js` y `src/assets/styles/tokens.css`.
 - **React Router v6**: rutas anidadas por rol.
 - **Firebase**: Authentication (login) y Cloud Firestore (whitelist).
-- **OpenRouter**: API de IA para detectar datos sensibles.
+- **OpenRouter**: generación de orientaciones pedagógicas desde el backend; no recibe texto hasta que el estudiante confirma su anonimización.
 - **lucide-react**: íconos.
 
 ### 4.2 Arquitectura en capas (cada feature sigue la misma cadena)
@@ -186,10 +186,10 @@ views/<feature>/<Feature>View.tsx → arma la pantalla dentro del layout de su r
 
 ### 4.6 Flujo del asistente de incidentes críticos (HU-03, HU-05 y HU-02)
 
-1. `IncidentWizard` combina cuatro hooks: `useIncidentWizard` (pasos y borrador), `useTheoryReferences` (bibliografía del paso), `useSensitiveDataDetector` (IA de datos sensibles) y `useImpulse` (El Impulso).
+1. `IncidentWizard` combina cuatro hooks: `useIncidentWizard` (pasos y borrador), `useTheoryReferences` (bibliografía del paso), `useSensitiveDataDetector` (verificación local) y `useImpulse` (El Impulso).
 2. **Borrador:** se guarda con el botón, cada 30 segundos (autoguardado) y al cambiar de paso o cerrar la pestaña. **Guardar un borrador nunca descuenta intentos.**
-3. **Datos sensibles:** `openRouterService` envía el texto a la IA y, si un modelo gratuito falla, rota a otro. Si hay datos sensibles, no se puede pedir un impulso.
-4. **El Impulso:** cada solicitud sí cuenta como intento (máximo 3 por taller) y exige al menos 50 caracteres por paso. La IA solo indica qué falta; **nunca** redacta el texto del alumno.
+3. **Datos sensibles:** `localSensitiveDataService` busca identificadores habituales sin red. Como es una heurística, el estudiante revisa el relato y confirma que lo anonimizó; el backend vuelve a bloquear patrones detectables.
+4. **El Impulso:** cada solicitud sí cuenta como intento (máximo 3 por taller) y exige al menos 50 caracteres por paso. El backend recupera contexto pedagógico por taller (RAG) y OpenRouter genera preguntas orientadoras, nunca el texto del alumno.
 
 ### 4.7 Hooks y componentes que conviene saber explicar
 
@@ -220,7 +220,7 @@ views/<feature>/<Feature>View.tsx → arma la pantalla dentro del layout de su r
 - **¿Qué hace `lazy` y `Suspense` en `App.tsx`?** Cada pantalla se descarga solo cuando se visita (carga inicial más liviana). `Suspense` muestra "Cargando…" mientras tanto.
 - **¿Cómo protegen las rutas?** Con `RequireStudent` y `allowedRoles`. Además, Firestore tiene reglas de seguridad: la protección real no depende solo del frontend.
 - **¿Por qué `localStorage` por usuario?** Porque aún no hay backend para talleres y cuestionario. Se agrega el UID a la clave para que dos usuarios del mismo navegador no vean datos del otro.
-- **¿Qué es real y qué es simulado?** Real: login (Firebase Auth), whitelist, seguimiento docente y nota oficial que asigna el profesor (Firestore) y detección de datos sensibles (OpenRouter). Simulado en el frontend: cuestionario y talleres (`localStorage`), El Impulso (`impulseGenerator`), los relatos de las reflexiones y la biblioteca (datos de ejemplo). Los servicios mantienen su firma para reemplazarlos por una API sin cambiar los hooks.
+- **¿Qué hace la IA?** El Impulso usa RAG con síntesis del ciclo reflexivo, fundamentación, talleres y bibliografía; esto no modifica ni entrena los pesos del modelo. El proveedor solo recibe el relato tras revisión y confirmación de anonimización.
 - **¿Cómo cumplen la privacidad?** Sin RUT, solo correos `@ucen.cl` autorizados, detección de nombres antes de procesar y relatos que identifican a terceros solo por su rol. El estudiante en práctica sí se identifica con su nombre y correo ante su profesor guía.
 - **¿Por qué no usan rojo en botones o errores?** Por pedido de la cliente: el rojo se reserva para el desempeño reprobado.
 
@@ -229,7 +229,8 @@ views/<feature>/<Feature>View.tsx → arma la pantalla dentro del layout de su r
 - La configuración de plazos e intentos (HU-06) se guarda, pero todavía no la leen los talleres ni el cuestionario.
 - Los relatos de las reflexiones son de ejemplo y están asignados a tres cuentas de prueba: el almacenamiento local por cuenta impide leer los relatos reales de otro estudiante. La nota que el profesor valida sí se guarda en Firestore.
 - El panel docente lee datos reales de Firestore, pero los nombres se cargan a mano, las notas solo llegan desde esas reflexiones de ejemplo (o por carga manual) y los plazos son los fijos de los talleres, no los de `/docente/plazos`. El "aprobado" lo calcula el navegador del estudiante, así que no es a prueba de manipulación sin un backend.
-- El Impulso se genera con reglas en el frontend (no con un modelo de IA).
+- La detección local es heurística y puede pasar por alto identificadores; no es una garantía de anonimización.
+- La propuesta de nota y rúbrica que ve el profesor sigue siendo heurística; solo las orientaciones al estudiante se generan con el modelo.
 - Los límites de nota (aprobado de 4.0 a 5.0 y sobresaliente de 5.0 a 7.0) se solapan en el 5.0; se tomó 5.0 como sobresaliente, y falta confirmarlo con la cliente.
 
 ---

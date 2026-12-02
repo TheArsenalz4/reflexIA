@@ -73,7 +73,13 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   }
   if (path === '/retroalimentaciones/') data = feedbacks;
   if (path === '/evaluaciones/') data = evaluations;
-  if (method === 'POST') data = reflection(body);
+  if (path.endsWith('/generar-impulso/')) {
+    data = {
+      comentario_general: 'Profundiza la relación entre los hechos y el aprendizaje.',
+      pistas: [{ id: 'ia-contexto-1', paso: 'contexto', mensaje: '¿Qué antecedentes ayudan a comprenderlo?' }],
+    };
+  }
+  if (method === 'POST' && path === '/reflexiones/') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
   if (path.endsWith('/impulsos/')) {
     data = {
@@ -343,8 +349,11 @@ describe('impulsos contra la API', () => {
       propuesta_ia: expect.any(String),
       detalle_ia: { pistas: expect.any(Array), nota_sugerida: expect.any(Number) },
     });
+    expect(
+      writes().find((call) => call.path === '/reflexiones/5/generar-impulso/')?.body,
+    ).toEqual({ confirmo_anonimizacion: true });
     // Primero se aseguran los textos y después se pide el impulso.
-    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST']);
+    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST', 'POST']);
     expect(attempt.attemptNumber).toBe(1);
     expect(workshop.attemptsUsed).toBe(1);
   }, 10_000);

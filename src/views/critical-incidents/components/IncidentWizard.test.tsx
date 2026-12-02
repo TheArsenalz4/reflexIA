@@ -3,8 +3,8 @@
  * pantalla. Guardar un borrador no gasta intentos de revisión; pedir un
  * impulso sí.
  *
- * `fetch` se reemplaza por un servidor falso en memoria. La revisión de datos
- * sensibles (OpenRouter) y el aviso al panel docente se simulan.
+ * `fetch` se reemplaza por un servidor falso en memoria; la revisión de
+ * privacidad es local y no necesita red.
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -13,16 +13,6 @@ import userEvent from '@testing-library/user-event';
 
 import { setCurrentUser, setToken } from '../../../services/session';
 import IncidentWizard from './IncidentWizard';
-
-jest.mock('../../../services/openRouterService', () => ({
-  openRouterService: {
-    detectSensitiveData: jest.fn(async (text: string) => ({
-      originalText: text,
-      detectedWords: [],
-      hasSensitiveData: false,
-    })),
-  },
-}));
 
 type Row = Record<string, unknown>;
 
@@ -58,6 +48,12 @@ globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
   if (method === 'PATCH') {
     reflection = { ...reflection, ...body };
     data = reflection;
+  }
+  if (path.endsWith('/generar-impulso/')) {
+    data = {
+      comentario_general: 'Profundiza la relación entre los hechos y el aprendizaje.',
+      pistas: [{ id: 'ia-descripcion-1', paso: 'descripcion', mensaje: '¿Qué evidencia concreta observaste?' }],
+    };
   }
   // El servidor es quien descuenta el intento.
   if (path.endsWith('/impulsos/')) {
@@ -135,11 +131,24 @@ describe('asistente del taller: intentos de revisión', () => {
     await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
     expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
-    await screen.findByText('No se detectaron datos sensibles en el relato.');
+    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+    const confirmation = screen.getByRole('checkbox', {
+      name: /Confirmo que revisé y anonimicé el relato/,
+    });
+    expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeDisabled();
+    await user.click(confirmation);
+    expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeEnabled();
+    await user.type(screen.getByRole('textbox'), 'Texto agregado después de confirmar.');
+    expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
+    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+    await user.click(screen.getByRole('checkbox', {
+      name: /Confirmo que revisé y anonimicé el relato/,
+    }));
     await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
 
-    // La IA simulada tarda unos segundos en responder.
-    expect(await screen.findByText(attemptsLeft(2), {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText(attemptsLeft(2))).toBeInTheDocument();
+    expect(writes).toContain('POST /reflexiones/5/generar-impulso/');
     expect(writes).toContain('POST /reflexiones/5/impulsos/');
-  }, 15_000);
+  });
 });

@@ -77,6 +77,11 @@ interface ApiTexts {
   relevancia: string;
 }
 
+interface ApiGeneratedGuidance {
+  comentario_general: string;
+  pistas: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+}
+
 /** Reflexión tal como la entrega `/reflexiones/`. */
 interface ApiReflection extends ApiTexts {
   /** Preguntas propias del taller; ausente si el servidor aún no las guarda. */
@@ -388,17 +393,6 @@ function buildWorkshops(
 // Impulsos de la IA (HU-02)
 // ─────────────────────────────────────────────
 
-/**
- * Espera simulada (ms) de la IA al pedir un impulso. La respuesta real debe
- * tardar 10 s o menos (RNF-05); esta espera hace visible el estado de carga.
- */
-const IMPULSE_LATENCY_MS = 2_500;
-
-/** Simula el tiempo que tarda la IA en responder. */
-function simulateImpulseLatency(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, IMPULSE_LATENCY_MS));
-}
-
 /** Exige que cada paso del taller tenga el mínimo de caracteres para pedir un impulso. */
 function assertImpulseContent(workshopId: string, content: Record<IncidentStep, string>): void {
   const { minCharactersPerField } = DEFAULT_WORKSHOP_CONFIG;
@@ -650,9 +644,8 @@ export const criticalIncidentService = {
    * Un rechazo NO descuenta. A diferencia de `saveDraft`, que nunca toca los
    * intentos.
    *
-   * El impulso lo genera `generateImpulse` (simulado) y se guarda con
-   * POST /reflexiones/<id>/impulsos/. Antes se aseguran los textos en el
-   * servidor, porque este guarda una copia del relato evaluado.
+   * Las orientaciones se generan en el backend con OpenRouter y material
+   * pedagógico recuperado; el backend guarda la respuesta y descuenta el intento.
    */
   async requestImpulse(
     payload: Omit<SubmitWorkshopPayload, 'attemptNumber'>,
@@ -670,8 +663,6 @@ export const criticalIncidentService = {
 
     // Falla rápido si no se puede pedir, antes de esperar a la IA.
     const workshop = await loadRequestableWorkshop(workshopId);
-    await simulateImpulseLatency();
-
     const texts: ApiTexts = {
       contexto: content.context,
       descripcion: content.description,
@@ -691,6 +682,17 @@ export const criticalIncidentService = {
       attemptNumber: reflection.intentos_usados + 1,
       content,
     });
+    const guidance = await apiRequest<ApiGeneratedGuidance>(
+      `/reflexiones/${reflection.id}/generar-impulso/`,
+      { method: 'POST', body: { confirmo_anonimizacion: true } },
+    );
+    generated.hints = guidance.pistas.map((hint) => ({
+      id: hint.id,
+      step: stepFromApi(hint.paso),
+      message: hint.mensaje,
+    }));
+    generated.generalComment = guidance.comentario_general;
+
     const response = await apiRequest<{
       retroalimentacion: ApiFeedback;
       intentos_usados: number;

@@ -47,7 +47,7 @@ interface IncidentWizardProps {
 export default function IncidentWizard({ workshopId, onDraftChange, isLocked = false }: IncidentWizardProps) {
   // Lógica del formulario por pasos y del borrador.
   const wizard = useIncidentWizard(workshopId, onDraftChange)
-  // Detección de datos sensibles con IA (HU-05).
+  // Verificación local de datos sensibles (HU-05).
   const sensitiveDetector = useSensitiveDataDetector()
   const configuration = wizard.configuration
   const evaluationType = configuration?.evaluationType ?? 'text'
@@ -77,6 +77,10 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
         `${question.prompt}:\n${(wizard.answers[`choice-${question.id}`] ?? '').trim()}`,
     ),
   ].join('\n\n')
+  const hasPassedSensitiveCheck =
+    sensitiveDetector.hasAnalyzed &&
+    sensitiveDetector.analyzedText === narrativeToCheck &&
+    sensitiveDetector.hasConfirmedAnonymization
   // "El Impulso": pide orientaciones a la IA y lleva el contador de intentos.
   // Guarda el borrador antes de pedir (no descuenta intentos) y avisa al
   // selector de talleres cuando se registra un intento.
@@ -87,8 +91,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     values: wizard.values,
     maxAttempts: wizard.workshop?.maxAttempts ?? null,
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
-    hasPassedSensitiveCheck:
-      sensitiveDetector.hasAnalyzed && sensitiveDetector.analyzedText === narrativeToCheck,
+    hasPassedSensitiveCheck,
     impulseAvailable: evaluationType === 'text' && hasNarrativeFields && !isLocked,
     unavailableReason: isLocked
       ? 'Este taller ya tiene nota 7.0.'
@@ -121,7 +124,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     sensitiveDetector.clearResults()
   }, [wizard.values, wizard.answers, sensitiveDetector.clearResults])
 
-  // Pasa todo el relato (los 4 pasos) a OpenRouter en una sola llamada
+  // Verifica localmente todo el relato; el texto no sale del dispositivo aquí.
   const handleDetectSensitiveData = () => void sensitiveDetector.analyze(narrativeToCheck)
 
   /* ---- Estado de carga ---- */
@@ -297,10 +300,12 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
                       analysisError={sensitiveDetector.analysisError}
                       hasAnalyzed={sensitiveDetector.hasAnalyzed}
                       hasSensitiveData={sensitiveDetector.hasSensitiveData}
+                      hasConfirmedAnonymization={hasPassedSensitiveCheck}
                       onRetry={handleDetectSensitiveData}
+                      onConfirmAnonymization={sensitiveDetector.confirmAnonymization}
                       onDismiss={sensitiveDetector.clearResults}
                       onCancel={sensitiveDetector.cancelAnalysis}
-                      onSubmit={wizard.submitWork}
+                      onSubmit={hasPassedSensitiveCheck ? wizard.submitWork : undefined}
                       isSubmitting={wizard.submissionStatus === 'sending'}
                       isSubmitted={wizard.submissionStatus === 'sent'}
                       submitError={wizard.submissionError}
