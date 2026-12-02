@@ -34,7 +34,7 @@ export interface SensitiveDataPreviewProps {
   originalText: string;
   /** Palabras sensibles detectadas con sus posiciones y categorías. */
   detectedWords: SensitiveWord[];
-  /** Indica si el análisis hacia la API está en curso. */
+  /** Indica si la verificación local está en curso. */
   isAnalyzing: boolean;
   /** Mensaje de error si la petición falló (null si no hay error). */
   analysisError: string | null;
@@ -42,11 +42,15 @@ export interface SensitiveDataPreviewProps {
   hasAnalyzed: boolean;
   /** Booleano que indica si se encontraron datos sensibles. */
   hasSensitiveData: boolean;
+  /** Confirmación explícita de que el estudiante revisó y anonimizó el relato. */
+  hasConfirmedAnonymization: boolean;
   /** Callback para volver a ejecutar el análisis del texto. */
   onRetry: () => void;
+  /** Confirma la revisión manual del texto. */
+  onConfirmAnonymization: (confirmed: boolean) => void;
   /** Callback para cerrar o descartar la vista previa. */
   onDismiss: () => void;
-  /** Callback para cancelar la petición de análisis en curso. */
+  /** Callback para cancelar la verificación en curso. */
   onCancel?: () => void;
   /** Envía el trabajo después de confirmar que está anonimizado. */
   onSubmit?: () => void;
@@ -93,7 +97,9 @@ export default function SensitiveDataPreview({
   analysisError,
   hasAnalyzed,
   hasSensitiveData,
+  hasConfirmedAnonymization,
   onRetry,
+  onConfirmAnonymization,
   onDismiss,
   onCancel,
   onSubmit,
@@ -113,14 +119,14 @@ export default function SensitiveDataPreview({
         role="status"
         aria-live="polite"
         aria-busy="true"
-        aria-label="Analizando relato en busca de datos sensibles"
+        aria-label="Revisando relato en busca de datos sensibles"
         className="rounded-xl border border-border bg-surface p-4 md:p-5 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-primary">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             <p className="text-sm font-medium">
-              Analizando relato en busca de datos sensibles...
+              Revisando relato en busca de datos sensibles...
             </p>
           </div>
           {onCancel && (
@@ -191,16 +197,34 @@ export default function SensitiveDataPreview({
             <p className="text-sm font-medium text-texto">
               {isSubmitted
                 ? 'Trabajo enviado al docente para revisión.'
-                : 'No se detectaron datos sensibles en el relato.'}
+                : 'No se detectaron identificadores habituales en esta revisión local.'}
             </p>
           </div>
+          {!isSubmitted && (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm leading-relaxed text-texto/80">
+                Esta verificación usa patrones locales y puede pasar por alto nombres u otros
+                identificadores. Revisa todo el relato y reemplaza los datos reales por etiquetas
+                generales, como «Estudiante A».
+              </p>
+              <label className="flex items-start gap-2 text-sm leading-relaxed text-texto">
+                <input
+                  type="checkbox"
+                  checked={hasConfirmedAnonymization}
+                  onChange={(event) => onConfirmAnonymization(event.currentTarget.checked)}
+                  className="mt-1 accent-accent-ia"
+                />
+                <span>Confirmo que revisé y anonimicé el relato.</span>
+              </label>
+            </div>
+          )}
           {submitError && <p className="mt-3 text-sm text-primary">{submitError}</p>}
         </div>
         {onSubmit && !isSubmitted && (
           <Button
             type="button"
             onClick={onSubmit}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !hasConfirmedAnonymization}
           >
             {isSubmitting ? 'Enviando trabajo…' : 'Enviar trabajo a revisión'}
           </Button>

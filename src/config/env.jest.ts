@@ -14,9 +14,6 @@ export const env = {
   get apiUrl(): string | undefined {
     return process.env.VITE_API_URL
   },
-  get openRouterApiKey(): string | undefined {
-    return process.env.VITE_OPENROUTER_API_KEY
-  },
   /** Las pruebas se comportan como el build de producción. */
   get isDev(): boolean {
     return false

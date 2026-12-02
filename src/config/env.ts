@@ -19,10 +19,6 @@ export const env = {
   get apiUrl(): string | undefined {
     return import.meta.env.VITE_API_URL
   },
-  /** API key de OpenRouter (HU-05). */
-  get openRouterApiKey(): string | undefined {
-    return import.meta.env.VITE_OPENROUTER_API_KEY
-  },
   /** true con `npm run dev`; false en el build de producción. */
   get isDev(): boolean {
     return import.meta.env.DEV

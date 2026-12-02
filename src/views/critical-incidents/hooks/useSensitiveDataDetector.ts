@@ -5,7 +5,7 @@
  * (HU-05 / RF-05 / RNF-01).
  *
  * Responsabilidades:
- * - Orquestar la llamada asíncrona hacia openRouterService.
+ * - Ejecutar una verificación local de identificadores habituales.
  * - Gestionar los estados de carga (isAnalyzing), error (analysisError) y resultados (detectedWords).
  * - Proteger contra reentrancia (evitar múltiples llamadas simultáneas).
  * - Descartar respuestas obsoletas si se dispara un nuevo análisis o se limpia el estado.
@@ -20,7 +20,7 @@
 import { useState, useCallback, useRef } from 'react';
 
 import type { SensitiveWord } from '../../../models/sensitiveData';
-import { openRouterService } from '../../../services/openRouterService';
+import { localSensitiveDataService } from '../../../services/localSensitiveDataService';
 
 /**
  * Interfaz pública del hook useSensitiveDataDetector.
@@ -38,21 +38,26 @@ export interface UseSensitiveDataDetectorReturn {
   hasAnalyzed: boolean;
   /** Booleano que indica si se detectó al menos una entidad sensible. */
   hasSensitiveData: boolean;
+  /** Confirmación explícita de que el estudiante revisó y anonimizó el relato. */
+  hasConfirmedAnonymization: boolean;
   /** Dispara el análisis asíncrono sobre el texto proporcionado. */
   analyze: (text: string) => Promise<void>;
-  /** Cancela la petición de análisis en curso para no consumir IA innecesariamente. */
+  /** Confirma que el estudiante revisó el texto después de la verificación local. */
+  confirmAnonymization: (confirmed: boolean) => void;
+  /** Cancela la verificación local en curso. */
   cancelAnalysis: () => void;
   /** Reinicia el estado del detector a sus valores iniciales. */
   clearResults: () => void;
 }
 
-/** Hook que analiza el relato con la IA y guarda los datos sensibles encontrados (HU-05). */
+/** Hook que verifica localmente el relato y guarda los identificadores encontrados (HU-05). */
 export function useSensitiveDataDetector(): UseSensitiveDataDetectorReturn {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [detectedWords, setDetectedWords] = useState<SensitiveWord[]>([]);
   const [analyzedText, setAnalyzedText] = useState<string | null>(null);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
+  const [hasConfirmedAnonymization, setHasConfirmedAnonymization] = useState(false);
 
   // Evita carreras entre peticiones y reentrancia
   const latestRequestRef = useRef(0);
@@ -87,10 +92,12 @@ export function useSensitiveDataDetector(): UseSensitiveDataDetectorReturn {
     setDetectedWords([]);
     setAnalyzedText(null);
     setHasAnalyzed(false);
+    setHasConfirmedAnonymization(false);
   }, []);
 
-  /** Envía el texto a la IA y guarda las palabras sensibles detectadas. */
+  /** Verifica el texto localmente y guarda los identificadores detectados. */
   const analyze = useCallback(async (text: string) => {
+    setHasConfirmedAnonymization(false);
     // Protección contra llamadas concurrentes mientras un análisis ya está en curso
     if (isAnalyzingRef.current) {
       return;
@@ -114,7 +121,7 @@ export function useSensitiveDataDetector(): UseSensitiveDataDetectorReturn {
     abortControllerRef.current = controller;
 
     try {
-      const result = await openRouterService.detectSensitiveData(text, controller.signal);
+      const result = await localSensitiveDataService.detectSensitiveData(text, controller.signal);
 
       // Si se inició otra petición o se canceló mientras se resolvía la API, descartar
       if (requestId !== latestRequestRef.current || controller.signal.aborted) {
@@ -153,6 +160,13 @@ export function useSensitiveDataDetector(): UseSensitiveDataDetectorReturn {
   }, []);
 
   const hasSensitiveData = detectedWords.length > 0;
+  const confirmAnonymization = useCallback((confirmed: boolean) => {
+    if (!confirmed) {
+      setHasConfirmedAnonymization(false);
+    } else if (hasAnalyzed && !hasSensitiveData) {
+      setHasConfirmedAnonymization(true);
+    }
+  }, [hasAnalyzed, hasSensitiveData]);
 
   return {
     isAnalyzing,
@@ -161,7 +175,9 @@ export function useSensitiveDataDetector(): UseSensitiveDataDetectorReturn {
     analyzedText,
     hasAnalyzed,
     hasSensitiveData,
+    hasConfirmedAnonymization,
     analyze,
+    confirmAnonymization,
     cancelAnalysis,
     clearResults,
   };
