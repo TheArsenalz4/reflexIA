@@ -14,8 +14,8 @@
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
  * en la API de Django (`/reflexiones/`), igual que las respuestas a las preguntas
  * de cada taller (`answers`, campo `respuestas`). El paso actual sigue en
- * localStorage, porque el backend no lo tiene. Los impulsos los genera el
- * navegador (simulados) y se guardan con `POST /reflexiones/<id>/impulsos/`,
+ * localStorage, porque el backend no lo tiene. Las pistas las genera el
+ * backend con OpenRouter y se guardan con `POST /reflexiones/<id>/impulsos/`,
  * donde el servidor descuenta el intento. Los resultados de los talleres
  * todavía son simulados en localStorage.
  *
