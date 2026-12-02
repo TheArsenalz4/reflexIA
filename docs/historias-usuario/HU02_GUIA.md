@@ -40,26 +40,24 @@ La HU tiene **dos caras**, que se conectan por el mismo tipo de dato (`AIFeedbac
 | **El Impulso** | Estudiante | `/estudiante/talleres/:workshopId` | Pide un impulso a la IA desde el asistente; cada solicitud descuenta 1 intento. |
 | **Revisión de reflexiones** | Profesor guía | `/docente/reflexiones` | Ve la propuesta de la IA **antes** de actuar; puede editarla, guardar y validarla. |
 
-> **Alcance — leer antes de probar.** No hay IA real, y los relatos que revisa el profesor son de ejemplo. Lo único que llega a la base de datos compartida es la nota oficial:
+> **Alcance — leer antes de probar.** El impulso formativo usa OpenRouter desde el backend y recuperación de contexto (RAG) sobre síntesis de la fundamentación, el ciclo reflexivo, los cuatro talleres y su bibliografía. Esto **no entrena ni ajusta los pesos** de un modelo: usa esos materiales como contexto al generar cada respuesta. El proveedor requiere `OPENROUTER_API_KEY` en el backend.
 >
-> - Los impulsos los genera `utils/impulseGenerator.ts`, una función local que revisa el texto con reglas por palabras clave y simula una espera de 2,5 s.
-> - El profesor trabaja con **8 reflexiones de ejemplo** (`views/reflections/data/reflections.ts`), porque los envíos reales de cada estudiante viven en el `localStorage` de su propia cuenta y otra cuenta no puede leerlos. Cada una está asignada al correo de una **cuenta de prueba**, y la pantalla muestra el nombre de ese estudiante (colección `profiles`).
-> - La **nota oficial** sí es real: al validar se guarda en Cloud Firestore (`evaluations/{correo}`) y aparece en el panel de seguimiento (`/docente`).
-> - Los impulsos editados, el comentario, la nota en borrador y los **intentos del estudiante** se guardan en `localStorage` particionado por usuario.
-> - La entrega de la retroalimentación al estudiante sigue simulada: los impulsos validados no llegan a su cuenta. La pantalla lo avisa.
+> - El detector previo usa reglas locales y no envía el borrador a un tercero. Puede pasar por alto identificadores; el estudiante debe revisar el texto y confirmar que lo anonimizó. El backend también rechaza RUT, correos, teléfonos y nombres/establecimientos detectables antes de llamar a OpenRouter.
+> - Solo las preguntas orientadoras y el comentario general vienen del modelo. La propuesta de nota y rúbrica que ve el docente sigue siendo una estimación heurística; la calificación oficial la asigna el docente.
+> - El backend guarda los impulsos y las reflexiones. El estudiante recibe las orientaciones y el comentario del docente cuando la retroalimentación es validada.
 
 ---
 
-> **Conexión con la API (F-6).** Los impulsos del estudiante y sus intentos ya no se guardan en `localStorage`: `requestImpulse` guarda los textos, genera el impulso en el navegador y lo envía a `POST /reflexiones/<id>/impulsos/`, donde el servidor descuenta el intento. El historial sale de `GET /retroalimentaciones/`. La pantalla del profesor sigue con reflexiones de ejemplo hasta F-7.
+> **Conexión con la API.** `requestImpulse` guarda los textos, solicita la generación a `POST /reflexiones/<id>/generar-impulso/` y luego registra el resultado en `POST /reflexiones/<id>/impulsos/`, donde el servidor descuenta el intento. El historial y la revisión docente salen de `GET /retroalimentaciones/`.
 
 ## Criterios de aceptación y dónde se cumplen
 
 | Criterio (RF-02, RF-06, RNF-05) | Dónde |
 |---|---|
 | Los impulsos aparecen en un contenedor destacado junto al editor | `ImpulsePanel` dentro de `IncidentWizard`: fondo suave, borde izquierdo `accent-ia`, ícono y etiqueta "El Impulso" |
-| La IA no entrega la solución redactada | `impulseGenerator` solo emite preguntas y orientaciones generales; nunca copia ni reescribe el texto del alumno |
-| El modelo evalúa omisiones de contexto, actores e infraestructura | Reglas por paso en `impulseGenerator` (ver "El generador de impulsos") |
-| Respuesta en ≤10 s con indicador de carga | Espera simulada de 2,5 s (`IMPULSE_LATENCY_MS`) con skeleton y el texto "Puede tardar hasta 10 segundos" |
+| La IA no entrega la solución redactada | El prompt del backend exige preguntas abiertas y el servicio valida formato, pasos y longitud antes de aceptar la respuesta |
+| La orientación usa el taller y material pedagógico del proyecto | `reflexIA_App/impulsos_ia.py` recupera síntesis del ciclo reflexivo, fundamentación y taller correspondiente antes de llamar al modelo |
+| Respuesta en ≤10 s con indicador de carga | OpenRouter tiene un timeout de 7 s y el panel muestra el estado de carga |
 | El profesor puede auditar los impulsos desde su panel | `ReflectionsView`: `AIPreviewBox` muestra la propuesta original y el `FeedbackEditor` la versión editable |
 | El profesor ve la propuesta antes de validarla o editarla | El detalle muestra primero el relato y la propuesta de la IA; el editor va debajo |
 | Cada solicitud de impulso descuenta 1 intento | `criticalIncidentService.requestImpulse` |
@@ -81,7 +79,7 @@ src/
 │   ├── studentProfileService.ts       # Lee los nombres de los estudiantes (`profiles`)
 │   └── criticalIncidentService.ts     # Se agregaron requestImpulse y getAttempts (HU-03)
 ├── utils/
-│   ├── impulseGenerator.ts            # Generador SIMULADO de impulsos (pura, sin red)
+│   ├── impulseGenerator.ts            # Estimación heurística de nota/rúbrica para revisión docente
 │   └── formatDateTime.ts              # Fecha y hora legibles
 └── views/
     ├── reflections/                   # Cara del PROFESOR
@@ -121,10 +119,9 @@ Sigue la cadena de capas del proyecto: `models` → `services` → `hooks` → `
 
 ### El generador de impulsos (`utils/impulseGenerator.ts`)
 
-`generateImpulse({ workshopId, attemptNumber, content })` recibe el texto de los 4 pasos y devuelve un `AIFeedback`: un comentario general y una lista de pistas (`hints`), cada una asociada a un paso.
+`generateImpulse({ workshopId, attemptNumber, content })` conserva la estimación heurística de nota y rúbrica para revisión docente. Las pistas y el comentario que ve el estudiante se solicitan al backend; el navegador no llama directamente a OpenRouter.
 
-1. Si un paso tiene **menos de 50 caracteres** (`minCharactersPerField`), emite una sola pista pidiendo desarrollarlo más.
-2. Si no, busca palabras clave (sin tildes) de los elementos que debería contener. Por cada elemento ausente emite una orientación:
+La estimación docente revisa patrones de palabras clave en los pasos. No es una calificación oficial y no genera las orientaciones formativas que ve el estudiante:
 
 | Paso | Elementos que busca |
 |---|---|
@@ -133,7 +130,7 @@ Sigue la cadena de capas del proyecto: `models` → `services` → `hooks` → `
 | Actores e influencia | quiénes participaron, influencia, el propio papel |
 | Relevancia pedagógica | significado, vínculo con la teoría, qué haría distinto |
 
-Las orientaciones son siempre preguntas o indicaciones generales. Es una **simulación**: puede equivocarse (por ejemplo, no reconocer un sinónimo). La IA real la reemplazará sin cambiar la firma.
+Las preguntas orientadoras se generan con el modelo y pueden ser imperfectas; por eso el docente puede editarlas antes de validarlas.
 
 ### Cara del estudiante: pedir un impulso
 
@@ -143,15 +140,15 @@ Pedir impulso (botón)
       1. wizard.saveDraft            (guarda el borrador; NO descuenta intentos)
       2. criticalIncidentService.requestImpulse
            - valida: taller no bloqueado, quedan intentos, cada paso ≥ 50 caracteres
-           - espera 2,5 s (simula a la IA)
-           - generateImpulse → AIFeedback
-           - guarda el intento en reflexia_incident_attempts  (descuenta 1)
+           - envía confirmación y pide orientación con material RAG al backend
+           - combina las preguntas generadas con la estimación heurística docente
+           - registra el resultado y descuenta 1 intento en el backend
       3. el panel muestra las orientaciones y el contador baja
 ```
 
 Reglas que aplica `useImpulse`:
 
-- El botón se deshabilita y se explica el motivo (`blockedReason`) si: los intentos están agotados, el detector de datos sensibles encontró algo (RF-05) o algún paso no llega al mínimo.
+- El botón se deshabilita y se explica el motivo (`blockedReason`) si: los intentos están agotados, el detector local encontró identificadores, el estudiante no confirmó la revisión o algún paso no llega al mínimo.
 - Un pedido **rechazado no descuenta** intentos.
 - Los impulsos de intentos anteriores se pueden releer (botones "Intento 1, 2, 3") y sobreviven a recargar la página.
 
@@ -246,7 +243,8 @@ Al validar, primero se escribe la nota en Firestore y solo después se marca la 
 **Estudiante** (cuenta con rol `student`, marco teórico aprobado o simulado con el interruptor de desarrollo):
 
 1. Abrir el **Taller 1**. Con los pasos vacíos, "Pedir impulso" está deshabilitado y dice por qué.
-2. Escribir más de 50 caracteres en cada paso y pulsar **Pedir impulso**: skeleton unos 2,5 s y luego las orientaciones; el contador baja a 2 de 3.
+2. Escribir más de 50 caracteres en cada paso, pulsar **Detectar datos sensibles**, revisar los resultados y marcar la confirmación de anonimización.
+3. Pulsar **Pedir impulso**: aparece el estado de carga y, si OpenRouter está configurado, se muestran las orientaciones; el contador baja a 2 de 3.
 3. "Guardar borrador" no cambia el contador.
 4. Pedir dos veces más: aparecen los botones de intento y, al llegar a 0, el botón se bloquea.
 5. Recargar: los intentos siguen ahí.
@@ -259,7 +257,7 @@ Verificación de tipos: `npx tsc --noEmit` (no hay tests).
 
 | Tema | Detalle |
 |---|---|
-| IA real | El generador es una simulación por palabras clave. Con backend, reemplazar `generateImpulse` por la llamada a la API manteniendo la firma y respetando el límite de 10 s (RNF-05). |
+| Fine-tuning | No se entrenan pesos de un modelo. La generación usa RAG sobre síntesis breves del material local; para entrenar se necesitarían ejemplos etiquetados, revisión pedagógica y presupuesto de cómputo. |
 | Datos compartidos entre cuentas | La nota oficial ya se comparte por Firestore, pero el profesor no ve los envíos reales de los estudiantes y la retroalimentación validada no llega al estudiante. Requiere guardar los envíos en la base de datos. |
 | Reflexiones de ejemplo con cuentas de prueba | Las 8 reflexiones están repartidas de forma fija entre tres correos escritos en el código (`TEST_STUDENT_EMAILS`). Se elimina cuando cada envío real traiga el correo de quien lo hizo. |
 | Sin historial de notas | `evaluations` guarda solo la nota vigente; al validar de nuevo, la anterior se pierde. |

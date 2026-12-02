@@ -11,10 +11,10 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 | Código | Historia | Rol Principal | Estado | Descripción |
 |---|---|---|---|---|
 | **RF-01** | [HU-01](./docs/historias-usuario/HU01_GUIA.md) | Administrador | ✅ **Implementado** | Gestión autónoma de la lista de correos autorizados (API de Django) mediante altas individuales, cargas masivas con vista previa, filtros de búsqueda, revocación inmediata y resumen de métricas para 3 roles (`student`, `teacher`, `admin`). |
-| **RF-02** | [HU-02](./docs/historias-usuario/HU02_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de revisión en `/docente/reflexiones` para ver la propuesta de la IA, editar los impulsos y validarlos, y panel "El Impulso" en el asistente del estudiante con contador de intentos. Los impulsos y las reflexiones son simulados en frontend. |
+| **RF-02** | [HU-02](./docs/historias-usuario/HU02_GUIA.md) | Profesor guía | ✅ **Implementado** | "El Impulso" genera preguntas orientadoras con OpenRouter desde el backend, con contexto RAG de los materiales del proyecto; revisión docente y límite de intentos en la API. |
 | **RF-03** | [HU-03](./docs/historias-usuario/HU03_GUIA.md) | Estudiante | ✅ **Implementado** | Asistente paso a paso (*Step Wizard*) con referencias teóricas en pantalla para guiar el registro, análisis y autoguardado de borradores en la API de Django. |
 | **RF-04** | [HU-04](./docs/historias-usuario/HU04_GUIA.md) | Estudiante | ✅ **Implementado** | Evaluación diagnóstica del marco teórico con banco de 30 preguntas, temporizador dinámico y bloqueo automático de los talleres prácticos hasta aprobar. Contra la API: el servidor corrige y calcula la nota, y el estudiante ve cuántas respuestas fueron correctas e incorrectas, no cuáles. |
-| **RF-05** | [HU-05](./docs/historias-usuario/HU05_GUIA.md) | Asistente IA | ✅ **Implementado** | Detección automática en frontend de nombres propios, escuelas y datos sensibles en relatos mediante la API de OpenRouter con rotación de modelos gratuitos y destaque visual sin alterar el texto. |
+| **RF-05** | [HU-05](./docs/historias-usuario/HU05_GUIA.md) | Estudiante | ✅ **Implementado** | Verificación local heurística de datos sensibles, coincidencias destacadas y confirmación de revisión; no envía borradores a terceros para detectarlos. |
 | **RF-06** | [HU-06](./docs/historias-usuario/HU06_GUIA.md) | Profesor guía | ✅ **Implementado** | Panel de control en `/docente/plazos` para definir fechas límite y límites de intentos de revisión por actividad (marco teórico y talleres 1 a 4). |
 | **RF-07** | [HU-07](./docs/historias-usuario/HU07_GUIA.md) | Estudiante y Docente | 🟡 **Parcial** | Biblioteca de casos publicados (API de Django) con búsqueda y filtro por categoría. La publicación de trabajos de estudiantes está pendiente (B-9). |
 | **RF-08** | [HU-08](./docs/historias-usuario/HU08_GUIA.md) | Todos los roles | ✅ **Implementado** | Inicio de sesión contra la API de Django con autorización por whitelist, con redirección inteligente por rol a `/estudiante`, `/docente` o `/admin`. |
@@ -25,7 +25,7 @@ ReflexIA es una aplicación web orientada a la práctica profesional docente de 
 ## 🔒 Requisitos No Funcionales (RNF) y Atributos de Calidad
 
 * **RNF-01: Privacidad y Confidencialidad**
-  * Validación previa de textos mediante el servicio de IA (`openRouterService`). El sistema detecta datos sensibles (alumnos, docentes, colegios), alertando al usuario antes de cualquier envío para proteger la identidad institucional.
+  * Verificación local heurística de datos identificables; el estudiante revisa el relato y confirma que lo anonimizó antes de enviarlo o pedir orientación a la IA.
 * **RNF-02: Seguridad y Control de Acceso**
   * Autenticación restringida a cuentas con dominio `@ucen.cl` registradas y activas en la whitelist de la API de Django. No se almacena ni solicita RUT en ninguna etapa del sistema.
 * **RNF-03: Compatibilidad y Responsividad**
@@ -49,7 +49,7 @@ src/
 ├── hooks/                   # Custom hooks globales (useAuth, useWorkshops, etc.)
 ├── layouts/                 # Diseños envolventes por rol (AdminLayout, TeacherLayout, StudentLayout)
 ├── models/                  # Tipos TypeScript y contratos compartidos (whitelist, theoryQuiz, criticalIncident, etc.)
-├── services/                # Capa de servicios (apiClient, session, authService, whitelistService, openRouterService, etc.)
+├── services/                # Capa de servicios (apiClient, sesión, detector local, talleres, etc.)
 ├── utils/                   # Utilidades de almacenamiento (userStorage), fechas y validadores de email institucional
 └── views/                   # Vistas principales de la aplicación
     ├── admin-whitelist/     # HU-01: Panel de gestión de la whitelist
@@ -108,7 +108,7 @@ npm install
 npm run dev
 ```
 
-Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000`, definir `VITE_API_URL=http://localhost:8000/api` en el `.env` del frontend (ver `.env.example`) y crear las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md). Para la detección de datos sensibles por IA (HU-05), define `VITE_OPENROUTER_API_KEY` en tu archivo `.env`.
+Para iniciar sesión hay que levantar además el backend ([reflexIA_BackEnd](https://github.com/jimm-96/reflexIA_BackEnd)) en `http://127.0.0.1:8000` y definir `VITE_API_URL=http://localhost:8000/api` en el `.env` del frontend (ver `.env.example`). Para generar impulsos reales, configura `OPENROUTER_API_KEY` y opcionalmente `OPENROUTER_MODEL` en el entorno privado del backend, no en Vite. Crea las cuentas como indica [HU08_GUIA.md](./docs/historias-usuario/HU08_GUIA.md).
 
 ### Despliegue
 

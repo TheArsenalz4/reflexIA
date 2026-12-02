@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **177 pruebas en 19 archivos**, todas pasan, sin errores de tipos.
+Al cierre de este documento: **180 pruebas en 20 archivos**, todas pasan, sin errores de tipos.
 
 ---
 
