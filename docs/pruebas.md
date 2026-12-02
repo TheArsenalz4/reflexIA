@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **171 pruebas en 18 archivos, todas pasan**, sin errores de tipos.
+Al cierre de este documento: **177 pruebas en 19 archivos**, todas pasan, sin errores de tipos.
 
 ---
 
@@ -49,7 +49,8 @@ Al cierre de este documento: **171 pruebas en 18 archivos, todas pasan**, sin er
 | Archivo | Qué prueba | Pruebas | Tarea |
 |---|---|---|---|
 | `src/views/critical-incidents/components/IncidentWizard.test.tsx` | Sobre la pantalla del taller: guardar un borrador no cambia el contador de intentos; pedir un impulso sí lo baja. | 2 | P-4 |
-| `src/services/criticalIncidentService.test.ts` | Borradores contra `/reflexiones/`: crea y modifica sin enviar intentos ni estado, descarta sin eliminar y marca el taller en curso. Respuestas de cada taller: se envían y recuperan, se conservan en el navegador si el servidor no las guarda, y el trabajo no se envía incompleto. Nota y desbloqueo: el taller siguiente se abre con 4,0 o más (no con 3,9) y el estudiante recibe lo que validó el docente. Impulsos: guarda el impulso completo, no lo pide sin intentos y arma el historial. | 21 | F-6, B-10, F-7, DEC-18 |
+| `src/services/criticalIncidentService.test.ts` | Borradores contra `/reflexiones/`: crea y modifica sin enviar intentos ni estado, descarta sin eliminar y marca el taller en curso. Respuestas de cada taller: se envían y recuperan, se conservan en el navegador si el servidor no las guarda, y el trabajo no se envía incompleto. Lee de `/talleres/` los plazos e intentos vigentes sin confundirlos con los valores por defecto. Nota y desbloqueo: el taller siguiente se abre con 4,0 o más (no con 3,9) y el estudiante recibe lo que validó el docente. Impulsos: guarda el impulso completo, no lo pide sin intentos y arma el historial. | 22 | F-4, F-6, B-10, F-7, DEC-18 |
+| `src/services/workPacingService.test.ts` | Lee de `/talleres/`, guarda con `PATCH`, revierte cambios anteriores si una actualización posterior falla y restablece los cuatro talleres. También conserva aparte el ajuste local del marco teórico y rechaza valores inválidos antes de llamar a la API. | 5 | F-4 |
 | `src/services/reflectionService.test.ts` | Revisión docente: muestra solo lo enviado, rotula cada respuesta con su pregunta y permite revisar sin impulso. Guardar no publica nada; validar guarda primero la nota y después el comentario, corrige una nota existente y no queda validada si la nota falla. | 12 | F-7 |
 | `src/services/teacherDashboardService.test.ts` | Panel docente: muestra a todos los estudiantes, marca "Por revisar" lo enviado sin nota, no cuenta borradores, traduce la nota a desempeño y lee el marco teórico de los intentos del cuestionario. | 7 | F-8 |
 | `src/utils/impulseGenerator.test.ts` | La justificación de la IA nombra los pasos con las preguntas del taller. | 1 | HU-02 |

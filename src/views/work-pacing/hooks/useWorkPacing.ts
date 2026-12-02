@@ -135,6 +135,12 @@ function toMessage(error: unknown): string {
       );
     case 'invalid-deadline':
       return 'Una de las fechas no es válida. Elígela de nuevo con el selector de fecha.';
+    case 'invalid-activity':
+      return 'La actividad no corresponde a uno de los cuatro talleres configurados.';
+    case 'partial-save':
+      return 'No se pudo completar el guardado y tampoco revertir todos los cambios. Recarga el panel para ver el estado actual.';
+    case 'local-save':
+      return 'Los talleres se actualizaron, pero no se pudo guardar el ajuste local del marco teórico.';
   }
 }
 
@@ -416,7 +422,7 @@ export function useWorkPacing(): UseWorkPacingReturn {
       setUpdatedAt(config.updatedAt);
       showNotice(
         'success',
-        'Cambios guardados. Los plazos e intentos quedaron actualizados en este panel.',
+        'Cambios guardados. Los plazos e intentos de los talleres quedaron actualizados en el servidor.',
       );
     } catch (err) {
       showNotice('error', toMessage(err));

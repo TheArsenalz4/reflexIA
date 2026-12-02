@@ -39,7 +39,15 @@ globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
   if (method !== 'GET') writes.push(`${method} ${path}`);
 
   let data: unknown = [];
-  if (path === '/talleres/') data = [{ id: 11, numero: 1, intentos_maximos: 3 }];
+  if (path === '/talleres/') {
+    data = [1, 2, 3, 4].map((numero) => ({
+      id: 10 + numero,
+      numero,
+      titulo: `Taller ${numero}`,
+      fecha_limite: null,
+      intentos_maximos: 3,
+    }));
+  }
   if (path === '/retroalimentaciones/') data = feedbacks;
   if (path === '/reflexiones/') data = reflection ? [reflection] : [];
 
