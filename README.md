@@ -73,8 +73,11 @@ src/
 | Ruta | Layout | Vista | Estado | Descripción |
 |---|---|---|---|---|
 | `/` | — | LandingPage | ✅ Listo | Presentación de la plataforma y acceso al inicio de sesión |
-| `/iniciar-sesion` | — | LoginView | ✅ Listo | Formulario de acceso institucional con correo `@ucen.cl` y contraseña |
-| `/admin` → `/admin/whitelist` | AdminLayout | WhiteListView | ✅ Listo | Gestión de la whitelist contra la API (`/usuarios/`) |
+| `/iniciar-sesion` | — | LoginView | ✅ Listo | Formulario de acceso institucional con correo `@ucen.cl` y contraseña, con enlace a "¿Olvidaste tu contraseña?" |
+| `/crear-contrasena?uid=…&token=…` | — | CreatePasswordView | ✅ Listo | Enlace del correo (invitación o recuperación): crear la contraseña. Vence a las 72 horas |
+| `/recuperar-contrasena` | — | RecoverPasswordView | ✅ Listo | Pedir por correo el enlace para crear una contraseña nueva |
+| `/admin/mi-cuenta`, `/docente/mi-cuenta`, `/estudiante/mi-cuenta` | Layout del rol | AccountView | ✅ Listo | Corregir el nombre y cambiar la contraseña. Al entrar sin nombre, el layout lo pide en un modal obligatorio |
+| `/admin` → `/admin/whitelist` | AdminLayout | WhiteListView | ✅ Listo | Gestión de la whitelist contra la API (`/usuarios/`), con invitaciones por correo y "Reenviar invitación" |
 | `/docente/reflexiones` | TeacherLayout | ReflectionsView | ✅ Listo | Revisión, edición y validación de la retroalimentación de la IA |
 | `/docente` | TeacherLayout | TeacherDashboardView | ✅ Listo (datos de la API) | Seguimiento semanal de estudiantes: resumen, filtros por situación y avance en marco teórico y talleres. Ver [`PANEL_DOCENTE_GUIA.md`](./docs/historias-usuario/PANEL_DOCENTE_GUIA.md) |
 | `/docente/plazos` | TeacherLayout | DeadlinesView | ✅ Listo | Regulación del ritmo de trabajo: plazos e intentos |
