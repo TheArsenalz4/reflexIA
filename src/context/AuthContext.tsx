@@ -16,6 +16,9 @@
  * volver a la pestaña: si un administrador revoca el acceso, la sesión se
  * cierra sola.
  *
+ * `updateName` guarda o corrige el nombre de la persona y lo actualiza en
+ * toda la app (cabecera, modal de bienvenida y "Mi cuenta").
+ *
  * Si la sesión se cierra porque el token venció (la API responde
  * `sesion_vencida`), deja un aviso en `sessionNotice`. Las rutas privadas
  * mandan al login, que lo muestra para explicar por qué hay que volver a entrar.
@@ -32,7 +35,7 @@ import {
 } from 'react'
 
 import type { WhitelistRole } from '../models/whitelist'
-import { restoreSession, signInUser, signOutUser } from '../services/authService'
+import { restoreSession, signInUser, signOutUser, updateUserName } from '../services/authService'
 import { onSessionEnd, TOKEN_STORAGE_KEY, type SessionUser } from '../services/session'
 
 /** Cada cuánto se vuelve a comprobar que el acceso siga vigente. */
@@ -64,6 +67,11 @@ interface AuthContextValue {
   signOut: () => Promise<void>
   /** Vuelve a intentar la verificación cuando el estado es `error`. */
   retryAuthorization: () => void
+  /**
+   * Guarda o corrige el nombre de la persona con sesión.
+   * @throws {UserNameError} Si el nombre no es válido o no se pudo guardar.
+   */
+  updateName: (name: string) => Promise<void>
 }
 
 /** El contexto en sí. Empieza en null: solo tiene valor dentro de AuthProvider. */
@@ -179,6 +187,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     await signOutUser()
   }, [])
 
+  /** Guarda el nombre en el servidor y lo actualiza en la sesión. */
+  const updateName = useCallback(async (name: string) => {
+    const updated = await updateUserName(name)
+    setUser(updated)
+  }, [])
+
   /** Vuelve a ejecutar la verificación (sube el contador del useEffect). */
   const retryAuthorization = useCallback(() => {
     setStatus('loading')
@@ -188,8 +202,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // useMemo evita crear un objeto nuevo en cada render: así los componentes
   // que usan useAuth() solo se vuelven a dibujar cuando algo cambia de verdad.
   const value = useMemo(
-    () => ({ user, role, status, sessionNotice, signIn, signOut, retryAuthorization }),
-    [user, role, status, sessionNotice, signIn, signOut, retryAuthorization],
+    () => ({ user, role, status, sessionNotice, signIn, signOut, retryAuthorization, updateName }),
+    [user, role, status, sessionNotice, signIn, signOut, retryAuthorization, updateName],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

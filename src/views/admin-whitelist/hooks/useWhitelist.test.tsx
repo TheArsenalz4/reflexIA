@@ -74,6 +74,7 @@ async function renderWhitelist() {
     signIn: async () => 'admin',
     signOut: async () => undefined,
     retryAuthorization: () => undefined,
+    updateName: async () => undefined,
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <AuthContext.Provider value={session}>{children}</AuthContext.Provider>

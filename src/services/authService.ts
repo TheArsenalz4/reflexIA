@@ -10,6 +10,9 @@
  * Si el paso 2 falla, se borra el token: nadie queda conectado sin estar en
  * la whitelist.
  *
+ * Además, cada persona guarda o corrige su nombre con `PATCH /auth/yo/`
+ * (`updateUserName`). La primera vez que entra sin nombre, la app se lo pide.
+ *
  * Los errores se lanzan como `StudentAuthError` con un código corto; la vista
  * de login traduce ese código a un mensaje en español.
  */
@@ -17,7 +20,14 @@
 import type { WhitelistRole } from '../models/whitelist'
 import { validateInstitutionalEmail } from '../utils/institutionalEmail'
 import { ApiError, apiRequest } from './apiClient'
-import { clearSession, getToken, setCurrentUser, setToken, type SessionUser } from './session'
+import {
+  clearSession,
+  getCurrentUser,
+  getToken,
+  setCurrentUser,
+  setToken,
+  type SessionUser,
+} from './session'
 
 /**
  * Código de un error de autenticación:
@@ -49,6 +59,36 @@ export class StudentAuthError extends Error {
   ) {
     super(code)
     this.name = 'StudentAuthError'
+  }
+}
+
+/** Largo máximo del nombre (el mismo del modelo del backend). */
+export const NAME_MAX_LENGTH = 150
+
+/** Mensaje si el nombre está vacío. */
+export const NAME_REQUIRED_MESSAGE = 'Escribe tu nombre y apellido.'
+
+/** Mensaje si el nombre es demasiado largo. */
+export const NAME_TOO_LONG_MESSAGE = `El nombre puede tener hasta ${NAME_MAX_LENGTH} caracteres.`
+
+/** Mensaje si no se pudo guardar el nombre por la conexión o un error del servidor. */
+export const NAME_UNAVAILABLE_MESSAGE =
+  'No se pudo guardar tu nombre. Verifica tu conexión e intenta nuevamente.'
+
+/**
+ * Error al guardar el nombre:
+ * - `invalid-name`: vacío, demasiado largo o rechazado por el servidor.
+ * - `unavailable`: sin conexión o un error inesperado.
+ *
+ * `message` se puede mostrar tal cual.
+ */
+export class UserNameError extends Error {
+  constructor(
+    readonly code: 'invalid-name' | 'unavailable',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'UserNameError'
   }
 }
 
@@ -100,10 +140,45 @@ export async function restoreSession(): Promise<AuthSession | null> {
     return null
   }
 
-  const email = data.correo.trim().toLowerCase()
-  const user: SessionUser = { uid: email, id: data.id, email, name: data.nombre }
+  const user = toSessionUser(data, data.id)
   setCurrentUser(user)
   return { user, role: data.rol }
+}
+
+/** Convierte la respuesta de `/auth/yo/` en el usuario de la sesión. */
+function toSessionUser(data: CurrentUserResponse, id: number): SessionUser {
+  const email = data.correo.trim().toLowerCase()
+  return { uid: email, id, email, name: (data.nombre ?? '').trim() }
+}
+
+/**
+ * Guarda o corrige el nombre de la persona con sesión (`PATCH /auth/yo/`).
+ *
+ * @param name - Nombre y apellido. Se recortan los espacios de los extremos.
+ * @returns El usuario de la sesión con el nombre nuevo.
+ * @throws {UserNameError} `invalid-name` o `unavailable`.
+ */
+export async function updateUserName(name: string): Promise<SessionUser> {
+  const trimmed = name.trim()
+  // Se revisa antes de llamar a la API; el servidor vuelve a revisarlo.
+  if (trimmed === '') throw new UserNameError('invalid-name', NAME_REQUIRED_MESSAGE)
+  if (trimmed.length > NAME_MAX_LENGTH) throw new UserNameError('invalid-name', NAME_TOO_LONG_MESSAGE)
+
+  let data: CurrentUserResponse
+  try {
+    data = await apiRequest<CurrentUserResponse>('/auth/yo/', { method: 'PATCH', body: { nombre: trimmed } })
+  } catch (error) {
+    // 400: el servidor explica el motivo en campos.nombre.
+    const reason = error instanceof ApiError && error.status === 400 ? error.fields.nombre?.[0] : undefined
+    if (reason) throw new UserNameError('invalid-name', reason)
+    throw new UserNameError('unavailable', NAME_UNAVAILABLE_MESSAGE)
+  }
+
+  // Quien tiene sesión está en la whitelist, así que la respuesta trae su id.
+  const current = getCurrentUser()
+  const user = toSessionUser(data, data.id ?? current?.id ?? 0)
+  setCurrentUser(user)
+  return user
 }
 
 /**

@@ -34,6 +34,7 @@ function renderLogin(overrides: Partial<AuthValue> = {}, from?: string) {
     signIn,
     signOut: async () => undefined,
     retryAuthorization: () => undefined,
+    updateName: async () => undefined,
     ...overrides,
   };
 

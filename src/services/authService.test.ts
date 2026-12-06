@@ -7,7 +7,7 @@
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { restoreSession, signInUser, signOutUser } from './authService';
+import { NAME_REQUIRED_MESSAGE, restoreSession, signInUser, signOutUser, updateUserName } from './authService';
 import { getCurrentUser, getToken, setToken } from './session';
 
 // jsdom no trae fetch: se reemplaza por una función que cada prueba programa.
@@ -103,5 +103,48 @@ describe('restoreSession', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('sin red'));
     await expect(restoreSession()).rejects.toMatchObject({ code: 'unavailable' });
     expect(getToken()).toBe('abc');
+  });
+});
+
+describe('updateUserName', () => {
+  it('envía el nombre recortado con PATCH y actualiza el usuario de la sesión', async () => {
+    setToken('abc');
+    fetchMock.mockResolvedValueOnce(reply(200, { ...ME, nombre: 'Ana Pérez' }));
+
+    const user = await updateUserName('  Ana Pérez  ');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://api.test/api/auth/yo/');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({ nombre: 'Ana Pérez' });
+    expect(user).toEqual({ uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana Pérez' });
+    expect(getCurrentUser()).toEqual(user);
+  });
+
+  it('un nombre vacío se rechaza sin llamar a la API', async () => {
+    await expect(updateUserName('   ')).rejects.toMatchObject({
+      code: 'invalid-name',
+      message: NAME_REQUIRED_MESSAGE,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('muestra el motivo del servidor cuando rechaza el nombre', async () => {
+    setToken('abc');
+    fetchMock.mockResolvedValueOnce(
+      reply(400, { error: 'validacion', mensaje: 'Revisa los datos.', campos: { nombre: ['El nombre es demasiado corto.'] } }),
+    );
+
+    await expect(updateUserName('A')).rejects.toMatchObject({
+      code: 'invalid-name',
+      message: 'El nombre es demasiado corto.',
+    });
+  });
+
+  it('sin conexión da unavailable', async () => {
+    setToken('abc');
+    fetchMock.mockRejectedValueOnce(new TypeError('sin red'));
+
+    await expect(updateUserName('Ana Pérez')).rejects.toMatchObject({ code: 'unavailable' });
   });
 });
