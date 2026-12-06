@@ -8,13 +8,16 @@ import Button from '../../../components/Button'
    para mostrarla u ocultarla
 
    Mismo estilo que los campos del inicio de sesión.
-   Mostrarla ayuda a no equivocarse al crearla en un
-   celular. El texto no se recorta: un espacio es
-   parte de la contraseña.
+   Lo usan el login y las páginas para crear y cambiar
+   la contraseña. Mostrarla ayuda a no equivocarse al
+   escribirla en un celular. El texto no se recorta:
+   un espacio es parte de la contraseña.
    ------------------------------------------------ */
 
 interface PasswordInputProps {
   id: string
+  /** Nombre del campo en el formulario (ayuda a los gestores de contraseñas). */
+  name?: string
   label: string
   value: string
   onChange: (value: string) => void
@@ -29,6 +32,7 @@ interface PasswordInputProps {
 /** Campo de contraseña con su etiqueta y el botón para verla. */
 export default function PasswordInput({
   id,
+  name,
   label,
   value,
   onChange,
@@ -48,6 +52,7 @@ export default function PasswordInput({
       <div className="relative">
         <input
           id={id}
+          name={name}
           type={isVisible ? 'text' : 'password'}
           autoComplete={autoComplete}
           required
