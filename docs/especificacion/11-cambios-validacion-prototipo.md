@@ -25,6 +25,7 @@ Actualizado el 27 de noviembre de 2026.
 
 | Cambio | Estado | Dónde quedó | Qué falta |
 |---|---|---|---|
+| CAM-05 (activación de cuenta por correo) | ✅ Implementado | Backend: al autorizar un correo envía una invitación con Brevo; enlace de un solo uso que vence a las 72 horas (`docs/correo-brevo.md` del backend, PR #56). Frontend: `/crear-contrasena`, `/recuperar-contrasena` desde el login, "Mi cuenta" para cambiarla, y en la whitelist "Invitación pendiente" con "Reenviar invitación". El login no tiene enlace de registro. | Cargar las variables de Brevo en Render y probar con un correo `@ucen.cl` real. |
 | CAM-09 (aprobar con 8 de 10) | ✅ Implementado | `DEFAULT_QUIZ_CONFIG.passingScore` (PR #36) | — |
 | CAM-10 (9 intentos en 3 bloques y bloqueo) | ✅ Implementado, con un punto por confirmar | `utils/theoryQuizGrading.ts`, `theoryQuizService.ts`, `TheoryQuizView.tsx`, `ScoreCard.tsx`, `BlockedNotice.tsx` (PR #36 y #37). La mejor nota y el bloqueo se publican en el panel docente. | La habilitación manual del estudiante bloqueado (CAM-23, CU-20). La fórmula de la nota usa exigencia del 60 %, propuesta aún sin confirmar (PEND-01, D-03). |
 | CAM-01 y CAM-02 (pasos del ciclo) | ✅ Implementado con otro texto | `LandingPage.tsx`: el ciclo es Identificar → Analizar → Teorizar → Transformar, según el documento de la profesora recibido el 30-11-2026. | Confirmar las descripciones. |
@@ -98,7 +99,7 @@ DEC-15 ya está escrita en el documento [06](./06-decisiones-brechas-pendientes.
 | CAM-02 | Landing | "Analiza" pasa a ser el análisis desde la experiencia, los pares y la teoría | ✅ (redacción 🟡) |
 | CAM-03 | Landing | "Reflexión con fundamento" incorpora la experiencia de quien vivió el incidente y el aporte de los pares | ✅ |
 | CAM-04 | Landing | La IA entrega orientaciones "para profundizar el análisis", no "para pensar" | ✅ |
-| CAM-05 | Inicio de sesión | Activación de cuenta por correo y creación de contraseña (sin registro abierto) | ✅ (no implementado) |
+| CAM-05 | Inicio de sesión | Activación de cuenta por correo y creación de contraseña (sin registro abierto) | ✅ Implementado |
 | CAM-06 | Mi progreso | Barra de avance de los talleres | 🟡 Mejora opcional |
 | CAM-07 | Marco teórico | Bibliografía en norma APA preparada por la profesora (sin marco teórico redactado) | ✅ |
 | CAM-08 | Marco teórico | Banco real de 30 preguntas basado en esa bibliografía | ✅ |
@@ -190,7 +191,7 @@ Después de cambiar los textos, anotar el cambio en `docs/historial/LANDINGPAGE_
 | **Dónde va** | Hoy no existe. El login usa la API de Django (DEC-16) y las cuentas se crean a mano en `/admin/` del backend. Haría falta: que el backend cree la cuenta al registrar el correo en la whitelist y envíe el enlace de activación (tarea B-4 del backend, por ejemplo con `default_token_generator` de Django), y una pantalla en el frontend para crear la contraseña. En `LoginView.tsx` no debe aparecer un enlace de registro. |
 | **Lo que dijo la profesora** | Aprobó ("Perfecto") que solo ella o el administrador ingresen los correos y que la persona active su cuenta desde el correo. El equipo indicó que "todavía falta configurar eso". |
 | **Conexiones** | RF-08 (autenticación), RF-01 (whitelist), RN-01, RN-02, DEC-03 (`@ucen.cl`, confirmado de nuevo en la reunión), CU-01 (Iniciar sesión), CU-03 (Registrar un correo). Diagramas D1 y D2. |
-| **Estado** | ✅ Confirmado, ❌ no implementado. Propuesta: registrar una brecha nueva (GAP-12 "Activación de cuenta por correo") y agregar a CU-03 un paso "El sistema envía el correo de activación"; evaluar un caso nuevo "Activar la cuenta" en D1. |
+| **Estado** | ✅ Confirmado e implementado (ver el registro de avance). Pendiente en la especificación: agregar a CU-03 el paso "El sistema envía la invitación por correo" y evaluar un caso nuevo "Activar la cuenta" en D1. |
 
 ---
 

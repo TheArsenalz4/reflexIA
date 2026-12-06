@@ -32,7 +32,9 @@ en responder mientras el servidor despierta). La base de producción es TiDB.
 - [ ] ✅ Si la sesión vence, se cierra, el login lo avisa y al volver a entrar se regresa a la página anterior.
 - [ ] ✅ Cerrar sesión también avisa al servidor.
 - [ ] ✅ Ningún formulario pide RUT.
-- [ ] 🟡 La contraseña la pone un superusuario en `/admin/` de Django; no hay activación por correo (CAM-05).
+- [ ] ✅ Al autorizar un correo le llega una invitación para crear su contraseña; se recupera desde el login y se cambia en "Mi cuenta" (CAM-05).
+- [ ] ✅ La primera vez que alguien entra sin nombre, un modal obligatorio le pide nombre y apellido; se corrigen en "Mi cuenta".
+- [ ] 🟡 En producción faltan las variables de Brevo en Render y la prueba con un correo `@ucen.cl` real.
 
 ## 2. Administración de la whitelist (HU-01, RF-01)
 
@@ -119,8 +121,9 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 
 | Pantalla | Servicio del frontend | Rutas de la API | Estado |
 |---|---|---|---|
-| Login y sesión | `authService` | `/auth/token/`, `/auth/yo/`, `/auth/salir/` | ✅ |
-| Whitelist | `whitelistService` | `/usuarios/` (GET, POST, PATCH, DELETE) | ✅ |
+| Login y sesión | `authService` | `/auth/token/`, `/auth/yo/` (GET y PATCH para el nombre), `/auth/salir/` | ✅ |
+| Contraseñas por correo | `passwordService` | `/auth/crear-contrasena/`, `/auth/recuperar/`, `/auth/cambiar-contrasena/` | ✅ |
+| Whitelist | `whitelistService` | `/usuarios/` (GET, POST, PATCH, DELETE), `/usuarios/<id>/invitar/` | ✅ |
 | Marco teórico | `theoryQuizService` | `/preguntas/`, `/intentos-cuestionario/`, `/intentos-cuestionario/rendir/` | ✅ |
 | Talleres del estudiante | `criticalIncidentService` | `/talleres/`, `/reflexiones/`, `/reflexiones/<id>/generar-impulso/`, `/reflexiones/<id>/impulsos/`, `/retroalimentaciones/`, `/evaluaciones/` | ✅ |
 | Revisión docente | `reflectionService` | `/estudiantes/`, `/reflexiones/`, `/retroalimentaciones/`, `/evaluaciones/` | ✅ |
@@ -144,8 +147,7 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 | 8 | Nota sugerida con la rúbrica de la profesora | Se calcula en el frontend con 12 criterios propios | — |
 | 9 | Material de la profesora y rúbrica en el contexto de la IA | 4 frases fijas en `impulsos_ia.py` | — |
 | 10 | Quién validó cada nota e historial de notas | `Evaluacion` y `Retroalimentacion` no guardan al docente | — |
-| 11 | Activar la cuenta y crear la contraseña por correo | La pone un superusuario en `/admin/` | CAM-05 |
-| 12 | Datos del curso (asignatura, profesor guía) | No existen | — |
+| 11 | Datos del curso (asignatura, profesor guía) | No existen | — |
 
 ## 12. Issues abiertos en GitHub
 
