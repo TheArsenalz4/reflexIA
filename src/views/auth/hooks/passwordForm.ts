@@ -29,6 +29,10 @@ export interface PasswordFormError {
   reasons: string[]
 }
 
+/** Reglas que revisa el servidor, para mostrarlas antes de escribir la contraseña nueva. */
+export const PASSWORD_RULES =
+  'Usa al menos 8 caracteres. No puede ser una contraseña muy común, solo números ni parecida a tu correo.'
+
 /** Mensaje si la contraseña nueva está vacía. */
 export const EMPTY_PASSWORD_MESSAGE = 'Escribe tu contraseña nueva.'
 

@@ -6,6 +6,7 @@ import Button from '../../components/Button'
 import AuthCard from './components/AuthCard'
 import FormAlert from './components/FormAlert'
 import PasswordInput from './components/PasswordInput'
+import { PASSWORD_RULES } from './hooks/passwordForm'
 import { useCreatePassword } from './hooks/useCreatePassword'
 
 /* ------------------------------------------------
@@ -21,10 +22,6 @@ import { useCreatePassword } from './hooks/useCreatePassword'
    se ofrece ir al inicio de sesión. Si el enlace no
    sirve, se ofrece pedir uno nuevo.
    ------------------------------------------------ */
-
-/** Reglas que revisa el servidor, para mostrarlas antes de escribir. */
-const PASSWORD_RULES =
-  'Usa al menos 8 caracteres. No puede ser una contraseña muy común, solo números ni parecida a tu correo.'
 
 export default function CreatePasswordView() {
   const [params] = useSearchParams()
