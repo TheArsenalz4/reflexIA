@@ -111,7 +111,7 @@ const reflectionLevels = [
     title: '3. Reflexión Crítica',
     indicator: 'Conciencia ética y social',
     observed:
-      'Analiza cómo sus decisiones afectan la equidad, el género, las emociones y el contexto de sus estudiantes.',
+      'Analiza cómo sus decisiones afectan la equidad, el género, las emociones y el contexto de sus estudiantes y/o a la sociedad.',
   },
 ]
 
