@@ -3,7 +3,12 @@
  *
  * Estado y acciones de la whitelist para HU-01 / RF-01: carga de la
  * lista, filtros de búsqueda, altas, cargas masivas, revocación,
- * restablecimiento y eliminación definitiva de accesos.
+ * restablecimiento, reenvío de la invitación y eliminación definitiva de
+ * accesos.
+ *
+ * Al autorizar o restablecer un correo, el backend envía solo la invitación
+ * para crear la contraseña. Si no sale, el correo igual queda autorizado y el
+ * aviso lo dice, para reenviarla con "Reenviar invitación".
  *
  * Las acciones actualizan la lista local con la respuesta del servicio,
  * sin volver a mostrar la carga, y dejan un aviso (`notice`) que se
@@ -20,6 +25,7 @@ import type {
   AddEntryPayload,
   BulkImportPayload,
   BulkImportResult,
+  WhitelistInvitation,
 } from '../../../models/whitelist';
 import { useAuth } from '../../../hooks/useAuth';
 import { ApiError } from '../../../services/apiClient';
@@ -74,12 +80,14 @@ export interface UseWhitelistReturn {
   clearFilters: () => void;
   hasActiveFilters: boolean;
 
-  /** Si la entrada tiene una revocación, restablecimiento o eliminación en curso. */
+  /** Si la entrada tiene una revocación, restablecimiento, reenvío o eliminación en curso. */
   isPending: (id: string) => boolean;
   addEntry: (payload: AddEntryPayload) => Promise<ActionResult>;
   importEntries: (payload: BulkImportPayload) => Promise<ActionResult>;
   revokeAccess: (entry: WhitelistEntry) => Promise<void>;
   restoreAccess: (entry: WhitelistEntry) => Promise<void>;
+  /** Reenvía la invitación por correo a una cuenta que aún no creó su contraseña. */
+  resendInvitation: (entry: WhitelistEntry) => Promise<void>;
   /** Elimina definitivamente el correo y todo lo que el estudiante guardó (CAM-24). */
   deleteEntry: (entry: WhitelistEntry) => Promise<void>;
 
@@ -124,8 +132,30 @@ function toMessage(error: unknown): string {
   }
 }
 
-/** Arma el texto del aviso tras una carga masiva. */
-function describeImport({ added, reactivated, skipped }: BulkImportResult): string {
+/** Texto que se agrega al aviso cuando la invitación salió. */
+const INVITATION_SENT_TEXT = 'Se le envió la invitación por correo para crear su contraseña.';
+
+/**
+ * Arma el aviso de una acción que puede haber enviado la invitación.
+ * Si la invitación no salió, el aviso es de error aunque el correo haya
+ * quedado autorizado, para que el administrador la reenvíe.
+ */
+function describeWithInvitation(
+  base: string,
+  invitation: WhitelistInvitation | null,
+): Pick<WhitelistNotice, 'tone' | 'message'> {
+  if (!invitation) return { tone: 'success', message: base };
+  if (invitation.sent) return { tone: 'success', message: `${base} ${INVITATION_SENT_TEXT}` };
+  return { tone: 'error', message: `${base} ${invitation.message}` };
+}
+
+/** Arma el aviso tras una carga masiva. */
+function describeImport({
+  added,
+  reactivated,
+  skipped,
+  invitationsFailed,
+}: BulkImportResult): Pick<WhitelistNotice, 'tone' | 'message'> {
   const parts = [`${added} ${added === 1 ? 'correo agregado' : 'correos agregados'}`];
   if (reactivated > 0) {
     parts.push(`${reactivated} ${reactivated === 1 ? 'reactivado' : 'reactivados'}`);
@@ -133,7 +163,17 @@ function describeImport({ added, reactivated, skipped }: BulkImportResult): stri
   if (skipped > 0) {
     parts.push(`${skipped} ${skipped === 1 ? 'omitido' : 'omitidos'}`);
   }
-  return `Carga masiva completada: ${parts.join(', ')}.`;
+  const summary = `Carga masiva completada: ${parts.join(', ')}.`;
+  if (invitationsFailed === 0) return { tone: 'success', message: summary };
+
+  const failed =
+    invitationsFailed === 1
+      ? '1 invitación no se pudo enviar'
+      : `${invitationsFailed} invitaciones no se pudieron enviar`;
+  return {
+    tone: 'error',
+    message: `${summary} ${failed}: aparecen con la invitación pendiente; reenvíalas más tarde con "Reenviar invitación".`,
+  };
 }
 
 /** Calcula los números de las tarjetas de resumen. Los roles se cuentan solo entre los activos. */
@@ -169,7 +209,7 @@ export function useWhitelist(): UseWhitelistReturn {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<WhitelistFilters>(EMPTY_FILTERS);
-  // Ids de los correos que tienen una revocación, restablecimiento o eliminación en curso.
+  // Ids de los correos que tienen una revocación, restablecimiento, reenvío o eliminación en curso.
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<WhitelistNotice | null>(null);
 
@@ -291,14 +331,15 @@ export function useWhitelist(): UseWhitelistReturn {
   const addEntry = useCallback(
     async (payload: AddEntryPayload): Promise<ActionResult> => {
       try {
-        const { entry, reactivated } = await whitelistService.addEntry(payload);
+        const { entry, reactivated, invitation } = await whitelistService.addEntry(payload);
         setEntries((current) => upsert(current, entry));
-        showNotice(
-          'success',
+        const { tone, message } = describeWithInvitation(
           reactivated
             ? `Se restableció el acceso de ${entry.email}.`
             : `${entry.email} fue autorizado correctamente.`,
+          invitation,
         );
+        showNotice(tone, message);
         return { ok: true };
       } catch (err) {
         return { ok: false, message: toMessage(err) };
@@ -315,8 +356,8 @@ export function useWhitelist(): UseWhitelistReturn {
   const importEntries = useCallback(
     async (payload: BulkImportPayload): Promise<ActionResult> => {
       try {
-        const result = await whitelistService.importEntries(payload);
-        showNotice('success', describeImport(result));
+        const { tone, message } = describeImport(await whitelistService.importEntries(payload));
+        showNotice(tone, message);
         return { ok: true };
       } catch (err) {
         return { ok: false, message: toMessage(err) };
@@ -332,16 +373,19 @@ export function useWhitelist(): UseWhitelistReturn {
     async (entry: WhitelistEntry, revoke: boolean) => {
       setPending(entry.id, true);
       try {
-        const updated = revoke
-          ? await whitelistService.revokeAccess(entry.id)
-          : await whitelistService.restoreAccess(entry.id);
-        setEntries((current) => upsert(current, updated));
-        showNotice(
-          'success',
-          revoke
-            ? `Se revocó el acceso de ${entry.email}. Ya no puede ingresar a ReflexIA.`
-            : `Se restableció el acceso de ${entry.email}.`,
-        );
+        if (revoke) {
+          const updated = await whitelistService.revokeAccess(entry.id);
+          setEntries((current) => upsert(current, updated));
+          showNotice('success', `Se revocó el acceso de ${entry.email}. Ya no puede ingresar a ReflexIA.`);
+        } else {
+          const { entry: updated, invitation } = await whitelistService.restoreAccess(entry.id);
+          setEntries((current) => upsert(current, updated));
+          const { tone, message } = describeWithInvitation(
+            `Se restableció el acceso de ${entry.email}.`,
+            invitation,
+          );
+          showNotice(tone, message);
+        }
       } catch (err) {
         showNotice('error', toMessage(err));
       } finally {
@@ -359,6 +403,28 @@ export function useWhitelist(): UseWhitelistReturn {
   const restoreAccess = useCallback(
     (entry: WhitelistEntry) => changeAccess(entry, false),
     [changeAccess],
+  );
+
+  /**
+   * Reenvía la invitación por correo. Si el servidor responde que la cuenta
+   * ya creó su contraseña, se actualiza la lista para quitar la invitación
+   * pendiente.
+   */
+  const resendInvitation = useCallback(
+    async (entry: WhitelistEntry) => {
+      setPending(entry.id, true);
+      try {
+        showNotice('success', await whitelistService.resendInvitation(entry.id));
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'cuenta_activada') {
+          setEntries((current) => upsert(current, { ...entry, accountActivated: true }));
+        }
+        showNotice('error', toMessage(err));
+      } finally {
+        setPending(entry.id, false);
+      }
+    },
+    [setPending, showNotice],
   );
 
   /** Elimina definitivamente un correo y lo quita de la lista. */
@@ -405,6 +471,7 @@ export function useWhitelist(): UseWhitelistReturn {
     importEntries,
     revokeAccess,
     restoreAccess,
+    resendInvitation,
     deleteEntry,
     notice,
     dismissNotice,

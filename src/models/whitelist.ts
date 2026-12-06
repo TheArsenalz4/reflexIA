@@ -63,7 +63,24 @@ export type WhitelistEntry = {
   addedAt: string;
   /** Fecha de revocación (ISO 8601) o null si está activo. */
   revokedAt: string | null;
+  /**
+   * Si la cuenta ya creó su contraseña. `false` con estado `active` es una
+   * **invitación pendiente**: se le puede reenviar el correo. `null` si el
+   * servidor no lo informa (un backend anterior a las contraseñas por correo).
+   */
+  accountActivated: boolean | null;
 };
+
+/**
+ * Resultado de la invitación por correo que envió una acción (autorizar,
+ * restablecer o cargar masivamente). El backend la envía sola al autorizar
+ * un correo cuya cuenta aún no tiene contraseña.
+ *
+ * - `{ sent: true }`: el correo salió.
+ * - `{ sent: false, message }`: no salió; el correo igual quedó autorizado y
+ *   `message` explica qué hacer ("Reenviar invitación").
+ */
+export type WhitelistInvitation = { sent: true } | { sent: false; message: string };
 
 /** Resumen de la whitelist para las tarjetas de la vista. */
 export interface WhitelistStats {
@@ -123,4 +140,6 @@ export interface BulkImportResult {
   added: number;
   reactivated: number;
   skipped: number;
+  /** Correos autorizados cuya invitación no salió (quedan con la invitación pendiente). */
+  invitationsFailed: number;
 }

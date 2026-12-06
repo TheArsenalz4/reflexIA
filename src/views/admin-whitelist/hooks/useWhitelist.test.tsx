@@ -1,5 +1,6 @@
 /**
- * Pruebas de la eliminación definitiva en el hook de la whitelist (CAM-24).
+ * Pruebas del hook de la whitelist: eliminación definitiva (CAM-24) y la
+ * invitación por correo para crear la contraseña.
  *
  * El servicio se reemplaza con `jest.mock` (Jest lo sube al inicio del
  * archivo, por eso las funciones simuladas empiezan con "mock") y la sesión
@@ -11,11 +12,25 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ContextType, ReactNode } from 'react';
 
 import { AuthContext } from '../../../context/AuthContext';
-import type { WhitelistEntry } from '../../../models/whitelist';
+import type {
+  AddEntryPayload,
+  BulkImportPayload,
+  BulkImportResult,
+  WhitelistEntry,
+  WhitelistInvitation,
+} from '../../../models/whitelist';
+import { ApiError } from '../../../services/apiClient';
 import { useWhitelist } from './useWhitelist';
+
+/** Resultado de autorizar o restablecer, como lo entrega el servicio. */
+type Change = { entry: WhitelistEntry; invitation: WhitelistInvitation | null };
 
 const mockFetchEntries = jest.fn<() => Promise<WhitelistEntry[]>>();
 const mockDeleteEntry = jest.fn<(id: string) => Promise<void>>();
+const mockAddEntry = jest.fn<(payload: AddEntryPayload) => Promise<Change & { reactivated: boolean }>>();
+const mockImportEntries = jest.fn<(payload: BulkImportPayload) => Promise<BulkImportResult>>();
+const mockRestoreAccess = jest.fn<(id: string) => Promise<Change>>();
+const mockResendInvitation = jest.fn<(id: string) => Promise<string>>();
 
 jest.mock('../../../services/whitelistService', () => {
   const actual = jest.requireActual<typeof import('../../../services/whitelistService')>(
@@ -26,12 +41,24 @@ jest.mock('../../../services/whitelistService', () => {
     whitelistService: {
       fetchEntries: () => mockFetchEntries(),
       deleteEntry: (id: string) => mockDeleteEntry(id),
+      addEntry: (payload: AddEntryPayload) => mockAddEntry(payload),
+      importEntries: (payload: BulkImportPayload) => mockImportEntries(payload),
+      restoreAccess: (id: string) => mockRestoreAccess(id),
+      resendInvitation: (id: string) => mockResendInvitation(id),
     },
   };
 });
 
 function entry(id: string, email: string, role: WhitelistEntry['role'] = 'student'): WhitelistEntry {
-  return { id, email, role, status: 'active', addedAt: '2026-11-01T10:00:00Z', revokedAt: null };
+  return {
+    id,
+    email,
+    role,
+    status: 'active',
+    addedAt: '2026-11-01T10:00:00Z',
+    revokedAt: null,
+    accountActivated: true,
+  };
 }
 
 const ADMIN = entry('1', 'admin@ucen.cl', 'admin');
@@ -81,5 +108,83 @@ describe('useWhitelist: eliminar definitivamente', () => {
     expect(mockDeleteEntry).not.toHaveBeenCalled();
     expect(result.current.entries).toHaveLength(2);
     expect(result.current.notice).toMatchObject({ tone: 'error', message: expect.stringMatching(/propia cuenta/) });
+  });
+});
+
+describe('useWhitelist: invitación por correo', () => {
+  const NUEVA = { ...entry('3', 'nueva@ucen.cl'), accountActivated: false };
+  const FALLO = 'No se pudo enviar la invitación. Vuelve a intentarlo más tarde con "Reenviar invitación".';
+
+  it('al autorizar, avisa que se envió la invitación', async () => {
+    mockAddEntry.mockResolvedValue({ entry: NUEVA, invitation: { sent: true }, reactivated: false });
+    const result = await renderWhitelist();
+
+    await act(async () => {
+      await result.current.addEntry({ email: NUEVA.email, role: 'student' });
+    });
+
+    expect(result.current.entries[0]).toEqual(NUEVA);
+    expect(result.current.notice).toMatchObject({ tone: 'success', message: expect.stringMatching(/invitación/) });
+  });
+
+  it('si la invitación no salió, el correo queda autorizado y el aviso lo dice', async () => {
+    mockAddEntry.mockResolvedValue({ entry: NUEVA, invitation: { sent: false, message: FALLO }, reactivated: false });
+    const result = await renderWhitelist();
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.addEntry({ email: NUEVA.email, role: 'student' });
+    });
+
+    expect(outcome).toEqual({ ok: true });
+    expect(result.current.entries).toContainEqual(NUEVA);
+    expect(result.current.notice).toMatchObject({ tone: 'error', message: expect.stringContaining(FALLO) });
+  });
+
+  it('al restablecer, muestra el mensaje si la invitación no salió', async () => {
+    mockRestoreAccess.mockResolvedValue({ entry: NUEVA, invitation: { sent: false, message: FALLO } });
+    const result = await renderWhitelist();
+
+    await act(() => result.current.restoreAccess(NUEVA));
+
+    expect(result.current.notice).toMatchObject({ tone: 'error', message: expect.stringContaining(FALLO) });
+  });
+
+  it('en la carga masiva cuenta las invitaciones que no salieron', async () => {
+    mockImportEntries.mockResolvedValue({ added: 3, reactivated: 0, skipped: 0, invitationsFailed: 2 });
+    const result = await renderWhitelist();
+
+    await act(async () => {
+      await result.current.importEntries({ emails: ['a@ucen.cl', 'b@ucen.cl', 'c@ucen.cl'], role: 'student' });
+    });
+
+    expect(result.current.notice).toMatchObject({
+      tone: 'error',
+      message: expect.stringMatching(/2 invitaciones no se pudieron enviar/),
+    });
+  });
+
+  it('reenvía la invitación y muestra el mensaje del servidor', async () => {
+    mockResendInvitation.mockResolvedValue('Invitación enviada a nueva@ucen.cl.');
+    mockFetchEntries.mockResolvedValue([ADMIN, NUEVA]);
+    const result = await renderWhitelist();
+
+    await act(() => result.current.resendInvitation(NUEVA));
+
+    expect(mockResendInvitation).toHaveBeenCalledWith('3');
+    expect(result.current.notice).toMatchObject({ tone: 'success', message: 'Invitación enviada a nueva@ucen.cl.' });
+    expect(result.current.isPending('3')).toBe(false);
+  });
+
+  it('si la cuenta ya creó su contraseña, quita la invitación pendiente', async () => {
+    const mensaje = 'Esta cuenta ya creó su contraseña: no necesita invitación.';
+    mockResendInvitation.mockRejectedValue(new ApiError(409, 'cuenta_activada', mensaje));
+    mockFetchEntries.mockResolvedValue([ADMIN, NUEVA]);
+    const result = await renderWhitelist();
+
+    await act(() => result.current.resendInvitation(NUEVA));
+
+    expect(result.current.entries.find((e) => e.id === '3')?.accountActivated).toBe(true);
+    expect(result.current.notice).toMatchObject({ tone: 'error', message: mensaje });
   });
 });

@@ -19,6 +19,7 @@ const ENTRY: WhitelistEntry = {
   status: 'active',
   addedAt: '2026-11-01T10:00:00Z',
   revokedAt: null,
+  accountActivated: true,
 };
 
 const onConfirm = jest.fn<(entry: WhitelistEntry) => void>();
