@@ -17,7 +17,8 @@ import { useWhitelist } from './hooks/useWhitelist'
    WhiteListView — HU-01 / RF-01, RNF-02
    Gestión de los correos institucionales autorizados:
    carga masiva, revisión de estado, filtros,
-   revocación inmediata y eliminación definitiva
+   revocación inmediata, reenvío de la invitación
+   para crear la contraseña y eliminación definitiva
    de accesos (CAM-24).
    Se monta dentro de AdminLayout (R6).
 
@@ -92,7 +93,8 @@ export default function WhiteListView() {
           Solo pueden ingresar <strong className="font-medium">estudiantes, profesores guía y administradores</strong>{' '}
           con un correo institucional{' '}
           <strong className="font-medium">{INSTITUTIONAL_DOMAIN}</strong> que esté activo en esta
-          lista. Al revocar un acceso, el cambio es inmediato.
+          lista. Al autorizar un correo, se le envía una invitación para crear su contraseña; al
+          revocar un acceso, el cambio es inmediato.
         </p>
       </div>
 
@@ -135,10 +137,11 @@ export default function WhiteListView() {
               entries={whitelist.filteredEntries}
               isLoading={whitelist.isLoading}
               emptyMessage={emptyMessage}
-              isPending={whitelist.isPending}
+              pendingAction={whitelist.pendingAction}
               onRevoke={setEntryToRevoke}
               onRestore={whitelist.restoreAccess}
               onDelete={setEntryToDelete}
+              onResendInvitation={whitelist.resendInvitation}
             />
           </section>
         </>
