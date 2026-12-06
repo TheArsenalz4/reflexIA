@@ -29,8 +29,8 @@ export interface UseChangePasswordReturn {
   error: PasswordFormError | null
   /** Mensaje del servidor cuando la contraseña cambió. */
   successMessage: string | null
-  /** Envía la contraseña actual, la nueva y su confirmación. */
-  submit: (currentPassword: string, newPassword: string, confirmation: string) => Promise<void>
+  /** Envía la contraseña actual, la nueva y su confirmación. Devuelve true si cambió. */
+  submit: (currentPassword: string, newPassword: string, confirmation: string) => Promise<boolean>
   /** Vuelve al estado inicial (por ejemplo, al cerrar el formulario). */
   reset: () => void
 }
@@ -52,7 +52,7 @@ export function useChangePassword(): UseChangePasswordReturn {
 
   const submit = useCallback(
     async (currentPassword: string, newPassword: string, confirmation: string) => {
-      if (status === 'submitting') return
+      if (status === 'submitting') return false
 
       const problem =
         currentPassword === ''
@@ -61,7 +61,7 @@ export function useChangePassword(): UseChangePasswordReturn {
       if (problem) {
         setError(problem)
         setStatus('error')
-        return
+        return false
       }
 
       setStatus('submitting')
@@ -69,13 +69,15 @@ export function useChangePassword(): UseChangePasswordReturn {
       setSuccessMessage(null)
       try {
         const message = await changePassword(currentPassword, newPassword)
-        if (!isMounted.current) return
+        if (!isMounted.current) return true
         setSuccessMessage(message)
         setStatus('success')
+        return true
       } catch (err) {
-        if (!isMounted.current) return
+        if (!isMounted.current) return false
         setError(toFormError(err))
         setStatus('error')
+        return false
       }
     },
     [status],
