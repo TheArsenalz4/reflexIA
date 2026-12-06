@@ -11,7 +11,13 @@ import type { ContextType, ReactNode } from 'react';
 
 import { AuthContext } from '../context/AuthContext';
 import { NAME_UNAVAILABLE_MESSAGE, UserNameError } from '../services/authService';
-import { useNameForm } from './useNameForm';
+import {
+  FIRST_NAME_REQUIRED_MESSAGE,
+  joinFullName,
+  LAST_NAME_REQUIRED_MESSAGE,
+  splitFullName,
+  useNameForm,
+} from './useNameForm';
 
 type AuthValue = NonNullable<ContextType<typeof AuthContext>>;
 
@@ -39,31 +45,60 @@ beforeEach(() => {
   updateName.mockReset();
 });
 
+describe('joinFullName y splitFullName', () => {
+  it('une nombre y apellido en una línea con un solo espacio', () => {
+    expect(joinFullName('  Ana ', ' Pérez   Soto ')).toBe('Ana Pérez Soto');
+  });
+
+  it('divide en la primera palabra y el resto, y al unir se obtiene lo mismo', () => {
+    const parts = splitFullName('María José Pérez Soto');
+
+    expect(parts).toEqual({ firstName: 'María', lastName: 'José Pérez Soto' });
+    expect(joinFullName(parts.firstName, parts.lastName)).toBe('María José Pérez Soto');
+    expect(splitFullName('')).toEqual({ firstName: '', lastName: '' });
+  });
+});
+
 describe('useNameForm', () => {
-  it('guarda el nombre con updateName', async () => {
+  it('guarda nombre y apellido como una sola línea', async () => {
     updateName.mockResolvedValue(undefined);
     const result = renderNameForm();
 
     let saved = false;
     await act(async () => {
-      saved = await result.current.submit('Ana Pérez');
+      saved = await result.current.submit(' Ana ', 'Pérez Soto');
     });
 
     expect(saved).toBe(true);
-    expect(updateName).toHaveBeenCalledWith('Ana Pérez');
+    expect(updateName).toHaveBeenCalledWith('Ana Pérez Soto');
     expect(result.current.status).toBe('success');
   });
 
-  it('muestra el motivo cuando el nombre no es válido', async () => {
-    updateName.mockRejectedValue(new UserNameError('invalid-name', 'Escribe tu nombre y apellido.'));
+  it('exige el nombre y el apellido sin llamar a la API', async () => {
     const result = renderNameForm();
 
     await act(async () => {
-      await result.current.submit('');
+      await result.current.submit('', 'Pérez');
+    });
+    expect(result.current.error).toEqual({ message: FIRST_NAME_REQUIRED_MESSAGE, field: 'firstName' });
+
+    await act(async () => {
+      await result.current.submit('Ana', '   ');
+    });
+    expect(result.current.error).toEqual({ message: LAST_NAME_REQUIRED_MESSAGE, field: 'lastName' });
+    expect(updateName).not.toHaveBeenCalled();
+  });
+
+  it('muestra el motivo del servidor cuando rechaza el nombre', async () => {
+    updateName.mockRejectedValue(new UserNameError('invalid-name', 'El nombre es demasiado corto.'));
+    const result = renderNameForm();
+
+    await act(async () => {
+      await result.current.submit('A', 'B');
     });
 
     expect(result.current.status).toBe('error');
-    expect(result.current.error).toBe('Escribe tu nombre y apellido.');
+    expect(result.current.error).toEqual({ message: 'El nombre es demasiado corto.', field: null });
   });
 
   it('un error inesperado da el mensaje general y reset lo limpia', async () => {
@@ -71,9 +106,9 @@ describe('useNameForm', () => {
     const result = renderNameForm();
 
     await act(async () => {
-      await result.current.submit('Ana Pérez');
+      await result.current.submit('Ana', 'Pérez');
     });
-    expect(result.current.error).toBe(NAME_UNAVAILABLE_MESSAGE);
+    expect(result.current.error?.message).toBe(NAME_UNAVAILABLE_MESSAGE);
 
     act(() => result.current.reset());
     expect(result.current.error).toBeNull();

@@ -65,25 +65,26 @@ beforeEach(() => {
 });
 
 describe('AccountView: nombre', () => {
-  it('muestra el nombre actual y no deja guardar sin cambios', () => {
+  it('divide el nombre guardado en los dos campos y no deja guardar sin cambios', () => {
     renderAccount();
 
-    expect(screen.getByLabelText('Nombre y apellido')).toHaveValue('Ana Peres');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana');
+    expect(screen.getByLabelText('Apellido')).toHaveValue('Peres');
     expect(screen.getByRole('button', { name: 'Guardar nombre' })).toBeDisabled();
     expect(screen.getByText(/ana@ucen\.cl/)).toBeInTheDocument();
   });
 
-  it('corrige el nombre y avisa que quedó guardado', async () => {
+  it('corrige el apellido, guarda la línea completa y avisa que quedó guardado', async () => {
     updateName.mockResolvedValue(undefined);
     renderAccount();
     const user = userEvent.setup();
-    const field = screen.getByLabelText('Nombre y apellido');
+    const field = screen.getByLabelText('Apellido');
 
     await user.clear(field);
-    await user.type(field, 'Ana Pérez');
+    await user.type(field, 'Pérez Soto');
     await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    expect(updateName).toHaveBeenCalledWith('Ana Pérez');
+    expect(updateName).toHaveBeenCalledWith('Ana Pérez Soto');
     const section = screen.getByRole('region', { name: 'Tu nombre' });
     expect(await within(section).findByRole('status')).toHaveTextContent('Nombre guardado.');
   });

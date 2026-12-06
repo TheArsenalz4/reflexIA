@@ -74,20 +74,38 @@ describe('WelcomeNameModal', () => {
     render(<SessionWithName initialName="" />);
     const user = userEvent.setup();
 
-    await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez');
+    await user.type(screen.getByLabelText('Nombre'), 'Ana');
+    await user.type(screen.getByLabelText('Apellido'), 'Pérez Soto');
     await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    expect(saveName).toHaveBeenCalledWith('Ana Pérez');
+    // Nombre y apellido se guardan en una sola línea.
+    expect(saveName).toHaveBeenCalledWith('Ana Pérez Soto');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('si el nombre no es válido, muestra el motivo y sigue abierto', async () => {
-    saveName.mockRejectedValue(new UserNameError('invalid-name', 'Escribe tu nombre y apellido.'));
+  it('sin apellido, lo pide, marca el campo y sigue abierto', async () => {
     render(<SessionWithName initialName="" />);
+    const user = userEvent.setup();
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Guardar nombre' }));
+    await user.type(screen.getByLabelText('Nombre'), 'Ana');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Escribe tu nombre y apellido.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe tu apellido.');
+    expect(screen.getByLabelText('Apellido')).toHaveAttribute('aria-invalid', 'true');
+    expect(saveName).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('si el servidor rechaza el nombre, muestra el motivo y sigue abierto', async () => {
+    saveName.mockRejectedValue(new UserNameError('invalid-name', 'El nombre es demasiado corto.'));
+    render(<SessionWithName initialName="" />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Nombre'), 'A');
+    await user.type(screen.getByLabelText('Apellido'), 'B');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El nombre es demasiado corto.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

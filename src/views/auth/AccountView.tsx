@@ -3,8 +3,8 @@ import { CircleCheck, KeyRound, UserRound } from 'lucide-react'
 
 import Button from '../../components/Button'
 import { useAuth } from '../../hooks/useAuth'
-import { useNameForm } from '../../hooks/useNameForm'
-import { NAME_MAX_LENGTH } from '../../services/authService'
+import NameFields from '../../components/NameFields'
+import { joinFullName, splitFullName, useNameForm } from '../../hooks/useNameForm'
 import FormAlert from './components/FormAlert'
 import PasswordInput from './components/PasswordInput'
 import { PASSWORD_RULES } from './hooks/passwordForm'
@@ -18,8 +18,9 @@ import { useChangePassword } from './hooks/useChangePassword'
    /estudiante/mi-cuenta. Se llega desde la cabecera
    del layout. Tiene dos secciones:
 
-   1. Tu nombre: para corregir el nombre que se pidió
-      al entrar por primera vez (WelcomeNameModal).
+   1. Tu nombre: para corregir el nombre y el apellido
+      que se pidieron al entrar por primera vez
+      (WelcomeNameModal). Se guardan en una línea.
    2. Cambiar contraseña: el servidor cierra las
       sesiones en los otros equipos; en este se sigue
       con el token nuevo (lo guarda el servicio).
@@ -45,28 +46,39 @@ export default function AccountView() {
   )
 }
 
-/** Sección para corregir el nombre. */
+/** Sección para corregir el nombre y el apellido. */
 function NameSection() {
   const { user } = useAuth()
   const { status, error, submit, reset } = useNameForm()
   const savedName = user?.name ?? ''
-  // Campo controlado, con el nombre actual como valor inicial.
-  const [name, setName] = useState(savedName)
+  // Campos controlados, llenos con la línea guardada dividida en dos.
+  const [firstName, setFirstName] = useState(() => splitFullName(savedName).firstName)
+  const [lastName, setLastName] = useState(() => splitFullName(savedName).lastName)
 
   // Si el nombre de la sesión cambia (al guardar aquí o en el modal de
-  // bienvenida), el campo muestra el guardado.
+  // bienvenida), los campos muestran el guardado.
   useEffect(() => {
-    setName(savedName)
+    const parts = splitFullName(savedName)
+    setFirstName(parts.firstName)
+    setLastName(parts.lastName)
   }, [savedName])
 
   const isSubmitting = status === 'submitting'
-  // Sin cambios (ignorando espacios de los extremos) no hay nada que guardar.
-  const isUnchanged = name.trim() === savedName.trim()
+  // Sin cambios no hay nada que guardar.
+  const isUnchanged = joinFullName(firstName, lastName) === savedName.trim()
+
+  /** Al volver a escribir después de guardar o de un error, se quita el aviso. */
+  function editField(setter: (value: string) => void) {
+    return (value: string) => {
+      if (status !== 'idle') reset()
+      setter(value)
+    }
+  }
 
   /** Envía el formulario sin recargar la página. */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void submit(name)
+    void submit(firstName, lastName)
   }
 
   return (
@@ -96,39 +108,15 @@ function NameSection() {
       )}
 
       <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-        <div>
-          <label htmlFor="account-name" className="mb-2 block text-base font-medium text-texto">
-            Nombre y apellido
-          </label>
-          <input
-            id="account-name"
-            name="name"
-            type="text"
-            autoComplete="name"
-            required
-            maxLength={NAME_MAX_LENGTH}
-            value={name}
-            onChange={(event) => {
-              // Al volver a escribir después de guardar, se quita el aviso.
-              if (status !== 'idle') reset()
-              setName(event.target.value)
-            }}
-            aria-invalid={error !== null}
-            aria-describedby={error ? 'account-name-error' : undefined}
-            disabled={isSubmitting}
-            className="min-h-12 w-full rounded-lg border border-border bg-surface px-4 py-3 text-base text-texto focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
-          />
-        </div>
-
-        {error && (
-          <p
-            id="account-name-error"
-            role="alert"
-            className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-base text-texto"
-          >
-            {error}
-          </p>
-        )}
+        <NameFields
+          idPrefix="account"
+          firstName={firstName}
+          lastName={lastName}
+          onFirstNameChange={editField(setFirstName)}
+          onLastNameChange={editField(setLastName)}
+          error={error}
+          disabled={isSubmitting}
+        />
 
         <Button
           type="submit"
