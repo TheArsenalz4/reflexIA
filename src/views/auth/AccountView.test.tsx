@@ -1,17 +1,25 @@
 /**
- * Pruebas de la página para cambiar la contraseña con la sesión iniciada (HU-08).
+ * Pruebas de la página "Mi cuenta" (HU-08): corregir el nombre y cambiar la
+ * contraseña con la sesión iniciada.
  *
- * El servicio se reemplaza con `jest.mock` (la función simulada empieza con
- * "mock" porque Jest sube el reemplazo al inicio del archivo); el hook y la
- * vista son los reales.
+ * El servicio de contraseñas se reemplaza con `jest.mock` (la función
+ * simulada empieza con "mock" porque Jest sube el reemplazo al inicio del
+ * archivo); los hooks y la vista son los reales. La sesión se entrega con
+ * `AuthContext.Provider`, con un `updateName` simulado.
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ContextType } from 'react';
 
+import { AuthContext } from '../../context/AuthContext';
 import { PasswordError } from '../../services/passwordService';
-import ChangePasswordView from './ChangePasswordView';
+import AccountView from './AccountView';
+
+type AuthValue = NonNullable<ContextType<typeof AuthContext>>;
+
+const updateName = jest.fn<AuthValue['updateName']>();
 
 const mockChangePassword = jest.fn<(current: string, next: string) => Promise<string>>();
 
@@ -32,14 +40,59 @@ async function fillAndSubmit(current: string, next: string, confirmation = next)
   return user;
 }
 
+/** Monta la página con una sesión de estudiante que ya tiene nombre. */
+function renderAccount() {
+  const value: AuthValue = {
+    user: { uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana Peres' },
+    role: 'student',
+    status: 'authenticated',
+    sessionNotice: null,
+    signIn: async () => 'student',
+    signOut: async () => undefined,
+    retryAuthorization: () => undefined,
+    updateName,
+  };
+  render(
+    <AuthContext.Provider value={value}>
+      <AccountView />
+    </AuthContext.Provider>,
+  );
+}
+
 beforeEach(() => {
   mockChangePassword.mockReset();
+  updateName.mockReset();
 });
 
-describe('ChangePasswordView', () => {
+describe('AccountView: nombre', () => {
+  it('muestra el nombre actual y no deja guardar sin cambios', () => {
+    renderAccount();
+
+    expect(screen.getByLabelText('Nombre y apellido')).toHaveValue('Ana Peres');
+    expect(screen.getByRole('button', { name: 'Guardar nombre' })).toBeDisabled();
+    expect(screen.getByText(/ana@ucen\.cl/)).toBeInTheDocument();
+  });
+
+  it('corrige el nombre y avisa que quedó guardado', async () => {
+    updateName.mockResolvedValue(undefined);
+    renderAccount();
+    const user = userEvent.setup();
+    const field = screen.getByLabelText('Nombre y apellido');
+
+    await user.clear(field);
+    await user.type(field, 'Ana Pérez');
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+    expect(updateName).toHaveBeenCalledWith('Ana Pérez');
+    const section = screen.getByRole('region', { name: 'Tu nombre' });
+    expect(await within(section).findByRole('status')).toHaveTextContent('Nombre guardado.');
+  });
+});
+
+describe('AccountView: contraseña', () => {
   it('cambia la contraseña, muestra el mensaje y vacía los campos', async () => {
     mockChangePassword.mockResolvedValue('Tu contraseña cambió.');
-    render(<ChangePasswordView />);
+    renderAccount();
 
     await fillAndSubmit('actual', 'nueva segura');
 
@@ -51,7 +104,7 @@ describe('ChangePasswordView', () => {
 
   it('al volver a escribir después del cambio, quita el aviso', async () => {
     mockChangePassword.mockResolvedValue('Tu contraseña cambió.');
-    render(<ChangePasswordView />);
+    renderAccount();
 
     const user = await fillAndSubmit('actual', 'nueva segura');
     await screen.findByRole('status');
@@ -64,7 +117,7 @@ describe('ChangePasswordView', () => {
     mockChangePassword.mockRejectedValue(
       new PasswordError('wrong-current-password', 'La contraseña actual no es correcta.'),
     );
-    render(<ChangePasswordView />);
+    renderAccount();
 
     await fillAndSubmit('mala', 'nueva segura');
 
@@ -74,7 +127,7 @@ describe('ChangePasswordView', () => {
   });
 
   it('avisa si la contraseña nueva no coincide sin llamar a la API', async () => {
-    render(<ChangePasswordView />);
+    renderAccount();
 
     await fillAndSubmit('actual', 'nueva segura', 'otra');
 

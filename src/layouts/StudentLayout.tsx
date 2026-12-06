@@ -7,7 +7,7 @@ import {
   LayoutDashboard,
   Menu,
   X,
-  KeyRound,
+  UserRound,
   LogOut,
   CheckCircle2,
   Lock,
@@ -100,22 +100,23 @@ export default function StudentLayout() {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Nombre de la persona (o su correo, si aún no lo escribe). */}
           {user?.email && (
             <span
               className="hidden md:inline text-xs text-texto/60 font-medium truncate max-w-[200px]"
               title={user.email}
             >
-              {user.email}
+              {user.name || user.email}
             </span>
           )}
-          {/* Página para cambiar la contraseña (HU-08). */}
+          {/* "Mi cuenta": corregir el nombre y cambiar la contraseña (HU-08). */}
           <Link
-            to="/estudiante/cambiar-contrasena"
+            to="/estudiante/mi-cuenta"
             className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
-            aria-label="Cambiar contraseña"
+            aria-label="Mi cuenta"
           >
-            <KeyRound size={18} />
-            <span className="hidden sm:inline">Contraseña</span>
+            <UserRound size={18} />
+            <span className="hidden sm:inline">Mi cuenta</span>
           </Link>
           <button
             onClick={handleSignOut}

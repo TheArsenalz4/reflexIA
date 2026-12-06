@@ -7,7 +7,7 @@
  * - Rutas públicas: la página de presentación (`/`), el login (`/iniciar-sesion`)
  *   y las páginas para crear y recuperar la contraseña.
  * - Una ruta por rol (`/admin`, `/docente`, `/estudiante`), cada una con su
- *   página `cambiar-contrasena`. Cada una:
+ *   página `mi-cuenta` (nombre y contraseña). Cada una:
  *     1. pasa por la guarda `RequireStudent`, que revisa la sesión y el rol;
  *     2. dibuja el layout del rol (cabecera + menú lateral);
  *     3. muestra la pantalla hija dentro del `<Outlet />` del layout.
@@ -47,7 +47,7 @@ const LandingPage = lazy(() => import('./views/landingpage/LandingPage'))
 const LoginView = lazy(() => import('./views/auth/LoginView'))
 const CreatePasswordView = lazy(() => import('./views/auth/CreatePasswordView'))
 const RecoverPasswordView = lazy(() => import('./views/auth/RecoverPasswordView'))
-const ChangePasswordView = lazy(() => import('./views/auth/ChangePasswordView'))
+const AccountView = lazy(() => import('./views/auth/AccountView'))
 
 /** Componente raíz con todas las rutas de la aplicación. */
 export default function App() {
@@ -83,7 +83,7 @@ export default function App() {
           {/* /admin → redirige a /admin/whitelist (HU-01) */}
           <Route index element={<Navigate to="whitelist" replace />} />
           <Route path="whitelist" element={<WhiteListView />} />
-          <Route path="cambiar-contrasena" element={<ChangePasswordView />} />
+          <Route path="mi-cuenta" element={<AccountView />} />
         </Route>
 
         {/* ===== Profesor guía: solo el rol 'teacher' ===== */}
@@ -100,7 +100,7 @@ export default function App() {
           <Route path="reflexiones" element={<ReflectionsView />} />
           <Route path="plazos" element={<DeadlinesView />} />
           <Route path="innovaciones" element={<InnovationsView />} />
-          <Route path="cambiar-contrasena" element={<ChangePasswordView />} />
+          <Route path="mi-cuenta" element={<AccountView />} />
         </Route>
 
         {/* ===== Estudiante: por defecto la guarda solo deja pasar a 'student' ===== */}
@@ -123,7 +123,7 @@ export default function App() {
             <Route path=":workshopId" element={<CriticalIncidentView />} />
           </Route>
           <Route path="innovaciones" element={<InnovationsView />} />
-          <Route path="cambiar-contrasena" element={<ChangePasswordView />} />
+          <Route path="mi-cuenta" element={<AccountView />} />
         </Route>
 
         {/* ===== Ruta comodín: cualquier URL desconocida vuelve al inicio ===== */}
