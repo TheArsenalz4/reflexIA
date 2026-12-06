@@ -4,7 +4,8 @@
  * Árbol de rutas de la aplicación: decide qué pantalla se muestra según la URL.
  *
  * Organización:
- * - Rutas públicas: la página de presentación (`/`) y el login (`/iniciar-sesion`).
+ * - Rutas públicas: la página de presentación (`/`), el login (`/iniciar-sesion`)
+ *   y las páginas para crear y recuperar la contraseña.
  * - Una ruta por rol (`/admin`, `/docente`, `/estudiante`). Cada una:
  *     1. pasa por la guarda `RequireStudent`, que revisa la sesión y el rol;
  *     2. dibuja el layout del rol (cabecera + menú lateral);
@@ -43,6 +44,8 @@ const CriticalIncidentView = lazy(
 const InnovationsView = lazy(() => import('./views/innovations/InnovationsView'))
 const LandingPage = lazy(() => import('./views/landingpage/LandingPage'))
 const LoginView = lazy(() => import('./views/auth/LoginView'))
+const CreatePasswordView = lazy(() => import('./views/auth/CreatePasswordView'))
+const RecoverPasswordView = lazy(() => import('./views/auth/RecoverPasswordView'))
 
 /** Componente raíz con todas las rutas de la aplicación. */
 export default function App() {
@@ -62,6 +65,9 @@ export default function App() {
         {/* ===== Rutas públicas: no necesitan sesión ===== */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/iniciar-sesion" element={<LoginView />} />
+        {/* Enlace del correo (invitación o recuperación): ?uid=…&token=… */}
+        <Route path="/crear-contrasena" element={<CreatePasswordView />} />
+        <Route path="/recuperar-contrasena" element={<RecoverPasswordView />} />
 
         {/* ===== Administrador: solo el rol 'admin' ===== */}
         <Route
