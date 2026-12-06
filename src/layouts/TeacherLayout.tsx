@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { FileText, Clock, Lightbulb, LayoutDashboard, Menu, X, LogOut } from 'lucide-react'
+import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom'
+import { FileText, Clock, Lightbulb, LayoutDashboard, Menu, X, KeyRound, LogOut } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 
 /* ------------------------------------------------
@@ -80,6 +80,15 @@ export default function TeacherLayout() {
               {user.email}
             </span>
           )}
+          {/* Página para cambiar la contraseña (HU-08). */}
+          <Link
+            to="/docente/cambiar-contrasena"
+            className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
+            aria-label="Cambiar contraseña"
+          >
+            <KeyRound size={18} />
+            <span className="hidden sm:inline">Contraseña</span>
+          </Link>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"

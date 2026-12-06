@@ -1,5 +1,5 @@
 import { type ReactNode, useState, useEffect } from 'react'
-import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   ClipboardList,
@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Menu,
   X,
+  KeyRound,
   LogOut,
   CheckCircle2,
   Lock,
@@ -107,6 +108,15 @@ export default function StudentLayout() {
               {user.email}
             </span>
           )}
+          {/* Página para cambiar la contraseña (HU-08). */}
+          <Link
+            to="/estudiante/cambiar-contrasena"
+            className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
+            aria-label="Cambiar contraseña"
+          >
+            <KeyRound size={18} />
+            <span className="hidden sm:inline">Contraseña</span>
+          </Link>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
