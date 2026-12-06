@@ -215,6 +215,15 @@ export default function LoginView() {
                 onChange={(event) => setPassword(event.target.value)}
                 className="min-h-12 w-full rounded-lg border border-border bg-surface px-4 py-3 text-base text-texto focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
+              {/* Debajo del campo, para que el orden con Tab sea correo → contraseña. */}
+              <div className="mt-1 flex justify-end">
+                <Link
+                  to="/recuperar-contrasena"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-primary underline-offset-4 hover:text-accent-ia hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
             </div>
 
             {error && (

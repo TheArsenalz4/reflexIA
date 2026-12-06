@@ -69,6 +69,15 @@ beforeEach(() => {
 });
 
 describe('LoginView: formulario', () => {
+  it('enlaza a recuperar la contraseña', () => {
+    renderLogin();
+
+    expect(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' })).toHaveAttribute(
+      'href',
+      '/recuperar-contrasena',
+    );
+  });
+
   it('muestra el correo, la contraseña y el botón para entrar', () => {
     renderLogin();
 
