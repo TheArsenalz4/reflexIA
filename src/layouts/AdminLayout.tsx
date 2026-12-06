@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom'
 import { Users, Menu, X, UserRound, LogOut } from 'lucide-react'
+import WelcomeNameModal from '../components/WelcomeNameModal'
 import { useAuth } from '../hooks/useAuth'
 
 /* ------------------------------------------------
@@ -146,6 +147,9 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Pide el nombre la primera vez que se entra sin él (obligatorio). */}
+      <WelcomeNameModal />
     </div>
   )
 }

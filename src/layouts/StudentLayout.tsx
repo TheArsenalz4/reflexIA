@@ -13,6 +13,7 @@ import {
   Lock,
 } from 'lucide-react'
 import { theoryQuizService } from '../services/theoryQuizService'
+import WelcomeNameModal from '../components/WelcomeNameModal'
 import { useAuth } from '../hooks/useAuth'
 
 /* ------------------------------------------------
@@ -219,6 +220,9 @@ export default function StudentLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Pide el nombre la primera vez que se entra sin él (obligatorio). */}
+      <WelcomeNameModal />
     </div>
   )
 }
