@@ -90,6 +90,8 @@ export interface WhitelistStats {
   students: number;
   teachers: number;
   admins: number;
+  /** Correos activos que aún no crean su contraseña (invitación pendiente). */
+  pendingInvitations: number;
 }
 
 // ─────────────────────────────────────────────

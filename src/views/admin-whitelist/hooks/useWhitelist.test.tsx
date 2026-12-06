@@ -165,6 +165,33 @@ describe('useWhitelist: invitación por correo', () => {
     });
   });
 
+  it('cuenta las invitaciones pendientes solo entre los correos activos', async () => {
+    const REVOCADA = { ...entry('4', 'caro@ucen.cl'), status: 'revoked' as const, accountActivated: false };
+    mockFetchEntries.mockResolvedValue([ADMIN, NUEVA, REVOCADA]);
+    const result = await renderWhitelist();
+
+    expect(result.current.stats.pendingInvitations).toBe(1);
+  });
+
+  it('mientras se reenvía, la fila queda con la acción resend', async () => {
+    let finish: (message: string) => void = () => undefined;
+    mockResendInvitation.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    mockFetchEntries.mockResolvedValue([ADMIN, NUEVA]);
+    const result = await renderWhitelist();
+
+    let sending: Promise<void> = Promise.resolve();
+    act(() => {
+      sending = result.current.resendInvitation(NUEVA);
+    });
+    expect(result.current.pendingAction('3')).toBe('resend');
+
+    await act(async () => {
+      finish('Invitación enviada a nueva@ucen.cl.');
+      await sending;
+    });
+    expect(result.current.pendingAction('3')).toBeNull();
+  });
+
   it('reenvía la invitación y muestra el mensaje del servidor', async () => {
     mockResendInvitation.mockResolvedValue('Invitación enviada a nueva@ucen.cl.');
     mockFetchEntries.mockResolvedValue([ADMIN, NUEVA]);

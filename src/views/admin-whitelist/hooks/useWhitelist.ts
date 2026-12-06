@@ -57,6 +57,9 @@ export interface WhitelistNotice {
   message: string;
 }
 
+/** Acción en curso sobre un correo: cada botón de la fila muestra su propia carga. */
+export type WhitelistAction = 'revoke' | 'restore' | 'resend' | 'delete';
+
 /** Resultado de una acción que puede fallar con un mensaje para el usuario. */
 export type ActionResult = { ok: true } | { ok: false; message: string };
 
@@ -82,6 +85,8 @@ export interface UseWhitelistReturn {
 
   /** Si la entrada tiene una revocación, restablecimiento, reenvío o eliminación en curso. */
   isPending: (id: string) => boolean;
+  /** Qué acción está en curso sobre la entrada (null si ninguna). */
+  pendingAction: (id: string) => WhitelistAction | null;
   addEntry: (payload: AddEntryPayload) => Promise<ActionResult>;
   importEntries: (payload: BulkImportPayload) => Promise<ActionResult>;
   revokeAccess: (entry: WhitelistEntry) => Promise<void>;
@@ -176,11 +181,16 @@ function describeImport({
   };
 }
 
-/** Calcula los números de las tarjetas de resumen. Los roles se cuentan solo entre los activos. */
+/**
+ * Calcula los números de las tarjetas de resumen. Los roles y las invitaciones
+ * pendientes se cuentan solo entre los activos.
+ */
 function computeStats(entries: WhitelistEntry[]): WhitelistStats {
   const active = entries.filter((e) => e.status === 'active');
   return {
     total: entries.length,
+    // Activos que aún no crean su contraseña (false; null = el servidor no lo informa).
+    pendingInvitations: active.filter((e) => e.accountActivated === false).length,
     active: active.length,
     revoked: entries.length - active.length,
     students: active.filter((e) => e.role === 'student').length,
@@ -209,8 +219,8 @@ export function useWhitelist(): UseWhitelistReturn {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<WhitelistFilters>(EMPTY_FILTERS);
-  // Ids de los correos que tienen una revocación, restablecimiento, reenvío o eliminación en curso.
-  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  // Correos con una acción en curso (revocar, restablecer, reenviar o eliminar), por id.
+  const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, WhitelistAction>>(new Map());
   const [notice, setNotice] = useState<WhitelistNotice | null>(null);
 
   // Identifica la consulta más reciente; las anteriores se ignoran.
@@ -314,14 +324,19 @@ export function useWhitelist(): UseWhitelistReturn {
 
   // ── Acciones ───────────────────────────────
 
-  const isPending = useCallback((id: string) => pendingIds.has(id), [pendingIds]);
+  const isPending = useCallback((id: string) => pendingActions.has(id), [pendingActions]);
 
-  /** Marca o desmarca un correo como "en proceso". Se crea un Set nuevo porque
-      React solo detecta el cambio si el estado es otro objeto. */
-  const setPending = useCallback((id: string, pending: boolean) => {
-    setPendingIds((current) => {
-      const next = new Set(current);
-      if (pending) next.add(id);
+  const pendingAction = useCallback(
+    (id: string) => pendingActions.get(id) ?? null,
+    [pendingActions],
+  );
+
+  /** Marca un correo con la acción en curso, o lo desmarca con null. Se crea un
+      Map nuevo porque React solo detecta el cambio si el estado es otro objeto. */
+  const setPending = useCallback((id: string, action: WhitelistAction | null) => {
+    setPendingActions((current) => {
+      const next = new Map(current);
+      if (action) next.set(id, action);
       else next.delete(id);
       return next;
     });
@@ -371,7 +386,7 @@ export function useWhitelist(): UseWhitelistReturn {
   /** Revoca o restablece un acceso, marcando el correo como "en proceso" mientras tanto. */
   const changeAccess = useCallback(
     async (entry: WhitelistEntry, revoke: boolean) => {
-      setPending(entry.id, true);
+      setPending(entry.id, revoke ? 'revoke' : 'restore');
       try {
         if (revoke) {
           const updated = await whitelistService.revokeAccess(entry.id);
@@ -389,7 +404,7 @@ export function useWhitelist(): UseWhitelistReturn {
       } catch (err) {
         showNotice('error', toMessage(err));
       } finally {
-        setPending(entry.id, false);
+        setPending(entry.id, null);
       }
     },
     [setPending, showNotice],
@@ -412,7 +427,7 @@ export function useWhitelist(): UseWhitelistReturn {
    */
   const resendInvitation = useCallback(
     async (entry: WhitelistEntry) => {
-      setPending(entry.id, true);
+      setPending(entry.id, 'resend');
       try {
         showNotice('success', await whitelistService.resendInvitation(entry.id));
       } catch (err) {
@@ -421,7 +436,7 @@ export function useWhitelist(): UseWhitelistReturn {
         }
         showNotice('error', toMessage(err));
       } finally {
-        setPending(entry.id, false);
+        setPending(entry.id, null);
       }
     },
     [setPending, showNotice],
@@ -435,7 +450,7 @@ export function useWhitelist(): UseWhitelistReturn {
         return;
       }
 
-      setPending(entry.id, true);
+      setPending(entry.id, 'delete');
       try {
         await whitelistService.deleteEntry(entry.id);
         setEntries((current) => current.filter((e) => e.id !== entry.id));
@@ -447,7 +462,7 @@ export function useWhitelist(): UseWhitelistReturn {
         }
         showNotice('error', toMessage(err));
       } finally {
-        setPending(entry.id, false);
+        setPending(entry.id, null);
       }
     },
     [user, setPending, showNotice],
@@ -467,6 +482,7 @@ export function useWhitelist(): UseWhitelistReturn {
     clearFilters,
     hasActiveFilters,
     isPending,
+    pendingAction,
     addEntry,
     importEntries,
     revokeAccess,
