@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckCircle2, GraduationCap, Presentation, ShieldCheck, UserX } from 'lucide-react'
+import { CheckCircle2, Clock, GraduationCap, Presentation, ShieldCheck, UserX } from 'lucide-react'
 
 import type { WhitelistStats as Stats } from '../../../models/whitelist'
 
@@ -58,7 +58,7 @@ export default function WhitelistStats({ stats, isLoading }: WhitelistStatsProps
   return (
     <section
       aria-label="Resumen de la whitelist"
-      className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 xl:gap-4"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-4"
     >
       <StatCard
         icon={<CheckCircle2 size={20} />}
@@ -93,6 +93,13 @@ export default function WhitelistStats({ stats, isLoading }: WhitelistStatsProps
         label="Accesos revocados"
         value={stats.revoked}
         detail="pueden restablecerse"
+        isLoading={isLoading}
+      />
+      <StatCard
+        icon={<Clock size={20} />}
+        label="Invitaciones pendientes"
+        value={stats.pendingInvitations}
+        detail="aún sin contraseña"
         isLoading={isLoading}
       />
     </section>

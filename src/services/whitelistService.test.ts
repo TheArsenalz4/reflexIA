@@ -69,6 +69,8 @@ describe('fetchEntries', () => {
           estado: 'revoked',
           fecha_registro: '2026-11-15T10:00:00Z',
           fecha_revocacion: '2026-11-20T10:00:00Z',
+          cuenta_activada: true,
+          invitacion: null,
         }),
       ],
     }));
@@ -84,6 +86,7 @@ describe('fetchEntries', () => {
         status: 'revoked',
         addedAt: '2026-11-15T10:00:00Z',
         revokedAt: '2026-11-20T10:00:00Z',
+        accountActivated: true,
       },
       {
         id: '1',
@@ -92,6 +95,8 @@ describe('fetchEntries', () => {
         status: 'active',
         addedAt: '2026-10-01T10:00:00Z',
         revokedAt: null,
+        // Un backend anterior a las contraseñas por correo no envía cuenta_activada.
+        accountActivated: null,
       },
     ]);
   });
@@ -180,7 +185,7 @@ describe('importEntries', () => {
       role: 'student',
     });
 
-    expect(result).toEqual({ added: 1, reactivated: 1, skipped: 4 });
+    expect(result).toEqual({ added: 1, reactivated: 1, skipped: 4, invitationsFailed: 0 });
     expect(requests()).toEqual(['GET /usuarios/', 'POST /usuarios/', 'PATCH /usuarios/2/']);
     expect(bodyOf(1)).toEqual({ correo: 'nuevo@ucen.cl', rol: 'student' });
   });
@@ -222,6 +227,85 @@ describe('revokeAccess y restoreAccess', () => {
     api(() => ({ status: 404, body: { error: 'no_encontrado' } }));
 
     await expect(whitelistService.revokeAccess('4')).rejects.toMatchObject({ code: 'not-found' });
+  });
+});
+
+describe('invitación por correo', () => {
+  const FALLO = {
+    enviada: false,
+    error: 'correo_no_enviado',
+    mensaje: 'No se pudo enviar la invitación. La cuenta quedó con la invitación pendiente.',
+    campos: {},
+  };
+
+  it('al autorizar, devuelve que la invitación salió y la cuenta sin activar', async () => {
+    api(() => ({ status: 201, body: apiUser(7, 'ana@ucen.cl', { cuenta_activada: false, invitacion: { enviada: true } }) }));
+
+    const result = await whitelistService.addEntry({ email: 'ana@ucen.cl', role: 'student' });
+
+    expect(result).toMatchObject({ invitation: { sent: true }, entry: { accountActivated: false } });
+  });
+
+  it('si la invitación no salió, el correo queda autorizado y trae el mensaje', async () => {
+    api(() => ({ status: 201, body: apiUser(7, 'ana@ucen.cl', { cuenta_activada: false, invitacion: FALLO }) }));
+
+    const result = await whitelistService.addEntry({ email: 'ana@ucen.cl', role: 'student' });
+
+    expect(result).toMatchObject({ entry: { id: '7' }, invitation: { sent: false, message: FALLO.mensaje } });
+  });
+
+  it('sin invitación en la respuesta, invitation es null', async () => {
+    api(() => ({ status: 201, body: apiUser(7, 'ana@ucen.cl', { cuenta_activada: true, invitacion: null }) }));
+
+    const result = await whitelistService.addEntry({ email: 'ana@ucen.cl', role: 'student' });
+
+    expect(result.invitation).toBeNull();
+  });
+
+  it('la carga masiva cuenta las invitaciones que no salieron', async () => {
+    api((_url, { method, body }) => {
+      if (method === 'GET') return { status: 200, body: [] };
+      // Al correo b@ucen.cl la invitación no le sale.
+      const { correo } = JSON.parse(body ?? '{}') as { correo: string };
+      const invitacion = correo === 'b@ucen.cl' ? FALLO : { enviada: true };
+      return { status: 201, body: apiUser(9, correo, { cuenta_activada: false, invitacion }) };
+    });
+
+    const result = await whitelistService.importEntries({ emails: ['a@ucen.cl', 'b@ucen.cl'], role: 'student' });
+
+    expect(result).toEqual({ added: 2, reactivated: 0, skipped: 0, invitationsFailed: 1 });
+  });
+
+  it('restablecer devuelve el resultado de la invitación', async () => {
+    api(() => ({ status: 200, body: apiUser(4, 'ana@ucen.cl', { cuenta_activada: false, invitacion: { enviada: true } }) }));
+
+    const result = await whitelistService.restoreAccess('4');
+
+    expect(result).toMatchObject({ entry: { status: 'active' }, invitation: { sent: true } });
+  });
+
+  it('reenviar la invitación hace POST a invitar/ y devuelve el mensaje', async () => {
+    api(() => ({ status: 200, body: { mensaje: 'Invitación enviada a ana@ucen.cl.' } }));
+
+    await expect(whitelistService.resendInvitation('4')).resolves.toBe('Invitación enviada a ana@ucen.cl.');
+    expect(requests()).toEqual(['POST /usuarios/4/invitar/']);
+  });
+
+  it('reenviar a una cuenta ya activada deja pasar el 409 con su mensaje', async () => {
+    const mensaje = 'Esta cuenta ya creó su contraseña: no necesita invitación.';
+    api(() => ({ status: 409, body: { error: 'cuenta_activada', mensaje, campos: {} } }));
+
+    await expect(whitelistService.resendInvitation('4')).rejects.toMatchObject({
+      status: 409,
+      code: 'cuenta_activada',
+      message: mensaje,
+    });
+  });
+
+  it('reenviar a un correo que ya no existe da not-found', async () => {
+    api(() => ({ status: 404, body: { error: 'no_encontrado' } }));
+
+    await expect(whitelistService.resendInvitation('4')).rejects.toMatchObject({ code: 'not-found' });
   });
 });
 

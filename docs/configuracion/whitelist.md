@@ -28,8 +28,10 @@ Para entrar se necesitan **dos registros**:
    Se crea desde la aplicación (`/admin/whitelist`, **Autorizar correo** o
    **Carga masiva**) o en `/admin/` del backend → **Usuarios autorizados**.
 2. **Cuenta de Django**, con el correo en minúsculas como nombre de usuario. El
-   backend la crea sola al autorizar el correo (tarea B-4), **sin contraseña**:
-   la pone el superusuario en `/admin/` → **Usuarios**.
+   backend la crea sola al autorizar el correo (tarea B-4), **sin contraseña**,
+   y le envía una invitación por correo para que la persona la cree en
+   `/crear-contrasena` (CAM-05). Si no llega, se reenvía desde la whitelist con
+   **Reenviar invitación**.
 
 El primer administrador se crea en `/admin/` del backend, porque la aplicación
 exige haber iniciado sesión como administrador. Un superusuario que no esté en
@@ -37,11 +39,13 @@ la whitelist no tiene rol y no puede entrar a la aplicación.
 
 ## Credenciales
 
-Las contraseñas **no se guardan en este archivo, el código fuente ni Git**:
+Cada persona crea su propia contraseña con el enlace del correo, así que nadie
+más la conoce. Las contraseñas **no se guardan en este archivo, el código
+fuente ni Git**.
 
-- Asigna una contraseña única y aleatoria; no reutilices contraseñas personales
-  o institucionales.
-- Entrégala al titular por un canal seguro.
+Solo el primer administrador (o una cuenta de prueba sin correo real) necesita
+una contraseña puesta a mano en `/admin/` → **Usuarios**: que sea única y
+aleatoria, y entrégala por un canal seguro.
 
 ## Comprobación
 

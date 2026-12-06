@@ -5,16 +5,18 @@
  *
  * La whitelist es la lista de correos autorizados a entrar a ReflexIA. Vive
  * en la API de Django, en `/usuarios/` (modelo `UsuarioAutorizado`). Al
- * autorizar un correo, el backend crea también su cuenta (sin contraseña: la
- * pone el administrador en `/admin/` de Django) y al eliminarlo la borra.
+ * autorizar un correo, el backend crea también su cuenta, sin contraseña, y
+ * le envía solo una invitación por correo para que la cree. Al eliminarlo,
+ * borra la cuenta.
  *
  * Solo la usa la administración (rol admin): listar, agregar, cargar
- * masivamente, revocar, restablecer y eliminar definitivamente. Los permisos
- * los aplica el backend, no este archivo.
+ * masivamente, revocar, restablecer, reenviar la invitación y eliminar
+ * definitivamente. Los permisos los aplica el backend, no este archivo.
  *
  * El backend usa nombres en español; este archivo los traduce a los del
  * frontend (`correo` → `email`, `rol` → `role`, `estado` → `status`,
- * `fecha_registro` → `addedAt`, `fecha_revocacion` → `revokedAt`).
+ * `fecha_registro` → `addedAt`, `fecha_revocacion` → `revokedAt`,
+ * `cuenta_activada` → `accountActivated`, `invitacion` → `WhitelistInvitation`).
  */
 
 import type {
@@ -22,6 +24,7 @@ import type {
   BulkImportPayload,
   BulkImportResult,
   WhitelistEntry,
+  WhitelistInvitation,
   WhitelistRole,
   WhitelistStatus,
 } from '../models/whitelist'
@@ -73,7 +76,25 @@ interface ApiUser {
   estado: WhitelistStatus
   fecha_registro: string
   fecha_revocacion: string | null
+  /** Si la cuenta ya creó su contraseña. */
+  cuenta_activada?: boolean
+  /**
+   * Resultado de la invitación que envió esta misma petición: `{ enviada: true }`,
+   * o el error (`error`, `mensaje`, `campos`) con `enviada: false`. null si no
+   * invitaba a nadie, y siempre null al listar.
+   */
+  invitacion?: { enviada: boolean; mensaje?: string } | null
 }
+
+/** Registro modificado junto con el resultado de su invitación (null si no se envió ninguna). */
+export interface WhitelistChange {
+  entry: WhitelistEntry
+  invitation: WhitelistInvitation | null
+}
+
+/** Mensaje si el servidor dice que la invitación no salió pero no explica por qué. */
+const INVITATION_FAILED_MESSAGE =
+  'No se pudo enviar la invitación. Vuelve a intentarlo más tarde con "Reenviar invitación".'
 
 /** Campos que se pueden enviar al crear o modificar un correo autorizado. */
 type ApiUserChanges = Partial<Pick<ApiUser, 'correo' | 'rol' | 'estado' | 'fecha_revocacion'>>
@@ -116,7 +137,22 @@ function parseEntry(value: unknown): WhitelistEntry {
     status: user.estado,
     addedAt: user.fecha_registro,
     revokedAt: user.fecha_revocacion,
+    // Un backend anterior a las contraseñas por correo no envía este campo.
+    accountActivated: typeof user.cuenta_activada === 'boolean' ? user.cuenta_activada : null,
   }
+}
+
+/** Lee el resultado de la invitación de una respuesta de `/usuarios/`. */
+function parseInvitation(value: unknown): WhitelistInvitation | null {
+  const invitation = (value as Partial<ApiUser> | null)?.invitacion
+  if (!invitation) return null
+  if (invitation.enviada) return { sent: true }
+  return { sent: false, message: invitation.mensaje || INVITATION_FAILED_MESSAGE }
+}
+
+/** Convierte la respuesta de crear o modificar en el registro y su invitación. */
+function parseChange(value: unknown): WhitelistChange {
+  return { entry: parseEntry(value), invitation: parseInvitation(value) }
 }
 
 /** Valida el correo (formato y dominio @ucen.cl) y lo devuelve normalizado. */
@@ -144,23 +180,23 @@ async function fetchAll(): Promise<WhitelistEntry[]> {
   return data.map(parseEntry)
 }
 
-/** Crea un correo autorizado, activo y con el rol indicado. */
-async function create(email: string, role: WhitelistRole): Promise<WhitelistEntry> {
+/** Crea un correo autorizado, activo y con el rol indicado. El backend le envía la invitación. */
+async function create(email: string, role: WhitelistRole): Promise<WhitelistChange> {
   const body: ApiUserChanges = { correo: email, rol: role }
-  return parseEntry(await apiRequest(USERS_PATH, { method: 'POST', body }))
+  return parseChange(await apiRequest(USERS_PATH, { method: 'POST', body }))
 }
 
 /** Modifica solo los campos indicados de un correo autorizado. */
-async function update(id: string, changes: ApiUserChanges): Promise<WhitelistEntry> {
+async function update(id: string, changes: ApiUserChanges): Promise<WhitelistChange> {
   try {
-    return parseEntry(await apiRequest(userPath(id), { method: 'PATCH', body: changes }))
+    return parseChange(await apiRequest(userPath(id), { method: 'PATCH', body: changes }))
   } catch (error) {
     return translateNotFound(error)
   }
 }
 
 /** Reactiva un correo revocado con el rol elegido. */
-function reactivate(id: string, role: WhitelistRole): Promise<WhitelistEntry> {
+function reactivate(id: string, role: WhitelistRole): Promise<WhitelistChange> {
   return update(id, { rol: role, estado: 'active', fecha_revocacion: null })
 }
 
@@ -196,15 +232,16 @@ export const whitelistService = {
    * Primero intenta crearlo. Si el backend responde que el correo ya existe,
    * lo busca en la lista para saber si está activo o revocado.
    *
+   * `invitation` dice si salió la invitación por correo. Si no salió, el
+   * correo igual queda autorizado.
+   *
    * @throws {WhitelistError} `invalid-format`, `invalid-domain` o `already-active`.
    */
-  async addEntry(
-    payload: AddEntryPayload,
-  ): Promise<{ entry: WhitelistEntry; reactivated: boolean }> {
+  async addEntry(payload: AddEntryPayload): Promise<WhitelistChange & { reactivated: boolean }> {
     const email = validateEmail(payload.email)
 
     try {
-      return { entry: await create(email, payload.role), reactivated: false }
+      return { ...(await create(email, payload.role)), reactivated: false }
     } catch (error) {
       // El formato y el dominio ya se revisaron: un error en `correo` es que ya existe.
       const isDuplicate = error instanceof ApiError && error.status === 400 && 'correo' in error.fields
@@ -214,14 +251,15 @@ export const whitelistService = {
       if (!existing) throw error
       if (existing.status === 'active') throw new WhitelistError('already-active')
 
-      return { entry: await reactivate(existing.id, payload.role), reactivated: true }
+      return { ...(await reactivate(existing.id, payload.role)), reactivated: true }
     }
   },
 
   /**
    * Carga masiva: agrega o reactiva varios correos con el mismo rol.
-   * Devuelve cuántos se agregaron, cuántos se reactivaron y cuántos se
-   * omitieron (inválidos, repetidos en la lista o que ya estaban activos).
+   * Devuelve cuántos se agregaron, cuántos se reactivaron, cuántos se
+   * omitieron (inválidos, repetidos en la lista o que ya estaban activos) y
+   * a cuántos no les llegó la invitación por correo.
    *
    * El backend no tiene una ruta para cargar varios a la vez: se envía una
    * petición por correo, de a `IMPORT_CONCURRENCY`. Si una falla, los correos
@@ -231,7 +269,7 @@ export const whitelistService = {
     // Se pide la lista una sola vez y se guarda en un Map (correo → registro)
     // para consultar rápido si cada correo ya existe.
     const entries = new Map((await fetchAll()).map((entry) => [entry.email, entry]))
-    const result: BulkImportResult = { added: 0, reactivated: 0, skipped: 0 }
+    const result: BulkImportResult = { added: 0, reactivated: 0, skipped: 0, invitationsFailed: 0 }
     // Correos que hay que crear y registros revocados que hay que reactivar.
     const toCreate: string[] = []
     const toReactivate: WhitelistEntry[] = []
@@ -262,12 +300,17 @@ export const whitelistService = {
       else toCreate.push(email)
     }
 
+    /** Cuenta las invitaciones que no salieron. */
+    const countInvitation = ({ invitation }: WhitelistChange) => {
+      if (invitation && !invitation.sent) result.invitationsFailed++
+    }
+
     await runInGroups(toCreate, IMPORT_CONCURRENCY, async (email) => {
-      await create(email, payload.role)
+      countInvitation(await create(email, payload.role))
       result.added++
     })
     await runInGroups(toReactivate, IMPORT_CONCURRENCY, async (entry) => {
-      await reactivate(entry.id, payload.role)
+      countInvitation(await reactivate(entry.id, payload.role))
       result.reactivated++
     })
 
@@ -276,12 +319,35 @@ export const whitelistService = {
 
   /** Revoca el acceso de un correo (deja de poder entrar de inmediato). */
   async revokeAccess(id: string): Promise<WhitelistEntry> {
-    return update(id, { estado: 'revoked', fecha_revocacion: new Date().toISOString() })
+    const { entry } = await update(id, { estado: 'revoked', fecha_revocacion: new Date().toISOString() })
+    return entry
   },
 
-  /** Restablece el acceso de un correo revocado. */
-  async restoreAccess(id: string): Promise<WhitelistEntry> {
+  /**
+   * Restablece el acceso de un correo revocado. Si su cuenta aún no tenía
+   * contraseña, el backend le vuelve a enviar la invitación (`invitation`).
+   */
+  async restoreAccess(id: string): Promise<WhitelistChange> {
     return update(id, { estado: 'active', fecha_revocacion: null })
+  },
+
+  /**
+   * Reenvía la invitación por correo a una cuenta que aún no creó su
+   * contraseña (enlace vencido, envío fallido o cupo diario agotado).
+   *
+   * @returns El mensaje del servidor ("Invitación enviada a …").
+   * @throws {WhitelistError} `not-found` si el correo ya no está en la lista.
+   * @throws {ApiError} `409` si la cuenta ya está activada (`cuenta_activada`)
+   *   o el correo está revocado (`acceso_revocado`); `503` si el correo no
+   *   salió (`correo_no_enviado`). Todos traen un mensaje en español.
+   */
+  async resendInvitation(id: string): Promise<string> {
+    try {
+      const { mensaje } = await apiRequest<{ mensaje: string }>(`${userPath(id)}invitar/`, { method: 'POST' })
+      return mensaje
+    } catch (error) {
+      return translateNotFound(error)
+    }
   },
 
   /**

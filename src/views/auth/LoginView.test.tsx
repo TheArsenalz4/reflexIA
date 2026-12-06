@@ -34,6 +34,7 @@ function renderLogin(overrides: Partial<AuthValue> = {}, from?: string) {
     signIn,
     signOut: async () => undefined,
     retryAuthorization: () => undefined,
+    updateName: async () => undefined,
     ...overrides,
   };
 
@@ -69,6 +70,26 @@ beforeEach(() => {
 });
 
 describe('LoginView: formulario', () => {
+  it('el botón del ojo muestra y oculta la contraseña', async () => {
+    renderLogin();
+    const user = userEvent.setup();
+    const field = screen.getByLabelText('Contraseña');
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(field).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Ocultar contraseña' }));
+    expect(field).toHaveAttribute('type', 'password');
+  });
+
+  it('enlaza a recuperar la contraseña', () => {
+    renderLogin();
+
+    expect(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' })).toHaveAttribute(
+      'href',
+      '/recuperar-contrasena',
+    );
+  });
+
   it('muestra el correo, la contraseña y el botón para entrar', () => {
     renderLogin();
 

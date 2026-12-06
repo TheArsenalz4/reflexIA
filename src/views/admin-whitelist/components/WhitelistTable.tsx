@@ -1,4 +1,4 @@
-import { GraduationCap, Presentation, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react'
+import { Clock, GraduationCap, MailPlus, Presentation, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react'
 
 import Button from '../../../components/Button'
 import Table, { type Column } from '../../../components/Table'
@@ -9,12 +9,16 @@ import {
   type WhitelistRole,
   type WhitelistStatus,
 } from '../../../models/whitelist'
+import type { WhitelistAction } from '../hooks/useWhitelist'
 
 /* ------------------------------------------------
    WhitelistTable — HU-01 / RF-01
    Correos autorizados con su perfil, estado y
    acciones para revocar, restablecer o eliminar
    definitivamente el acceso (CAM-24).
+   Los correos activos que aún no crean su contraseña
+   muestran "Invitación pendiente" y el botón para
+   reenviar la invitación por correo.
    Usa la tabla global (tarjetas en móvil).
    ------------------------------------------------ */
 
@@ -24,14 +28,16 @@ interface WhitelistTableProps {
   isLoading: boolean
   /** Texto cuando no hay filas. */
   emptyMessage: string
-  /** Indica si un correo tiene una acción en curso (su botón muestra carga). */
-  isPending: (id: string) => boolean
+  /** Acción en curso sobre un correo: su botón muestra carga y los demás se desactivan. */
+  pendingAction: (id: string) => WhitelistAction | null
   /** Abre la confirmación para revocar. */
   onRevoke: (entry: WhitelistEntry) => void
   /** Restablece el acceso directamente (no necesita confirmación). */
   onRestore: (entry: WhitelistEntry) => void
   /** Abre la confirmación para eliminar definitivamente. */
   onDelete: (entry: WhitelistEntry) => void
+  /** Reenvía la invitación por correo (no necesita confirmación). */
+  onResendInvitation: (entry: WhitelistEntry) => void
 }
 
 /** Formato de fecha en español de Chile (e.g. "5 oct 2026"). */
@@ -57,8 +63,21 @@ function RoleBadge({ role }: { role: WhitelistRole }) {
   )
 }
 
+/** Si el correo está activo pero aún no crea su contraseña. */
+function hasPendingInvitation(entry: WhitelistEntry): boolean {
+  return entry.status === 'active' && entry.accountActivated === false
+}
+
 /* El estado se distingue por texto y forma (punto lleno o vacío), no solo por color. */
-function StatusBadge({ status, revokedAt }: { status: WhitelistStatus; revokedAt: string | null }) {
+function StatusBadge({
+  status,
+  revokedAt,
+  pendingInvitation,
+}: {
+  status: WhitelistStatus
+  revokedAt: string | null
+  pendingInvitation: boolean
+}) {
   const isActive = status === 'active'
   return (
     <span className="inline-flex flex-col items-end gap-0.5 md:items-start">
@@ -80,6 +99,13 @@ function StatusBadge({ status, revokedAt }: { status: WhitelistStatus; revokedAt
       {!isActive && revokedAt && (
         <span className="text-xs text-texto/60">desde {formatDate(revokedAt)}</span>
       )}
+      {/* Autorizado, pero todavía no crea su contraseña: no puede entrar aún. */}
+      {pendingInvitation && (
+        <span className="inline-flex items-center gap-1 text-xs text-texto/70">
+          <Clock size={13} className="shrink-0 text-secondary" aria-hidden="true" />
+          Invitación pendiente
+        </span>
+      )}
     </span>
   )
 }
@@ -88,10 +114,11 @@ export default function WhitelistTable({
   entries,
   isLoading,
   emptyMessage,
-  isPending,
+  pendingAction,
   onRevoke,
   onRestore,
   onDelete,
+  onResendInvitation,
 }: WhitelistTableProps) {
   const columns: Column<WhitelistEntry>[] = [
     {
@@ -109,11 +136,17 @@ export default function WhitelistTable({
     {
       key: 'status',
       label: 'Estado',
-      render: (_, row) => <StatusBadge status={row.status} revokedAt={row.revokedAt} />,
+      render: (_, row) => (
+        <StatusBadge
+          status={row.status}
+          revokedAt={row.revokedAt}
+          pendingInvitation={hasPendingInvitation(row)}
+        />
+      ),
     },
     {
       key: 'addedAt',
-      label: 'Fecha de alta',
+      label: 'Autorizado el',
       render: (_, row) => (
         <span className="whitespace-nowrap text-texto/70">{formatDate(row.addedAt)}</span>
       ),
@@ -121,43 +154,64 @@ export default function WhitelistTable({
     {
       key: 'id',
       label: 'Acciones',
-      render: (_, row) => (
-        <div className="flex flex-wrap justify-end gap-2 md:justify-start">
-          {row.status === 'active' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<UserX size={16} />}
-              isLoading={isPending(row.id)}
-              onClick={() => onRevoke(row)}
-              aria-label={`Revocar acceso de ${row.email}`}
-            >
-              Revocar
-            </Button>
-          ) : (
+      render: (_, row) => {
+        // Mientras una acción está en curso, su botón muestra carga y los demás se desactivan.
+        const action = pendingAction(row.id)
+        const isBusy = action !== null
+        return (
+          <div className="flex flex-wrap justify-end gap-2 md:justify-start">
+            {hasPendingInvitation(row) && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<MailPlus size={16} />}
+                isLoading={action === 'resend'}
+                disabled={isBusy}
+                onClick={() => onResendInvitation(row)}
+                aria-label={`Reenviar invitación a ${row.email}`}
+              >
+                Reenviar invitación
+              </Button>
+            )}
+            {row.status === 'active' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<UserX size={16} />}
+                isLoading={action === 'revoke'}
+                disabled={isBusy}
+                onClick={() => onRevoke(row)}
+                aria-label={`Revocar acceso de ${row.email}`}
+              >
+                Revocar
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<RotateCcw size={16} />}
+                isLoading={action === 'restore'}
+                disabled={isBusy}
+                onClick={() => onRestore(row)}
+                aria-label={`Restablecer acceso de ${row.email}`}
+              >
+                Restablecer
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
-              icon={<RotateCcw size={16} />}
-              isLoading={isPending(row.id)}
-              onClick={() => onRestore(row)}
-              aria-label={`Restablecer acceso de ${row.email}`}
+              icon={<Trash2 size={16} />}
+              isLoading={action === 'delete'}
+              disabled={isBusy}
+              onClick={() => onDelete(row)}
+              aria-label={`Eliminar definitivamente a ${row.email}`}
             >
-              Restablecer
+              Eliminar
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Trash2 size={16} />}
-            disabled={isPending(row.id)}
-            onClick={() => onDelete(row)}
-            aria-label={`Eliminar definitivamente a ${row.email}`}
-          >
-            Eliminar
-          </Button>
-        </div>
-      ),
+          </div>
+        )
+      },
     },
   ]
 

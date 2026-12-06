@@ -8,6 +8,9 @@ Este documento resume dónde se implementan los hooks principales del proyecto y
 |---|---|---|---|---|
 | `/` | Landing page | No hook propio | — | Página pública inicial sin lógica custom. |
 | `/iniciar-sesion` | Login | `useAuth` | [src/hooks/useAuth.ts](../../src/hooks/useAuth.ts) | Gestiona sesión, rol y salida de usuario. |
+| `/crear-contrasena` | CreatePasswordView | `useCreatePassword` | [src/views/auth/hooks/useCreatePassword.ts](../../src/views/auth/hooks/useCreatePassword.ts) | Crea la contraseña con el `uid` y el `token` del enlace del correo. |
+| `/recuperar-contrasena` | RecoverPasswordView | `useRecoverPassword` | [src/views/auth/hooks/useRecoverPassword.ts](../../src/views/auth/hooks/useRecoverPassword.ts) | Pide el enlace para crear una contraseña nueva. |
+| `/<rol>/mi-cuenta` | AccountView | `useNameForm`, `useChangePassword` | [src/hooks/useNameForm.ts](../../src/hooks/useNameForm.ts), [src/views/auth/hooks/useChangePassword.ts](../../src/views/auth/hooks/useChangePassword.ts) | Corrige el nombre y cambia la contraseña. Los layouts usan `useNameForm` en el modal del nombre obligatorio. |
 | `/admin` | [src/layouts/AdminLayout.tsx](../../src/layouts/AdminLayout.tsx) | `useAuth` | [src/hooks/useAuth.ts](../../src/hooks/useAuth.ts) | El layout usa la sesión para mostrar email y cerrar sesión. |
 | `/docente` | [src/layouts/TeacherLayout.tsx](../../src/layouts/TeacherLayout.tsx) | `useAuth` | [src/hooks/useAuth.ts](../../src/hooks/useAuth.ts) | Cabecera y navegación del rol docente. |
 | `/estudiante` | [src/layouts/StudentLayout.tsx](../../src/layouts/StudentLayout.tsx) | `useAuth` | [src/hooks/useAuth.ts](../../src/hooks/useAuth.ts) | Cabecera y navegación del rol estudiante. |

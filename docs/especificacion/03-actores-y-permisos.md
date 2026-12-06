@@ -27,6 +27,8 @@ Leyenda: **C** consulta · **E** escribe/ejecuta · **A** administra · — sin 
 | Módulo | Ruta | Estudiante | Profesor guía | Administrador |
 |---|---|---|---|---|
 | Inicio de sesión | `/iniciar-sesion` | E | E | E |
+| Crear y recuperar la contraseña (enlace del correo) | `/crear-contrasena`, `/recuperar-contrasena` | E | E | E |
+| Mi cuenta: nombre y contraseña propios | `/<rol>/mi-cuenta` | E | E | E |
 | Gestión de la whitelist | `/admin/whitelist` | — | — | A |
 | Panel de progreso del estudiante | `/estudiante` | C | — | — |
 | Marco teórico y cuestionario | `/estudiante/marco-teorico` | E | — | — |

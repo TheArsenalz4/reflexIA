@@ -1,5 +1,5 @@
 import { type ReactNode, useState, useEffect } from 'react'
-import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
   ClipboardList,
@@ -7,11 +7,13 @@ import {
   LayoutDashboard,
   Menu,
   X,
+  UserRound,
   LogOut,
   CheckCircle2,
   Lock,
 } from 'lucide-react'
 import { theoryQuizService } from '../services/theoryQuizService'
+import WelcomeNameModal from '../components/WelcomeNameModal'
 import { useAuth } from '../hooks/useAuth'
 
 /* ------------------------------------------------
@@ -99,14 +101,24 @@ export default function StudentLayout() {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Nombre de la persona (o su correo, si aún no lo escribe). */}
           {user?.email && (
             <span
               className="hidden md:inline text-xs text-texto/60 font-medium truncate max-w-[200px]"
               title={user.email}
             >
-              {user.email}
+              {user.name || user.email}
             </span>
           )}
+          {/* "Mi cuenta": corregir el nombre y cambiar la contraseña (HU-08). */}
+          <Link
+            to="/estudiante/mi-cuenta"
+            className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
+            aria-label="Mi cuenta"
+          >
+            <UserRound size={18} />
+            <span className="hidden sm:inline">Mi cuenta</span>
+          </Link>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
@@ -208,6 +220,9 @@ export default function StudentLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Pide el nombre la primera vez que se entra sin él (obligatorio). */}
+      <WelcomeNameModal />
     </div>
   )
 }

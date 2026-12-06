@@ -89,11 +89,13 @@ Cinco tarjetas en la parte superior (adaptables desde 2 columnas en móvil hasta
 
 ### Tabla y gestión de accesos
 
-Columnas: **Correo**, **Perfil**, **Estado**, **Fecha de alta** y **Acciones**.
+Columnas: **Correo**, **Perfil**, **Estado**, **Autorizado el** y **Acciones**.
 - En escritorio se renderiza como tabla de alta densidad; en móvil cambia automáticamente a vista de tarjetas accesibles.
 - Cada rol cuenta con su distintivo visual e icono institucional (`ShieldCheck` para Admin, `Presentation` para Docente, `GraduationCap` para Estudiante).
 - **Revocación:** Solicita confirmación modal. El cambio se guarda de inmediato en la API: desde ese momento el backend rechaza cada petición de ese correo, y su sesión se cierra como máximo en un minuto o al volver a la pestaña. Conserva su información.
-- **Restablecimiento:** Acción en un clic que vuelve el estado a activo.
+- **Restablecimiento:** Acción en un clic que vuelve el estado a activo. Si la cuenta aún no tenía contraseña, el backend le vuelve a enviar la invitación.
+- **Invitación pendiente:** un correo activo que aún no crea su contraseña (`cuenta_activada: false`) muestra "Invitación pendiente" bajo su estado y el botón **Reenviar invitación** (`POST /usuarios/<id>/invitar/`), sin confirmación. Si la cuenta ya la creó (`409`) se quita la marca; si el correo no sale (`503`) se muestra el mensaje del servidor. La tarjeta **Invitaciones pendientes** del resumen las cuenta.
+- Mientras una acción está en curso, solo su botón muestra la carga y los demás de la fila se desactivan.
 - **Eliminación definitiva (CAM-24):** botón **Eliminar** en cada fila. Abre `DeleteAccessModal`, que:
   1. Advierte que no se puede deshacer y que el backend borra en cascada su cuenta, sus intentos del marco teórico, sus reflexiones (con la retroalimentación) y sus notas. Las innovaciones que publicó se conservan, sin autor.
   2. Recomienda **Revocar** si solo se quiere impedir el ingreso, porque deja registro.
@@ -103,7 +105,7 @@ Columnas: **Correo**, **Perfil**, **Estado**, **Fecha de alta** y **Acciones**.
 
 ### Autorización individual y Carga masiva
 
-- **Alta individual:** Valida formato institucional `@ucen.cl`. Si el correo ya existía como revocado, lo reactiva con el perfil seleccionado. El backend crea su cuenta **sin contraseña**: la pone el administrador en `/admin/` de Django → **Usuarios** (mientras no exista la activación por correo, CAM-05).
+- **Alta individual:** Valida formato institucional `@ucen.cl`. Si el correo ya existía como revocado, lo reactiva con el perfil seleccionado. El backend crea su cuenta **sin contraseña** y le envía solo una invitación por correo para crearla (CAM-05). Si la invitación no sale, el correo igual queda autorizado y el aviso lo dice; se reenvía con **Reenviar invitación**. En la carga masiva, el aviso cuenta cuántas no salieron.
 - **Carga masiva (CSV/TXT o texto copiado):**
   1. Selección de perfil de destino.
   2. Carga de archivo o pegado directo con opción de descargar la plantilla oficial (`plantilla-whitelist.csv`).
@@ -123,6 +125,9 @@ La whitelist vive en el backend (`UsuarioAutorizado` en `reflexIA_BackEnd`). Sol
 | Carga masiva | Un `GET` y luego un `POST` o `PATCH` por correo, de a 5 a la vez. Si uno falla, los anteriores quedan guardados y la lista se recarga |
 | Revocar / restablecer | `PATCH /usuarios/<id>/` con `estado` y `fecha_revocacion` |
 | Eliminar definitivamente | `DELETE /usuarios/<id>/` (responde 204) |
+| Reenviar invitación | `POST /usuarios/<id>/invitar/`. `409` si la cuenta ya creó su contraseña o el correo está revocado; `503` si el correo no salió |
+
+`POST` y `PATCH` responden también `invitacion`: `{ "enviada": true }`, el error con `"enviada": false`, o `null` si no invitaban a nadie. Cada registro trae `cuenta_activada`.
 
 ### Registro que devuelve la API
 

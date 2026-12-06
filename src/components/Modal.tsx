@@ -9,6 +9,10 @@ import { X } from 'lucide-react'
    Se renderiza en un portal sobre <body> para que
    los estilos del contenedor donde se usa (márgenes
    de space-y-*, overflow, z-index) no lo afecten.
+
+   Con dismissible={false} no se puede cerrar (sin
+   botón X, Escape ni clic exterior): sirve para un
+   paso obligatorio, como el nombre de bienvenida.
    ------------------------------------------------ */
 
 interface ModalProps {
@@ -24,6 +28,11 @@ interface ModalProps {
   footer?: ReactNode
   /** Ancho máximo de la ventana. */
   size?: 'sm' | 'md' | 'lg'
+  /**
+   * false impide cerrarla con la X, Escape o el clic en el fondo: la vista
+   * la cierra sola cuando se completa el paso obligatorio. Por defecto, true.
+   */
+  dismissible?: boolean
 }
 
 /** Ancho máximo de cada tamaño (clases de Tailwind). */
@@ -40,14 +49,15 @@ export default function Modal({
   children,
   footer,
   size = 'md',
+  dismissible = true,
 }: ModalProps) {
   /** Cierra la ventana al presionar Escape. useCallback mantiene la misma
       función entre renders para poder quitar el listener después. */
   const handleEscape = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && dismissible) onClose()
     },
-    [onClose],
+    [onClose, dismissible],
   )
 
   // Mientras está abierta: escucha la tecla Escape y bloquea el scroll de la página.
@@ -77,7 +87,7 @@ export default function Modal({
       {/* Overlay */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={dismissible ? onClose : undefined}
         aria-hidden="true"
       />
 
@@ -99,18 +109,20 @@ export default function Modal({
           >
             {title}
           </h2>
-          <button
-            onClick={onClose}
-            className="
-              p-1.5 rounded-lg text-texto/60
-              hover:bg-bg hover:text-texto
-              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
-              transition-colors
-            "
-            aria-label="Cerrar"
-          >
-            <X size={20} />
-          </button>
+          {dismissible && (
+            <button
+              onClick={onClose}
+              className="
+                p-1.5 rounded-lg text-texto/60
+                hover:bg-bg hover:text-texto
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
+                transition-colors
+              "
+              aria-label="Cerrar"
+            >
+              <X size={20} />
+            </button>
+          )}
         </div>
 
         {/* Cuerpo */}

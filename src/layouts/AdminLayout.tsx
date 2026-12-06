@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { Users, Menu, X, LogOut } from 'lucide-react'
+import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom'
+import { Users, Menu, X, UserRound, LogOut } from 'lucide-react'
+import WelcomeNameModal from '../components/WelcomeNameModal'
 import { useAuth } from '../hooks/useAuth'
 
 /* ------------------------------------------------
@@ -67,14 +68,24 @@ export default function AdminLayout() {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Nombre de la persona (o su correo, si aún no lo escribe). */}
           {user?.email && (
             <span
               className="hidden md:inline text-xs text-texto/60 font-medium truncate max-w-[200px]"
               title={user.email}
             >
-              {user.email}
+              {user.name || user.email}
             </span>
           )}
+          {/* "Mi cuenta": corregir el nombre y cambiar la contraseña (HU-08). */}
+          <Link
+            to="/admin/mi-cuenta"
+            className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
+            aria-label="Mi cuenta"
+          >
+            <UserRound size={18} />
+            <span className="hidden sm:inline">Mi cuenta</span>
+          </Link>
           <button
             onClick={handleSignOut}
             className="flex items-center gap-2 text-sm text-texto/60 hover:text-texto transition-colors"
@@ -136,6 +147,9 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Pide el nombre la primera vez que se entra sin él (obligatorio). */}
+      <WelcomeNameModal />
     </div>
   )
 }

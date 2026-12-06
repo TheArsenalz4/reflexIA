@@ -6,6 +6,7 @@ import Button from '../../components/Button'
 import { useAuth } from '../../hooks/useAuth'
 import { StudentAuthError } from '../../services/authService'
 import { INSTITUTIONAL_DOMAIN, type WhitelistRole } from '../../models/whitelist'
+import PasswordInput from './components/PasswordInput'
 
 /* ------------------------------------------------
    LoginView — HU-08 / RF-08
@@ -202,19 +203,24 @@ export default function LoginView() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-2 block text-base font-medium text-texto">
-                Contraseña
-              </label>
-              <input
+              {/* Con el botón del ojo se puede ver lo que se está escribiendo. */}
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
-                autoComplete="current-password"
-                required
+                label="Contraseña"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="min-h-12 w-full rounded-lg border border-border bg-surface px-4 py-3 text-base text-texto focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                onChange={setPassword}
+                autoComplete="current-password"
               />
+              {/* Debajo del campo, para que el orden con Tab sea correo → contraseña. */}
+              <div className="mt-1 flex justify-end">
+                <Link
+                  to="/recuperar-contrasena"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-primary underline-offset-4 hover:text-accent-ia hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
             </div>
 
             {error && (

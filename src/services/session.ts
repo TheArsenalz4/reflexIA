@@ -21,6 +21,7 @@ export interface SessionUser {
    */
   id: number
   email: string
+  /** Nombre y apellido. Vacío si la persona aún no lo escribe (la app se lo pide al entrar). */
   name: string
 }
 
