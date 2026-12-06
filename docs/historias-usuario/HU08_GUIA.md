@@ -20,7 +20,12 @@
 6. **Sesión vencida:** el token dura `TOKEN_HORAS` (2 horas) desde que se inicia sesión. Cuando la API responde `401` con `sesion_vencida` (en la revisión periódica o en cualquier petición), la sesión se cierra, la guarda manda al login y este muestra "Tu sesión venció. Vuelve a iniciar sesión para continuar donde estabas".
 7. **Contraseñas incorrectas:** el login muestra el mensaje del servidor con los intentos que quedan. Tras 5 fallos, la API responde `429` (`cuenta_bloqueada`) y el login dice cuántos minutos faltan, en vez de un problema de conexión. Como el servidor cuenta también los correos que no existen, esto no revela cuáles están registrados.
 8. **Privacidad:** no se solicita ni almacena RUT.
-9. **Cierre de sesión:** cada layout incluye el botón **Salir** y muestra el correo del usuario. Cerrar sesión avisa al servidor (`POST /auth/salir/`).
+9. **Cierre de sesión:** cada layout incluye el botón **Salir** y muestra el nombre del usuario (o su correo, si aún no lo escribe). Cerrar sesión avisa al servidor (`POST /auth/salir/`).
+10. **Crear la contraseña por correo (CAM-05):** al autorizar un correo, el backend le envía una invitación con un enlace a `/crear-contrasena?uid=…&token=…`. Ahí la persona escribe su contraseña dos veces y la guarda (`POST /api/auth/crear-contrasena/`). El enlace sirve una vez y vence a las 72 horas; si no sirve, la página lo dice y ofrece pedir uno nuevo. Las reglas de la contraseña (al menos 8 caracteres, no muy común, no solo números, no parecida al correo) se muestran antes de escribirla, y si el servidor la rechaza se listan sus motivos. Crear la contraseña no inicia sesión: se ofrece ir al login.
+11. **Recuperar la contraseña:** el login enlaza "¿Olvidaste tu contraseña?" a `/recuperar-contrasena`. Se escribe el correo y el servidor envía el mismo tipo de enlace (`POST /api/auth/recuperar/`). Siempre responde el mismo mensaje, exista o no el correo, para no revelar quién está autorizado. Con demasiados pedidos responde `429` (`demasiadas_peticiones`) y se muestra cuánto esperar.
+12. **Mi cuenta (`/<rol>/mi-cuenta`):** desde la cabecera de cada rol. Permite corregir el nombre (`PATCH /api/auth/yo/`) y cambiar la contraseña con la actual (`POST /api/auth/cambiar-contrasena/`). Cambiarla cierra la sesión en los otros equipos; en este se sigue con el token nuevo que entrega el servidor.
+13. **Nombre obligatorio al entrar:** si la sesión no tiene nombre (cuenta nueva o anterior a este paso), aparece un modal "Te damos la bienvenida a ReflexIA" que pide **Nombre** y **Apellido** por separado. No se puede cerrar hasta guardarlo; se guardan en una sola línea ("Ana" + "Pérez Soto" → "Ana Pérez Soto").
+14. **Ver la contraseña:** los campos de contraseña (login, crear y Mi cuenta) tienen un botón con un ojo para mostrarla u ocultarla.
 
 ---
 
@@ -32,6 +37,10 @@
 - `src/context/AuthContext.tsx` y `src/hooks/useAuth.ts`: estado de la sesión para toda la app, incluido el aviso de sesión vencida (`sessionNotice`). Pruebas en `AuthContext.test.tsx`.
 - `src/components/RequireStudent.tsx`: guarda de rutas.
 - `src/views/auth/LoginView.tsx`: formulario. Pruebas en `LoginView.test.tsx`.
+- `src/services/passwordService.ts`: crear, recuperar y cambiar la contraseña. Pruebas en `passwordService.test.ts`.
+- `src/views/auth/CreatePasswordView.tsx`, `RecoverPasswordView.tsx` y `AccountView.tsx` ("Mi cuenta"), con sus hooks en `src/views/auth/hooks/` y los componentes `AuthCard`, `PasswordInput` y `FormAlert` en `src/views/auth/components/`. Cada uno con su prueba.
+- `src/components/WelcomeNameModal.tsx` y `NameFields.tsx`: modal del nombre obligatorio y los campos de nombre y apellido; la lógica está en `src/hooks/useNameForm.ts`. Guardan con `updateUserName` (`authService`) a través de `updateName` del `AuthContext`.
+- `src/components/Modal.tsx`: con `dismissible={false}` no se puede cerrar (lo usa el modal del nombre).
 - `src/utils/userStorage.ts`: separa los datos locales por usuario (hoy, por correo).
 - `.env`: `VITE_API_URL` con la dirección de la API. Es obligatoria: si falta, `apiClient` responde con un error que explica cómo definirla.
 
@@ -45,10 +54,13 @@
 
 ## Alta de usuarios
 
-No hay registro público. En `/admin/` de Django:
+No hay registro público:
 
-1. **Usuarios autorizados:** agrega el correo `@ucen.cl` con su rol (o, con un administrador, desde `/admin/whitelist` de la app). El backend crea su cuenta de Django sin contraseña.
-2. **Usuarios:** abre esa cuenta y ponle una contraseña. Entrégala por un canal seguro y no la guardes en el repositorio.
+1. Un administrador autoriza el correo `@ucen.cl` con su rol en `/admin/whitelist` de la app (o en `/admin/` de Django). El backend crea su cuenta sin contraseña y le envía la invitación por correo.
+2. La persona abre el enlace, crea su contraseña en `/crear-contrasena` e inicia sesión. La primera vez, la app le pide su nombre y apellido.
+3. Si la invitación no llegó o venció, el administrador la reenvía con **Reenviar invitación** en la whitelist, o la persona usa "¿Olvidaste tu contraseña?" (le llega de nuevo la invitación).
+
+Los correos los envía Brevo. En desarrollo, sin `BREVO_API_KEY` en el `.env` del backend, se muestran en la consola de `runserver` con su enlace. Configuración y limitaciones en `docs/correo-brevo.md` del repo `reflexIA_BackEnd`.
 
 Un superusuario que no esté en la whitelist no puede entrar a la aplicación, porque no tiene rol.
 
@@ -62,6 +74,6 @@ publicación de trabajos en la biblioteca de innovaciones, ambas en B-9.
 
 ## Pendientes
 
-- Activación de cuenta por correo y creación de contraseña (CAM-05).
+- Producción: cargar en Render `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL` y `PASSWORD_RESET_TIMEOUT`, y probar el envío con un correo `@ucen.cl` real (paso 3.8 de `correo-brevo.md`).
 - Producción: servir la API en el mismo dominio o habilitar CORS en el backend y definir `VITE_API_URL`.
 - Los borradores e intentos guardados en el navegador antes del cambio de login ya no se muestran.
