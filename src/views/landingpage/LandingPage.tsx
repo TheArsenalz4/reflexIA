@@ -115,6 +115,19 @@ const reflectionLevels = [
   },
 ]
 
+/** Integrantes del equipo que aparecen en los créditos del pie de página. */
+const teamMembers = [
+  'Maicol Aracena',
+  'Christian Salazar',
+  'Joaquín Michea',
+  'Gabriel Jorquera',
+]
+
+// Une los nombres con comas y "y" antes del último: "A, B, C y D".
+const teamCredits = `${teamMembers.slice(0, -1).join(', ')} y ${
+  teamMembers[teamMembers.length - 1]
+}`
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-hidden bg-bg text-texto">
@@ -329,6 +342,8 @@ export default function LandingPage() {
                 del profesor guía.
               </p>
             </div>
+            {/* Cada card es una columna y su enlace usa mt-auto: así los
+                enlaces quedan a la misma altura aunque los textos midan distinto. */}
             <div className="grid gap-4 sm:grid-cols-2">
               <article className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm">
                 <div className="rounded-xl bg-secondary/10 p-3 text-primary w-fit">
@@ -342,8 +357,6 @@ export default function LandingPage() {
                   guardar borradores y desarrollar ideas de mejora pedagógica.
                 </p>
                 <Link
-            {/* Cada card es una columna y su enlace usa mt-auto: así los
-                enlaces quedan a la misma altura aunque los textos midan distinto. */}
                   to="/iniciar-sesion"
                   className="mt-auto inline-flex min-h-11 items-center gap-2 self-start pt-5 font-semibold text-primary hover:text-accent-ia focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
@@ -408,6 +421,9 @@ export default function LandingPage() {
             Proyecto de apoyo a la reflexión en la práctica profesional docente.
           </p>
         </div>
+        <p className="mx-auto mt-4 max-w-7xl border-t border-border px-4 pt-4 text-center text-sm leading-relaxed text-texto/60 sm:px-6 lg:px-8">
+          Desarrollado por {teamCredits} · ICCI · UCEN
+        </p>
       </footer>
     </div>
   )
