@@ -89,7 +89,7 @@ Cinco tarjetas en la parte superior (adaptables desde 2 columnas en móvil hasta
 
 ### Tabla y gestión de accesos
 
-Columnas: **Correo**, **Perfil**, **Estado**, **Fecha de alta** y **Acciones**.
+Columnas: **Correo**, **Perfil**, **Estado**, **Autorizado el** y **Acciones**.
 - En escritorio se renderiza como tabla de alta densidad; en móvil cambia automáticamente a vista de tarjetas accesibles.
 - Cada rol cuenta con su distintivo visual e icono institucional (`ShieldCheck` para Admin, `Presentation` para Docente, `GraduationCap` para Estudiante).
 - **Revocación:** Solicita confirmación modal. El cambio se guarda de inmediato en la API: desde ese momento el backend rechaza cada petición de ese correo, y su sesión se cierra como máximo en un minuto o al volver a la pestaña. Conserva su información.

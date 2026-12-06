@@ -146,7 +146,7 @@ export default function WhitelistTable({
     },
     {
       key: 'addedAt',
-      label: 'Fecha de alta',
+      label: 'Autorizado el',
       render: (_, row) => (
         <span className="whitespace-nowrap text-texto/70">{formatDate(row.addedAt)}</span>
       ),

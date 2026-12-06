@@ -59,7 +59,7 @@ export type WhitelistEntry = {
   email: string;
   role: WhitelistRole;
   status: WhitelistStatus;
-  /** Fecha de alta (ISO 8601). */
+  /** Fecha en que se autorizó el correo (ISO 8601). En la tabla, "Autorizado el". */
   addedAt: string;
   /** Fecha de revocación (ISO 8601) o null si está activo. */
   revokedAt: string | null;
