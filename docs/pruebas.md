@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **180 pruebas en 20 archivos**, todas pasan, sin errores de tipos.
+Al cierre de este documento: **216 pruebas en 24 archivos**, todas pasan, sin errores de tipos.
 
 ---
 
@@ -43,6 +43,10 @@ Al cierre de este documento: **180 pruebas en 20 archivos**, todas pasan, sin er
 | `src/services/workshopStructureService.test.ts` | El estudiante recibe la plantilla por defecto del taller, un taller inexistente se rechaza y guardar avisa que todavía no se puede. | 3 | HU-09, F-6 |
 | `src/context/AuthContext.test.tsx` | `AuthProvider` real: si la sesión vence en la revisión periódica, la cierra y deja el aviso para el login; si revocan el acceso (`403`), la cierra sin ese aviso; un corte de conexión no la cierra. | 3 | F-2 |
 | `src/views/auth/LoginView.test.tsx` | Muestra el formulario. Avisa mientras se escribe un correo que no es `@ucen.cl` y, al enviarlo, no intenta entrar. Cada rol llega a su panel. Mensajes de credenciales incorrectas (sin revelar si el correo existe), intentos restantes, cuenta bloqueada y servidor caído. Con sesión abierta redirige. Avisa que la sesión venció y, al volver a entrar, regresa a la página anterior solo si es de su panel. | 15 | P-2, F-2 |
+| `src/services/passwordService.test.ts` | Contraseñas por correo. Crear: envía `uid`, `token` y la contraseña sin recortar y sin token de sesión; un enlace incompleto se rechaza sin llamar a la API; `enlace_invalido` da `invalid-link`, y una contraseña rechazada trae cada motivo de `campos.password`. Recuperar: envía el correo normalizado y devuelve el mensaje del servidor, rechaza otros dominios sin llamar a la API y un `429` da `too-many-requests` con los minutos de espera. Cambiar: guarda el token nuevo; con la contraseña actual incorrecta conserva el token, y los motivos de `campos.password_nueva`. | 12 | HU-08 |
+| `src/views/auth/hooks/useCreatePassword.test.ts` | Guarda la contraseña y deja el mensaje del servidor. Sin `uid` o `token` el enlace es inválido desde el inicio. Revisa en el navegador una contraseña vacía o que no coincide. Un enlace vencido marca `isLinkInvalid` y no deja reenviarlo; una contraseña rechazada muestra los motivos y se puede corregir. | 5 | HU-08 |
+| `src/views/auth/hooks/useRecoverPassword.test.ts` | Muestra el mensaje del servidor tras pedir el enlace; con demasiados pedidos, el error con los minutos de espera. | 2 | HU-08 |
+| `src/views/auth/hooks/useChangePassword.test.ts` | Cambia la contraseña y deja el mensaje del servidor. Revisa en el navegador la contraseña actual vacía y la confirmación. Una contraseña actual incorrecta queda como error y `reset` lo limpia. | 3 | HU-08 |
 
 ### Talleres y revisión docente (HU-02, HU-03)
 
@@ -59,8 +63,8 @@ Al cierre de este documento: **180 pruebas en 20 archivos**, todas pasan, sin er
 
 | Archivo | Qué prueba | Pruebas | Tarea |
 |---|---|---|---|
-| `src/services/whitelistService.test.ts` | Contra `/usuarios/`: traduce los campos del backend (`correo` → `email`…), ordena por fecha real aunque cambie la zona horaria y rechaza registros mal formados. Autorizar: crea el correo normalizado, rechaza otros dominios sin llamar a la API, avisa si ya está activo y reactiva si estaba revocado. Carga masiva: crea, reactiva y omite inválidos, repetidos y activos; lanza el error si una petición falla. Revocar y restablecer (`PATCH`), eliminar (`DELETE`), y un `404` se convierte en `not-found`. | 15 | F-3 |
-| `src/views/admin-whitelist/hooks/useWhitelist.test.tsx` | Eliminar definitivamente quita el correo de la lista; el administrador no puede eliminar su propia cuenta. | 2 | F-3 (CAM-24) |
+| `src/services/whitelistService.test.ts` | Contra `/usuarios/`: traduce los campos del backend (`correo` → `email`…), ordena por fecha real aunque cambie la zona horaria y rechaza registros mal formados. Autorizar: crea el correo normalizado, rechaza otros dominios sin llamar a la API, avisa si ya está activo y reactiva si estaba revocado. Carga masiva: crea, reactiva y omite inválidos, repetidos y activos; lanza el error si una petición falla. Revocar y restablecer (`PATCH`), eliminar (`DELETE`), y un `404` se convierte en `not-found`. Invitación por correo: lee `cuenta_activada` (null si el backend no lo envía) y el resultado de `invitacion` al autorizar, restablecer y cargar masivamente (cuenta las que no salieron); reenviar hace `POST /usuarios/<id>/invitar/`, deja pasar el `409` con su mensaje y un `404` da `not-found`. | 23 | F-3 |
+| `src/views/admin-whitelist/hooks/useWhitelist.test.tsx` | Eliminar definitivamente quita el correo de la lista; el administrador no puede eliminar su propia cuenta. Invitación: avisa si salió; si no salió, el correo queda autorizado y el aviso lo dice (también al restablecer y en la carga masiva, con cuántas fallaron). Reenviar muestra el mensaje del servidor y, si la cuenta ya creó su contraseña, quita la invitación pendiente. | 8 | F-3 (CAM-24) |
 | `src/views/admin-whitelist/components/DeleteAccessModal.test.tsx` | La confirmación advierte que no se puede deshacer y qué se borra. El botón queda desactivado hasta escribir el correo exacto (acepta mayúsculas y espacios). Cancelar no elimina. | 4 | F-3 (CAM-24) |
 
 ### Marco teórico (HU-04)
