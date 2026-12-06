@@ -330,7 +330,7 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <article className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+              <article className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm">
                 <div className="rounded-xl bg-secondary/10 p-3 text-primary w-fit">
                   <BookOpen size={22} aria-hidden="true" />
                 </div>
@@ -342,15 +342,17 @@ export default function LandingPage() {
                   guardar borradores y desarrollar ideas de mejora pedagógica.
                 </p>
                 <Link
+            {/* Cada card es una columna y su enlace usa mt-auto: así los
+                enlaces quedan a la misma altura aunque los textos midan distinto. */}
                   to="/iniciar-sesion"
-                  className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:text-accent-ia focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="mt-auto inline-flex min-h-11 items-center gap-2 self-start pt-5 font-semibold text-primary hover:text-accent-ia focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   Ver vista de estudiante
                   <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </article>
 
-              <article className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+              <article className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm">
                 <div className="rounded-xl bg-accent-ia/10 p-3 text-accent-ia w-fit">
                   <UsersRound size={22} aria-hidden="true" />
                 </div>
@@ -363,7 +365,7 @@ export default function LandingPage() {
                 </p>
                 <Link
                   to="/docente"
-                  className="mt-5 inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:text-accent-ia focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="mt-auto inline-flex min-h-11 items-center gap-2 self-start pt-5 font-semibold text-primary hover:text-accent-ia focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   Ver vista docente
                   <ArrowRight size={17} aria-hidden="true" />
