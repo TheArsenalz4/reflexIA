@@ -67,7 +67,6 @@ Al cierre de este documento: **264 pruebas en 31 archivos**, todas pasan, sin er
 | `src/utils/hintGroups.test.ts` | Agrupa las pistas por pregunta en el orden del formulario, omite las preguntas sin pistas y deja al final, en "Otras orientaciones", las de preguntas que el formulario no tiene. | 3 | HU-02 |
 | `src/views/critical-incidents/data/workshopForms.test.ts` | `getStepTitle` titula cada pregunta como la hace el taller, también las `guiding-N`; un campo del relato que el taller no pregunta lleva el título genérico. | 5 | HU-02 |
 | `src/views/reflections/components/AIPreviewBox.test.tsx` | Revisión docente: una pista `guiding-N` aparece bajo su pregunta del taller, y una sobre una pregunta que el taller no tiene, en "Otras orientaciones". | 2 | HU-02 |
-| `src/utils/impulseGenerator.test.ts` | La justificación de la IA nombra los pasos con las preguntas del taller. | 1 | HU-02 |
 
 ### Whitelist (HU-01)
 

@@ -177,16 +177,6 @@ export const INCIDENT_STEPS: IncidentStepInfo[] = [
   },
 ];
 
-/**
- * Campos del relato que pide un taller, en orden. La Ficha del Taller 1 no
- * tiene paso de contexto: ese campo se guarda vacío y no se exige ni se evalúa.
- */
-export function getNarrativeSteps(workshopId: string): IncidentStepInfo[] {
-  return workshopId === 'workshop-1'
-    ? INCIDENT_STEPS.filter((step) => step.id !== 'context')
-    : INCIDENT_STEPS;
-}
-
 // ─────────────────────────────────────────────
 // Borrador del incidente
 // ─────────────────────────────────────────────
