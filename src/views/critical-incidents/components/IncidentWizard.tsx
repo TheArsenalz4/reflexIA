@@ -89,6 +89,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
   const impulse = useImpulse({
     workshopId,
     values: wizard.values,
+    answers: wizard.answers,
     maxAttempts: wizard.workshop?.maxAttempts ?? null,
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
     hasPassedSensitiveCheck,

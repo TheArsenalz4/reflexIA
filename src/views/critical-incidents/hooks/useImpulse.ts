@@ -40,6 +40,8 @@ export interface UseImpulseParams {
   workshopId: string;
   /** Texto escrito en cada uno de los 4 pasos. */
   values: StepValues;
+  /** Respuestas a las preguntas propias del taller (`guiding-N`). */
+  answers?: Record<string, string>;
   /** Máximo de intentos del taller (null mientras el taller carga). */
   maxAttempts: number | null;
   /** true si el detector de datos sensibles encontró algo en el relato. */
@@ -129,6 +131,7 @@ const REQUEST_ERROR_MESSAGE =
 export function useImpulse({
   workshopId,
   values,
+  answers,
   maxAttempts: maxAttemptsParam,
   hasSensitiveData,
   hasPassedSensitiveCheck = false,
@@ -272,6 +275,7 @@ export function useImpulse({
         description: values.description ?? '',
         actors: values.actors ?? '',
         relevance: values.relevance ?? '',
+        answers,
       });
       if (!isMountedRef.current) return;
 
@@ -281,13 +285,15 @@ export function useImpulse({
     } catch (error) {
       if (!isMountedRef.current) return;
 
+      // Los rechazos del servidor (400, datos_sensibles, 429, 503) traen su
+      // mensaje listo para mostrar y no descuentan intentos.
       setRequestError(error instanceof Error ? error.message : REQUEST_ERROR_MESSAGE);
       // Por si los intentos cambiaron (por ejemplo, desde otra pestaña).
       void loadAttempts();
     } finally {
       if (isMountedRef.current) setIsRequesting(false);
     }
-  }, [canRequest, saveDraft, workshopId, values, loadAttempts]);
+  }, [canRequest, saveDraft, workshopId, values, answers, loadAttempts]);
 
   return {
     attempts,

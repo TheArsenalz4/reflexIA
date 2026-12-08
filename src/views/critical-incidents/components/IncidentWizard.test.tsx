@@ -21,6 +21,8 @@ let reflection: Row | null;
 let feedbacks: Row[];
 /** Peticiones que modifican datos, como "POST /reflexiones/". */
 let writes: string[];
+/** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
+let impulseRejection: { status: number; error: string; mensaje: string } | null;
 
 globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? 'GET';
@@ -49,21 +51,21 @@ globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
     reflection = { ...reflection, ...body };
     data = reflection;
   }
-  if (path.endsWith('/generar-impulso/')) {
-    data = {
-      comentario_general: 'Profundiza la relación entre los hechos y el aprendizaje.',
-      pistas: [{ id: 'ia-descripcion-1', paso: 'descripcion', mensaje: '¿Qué evidencia concreta observaste?' }],
-    };
-  }
-  // El servidor es quien descuenta el intento.
-  if (path.endsWith('/impulsos/')) {
+  if (path.endsWith('/pedir-impulso/')) {
+    if (impulseRejection) {
+      const { status, error, mensaje } = impulseRejection;
+      return { ok: false, status, json: async () => ({ error, mensaje, campos: {} }) };
+    }
+    // El servidor evalúa con la IA, guarda el impulso y descuenta el intento.
     const used = Number(reflection!.intentos_usados) + 1;
     reflection = { ...reflection, intentos_usados: used };
     const feedback = {
       id: 90 + used,
       reflexion: 5,
-      propuesta_ia: body.propuesta_ia,
-      detalle_ia: { pistas: [] },
+      propuesta_ia: 'Profundiza la relación entre los hechos y el aprendizaje.',
+      detalle_ia: {
+        pistas: [{ id: 'g1', paso: 'guiding-4', criterio: 'emociones', mensaje: '¿Qué emociones notaste en ti?' }],
+      },
       relato: {},
       numero_intento: used,
       fecha: '2026-11-30T12:00:00-03:00',
@@ -101,7 +103,26 @@ beforeEach(() => {
   reflection = null;
   feedbacks = [];
   writes = [];
+  impulseRejection = null;
 });
+
+/** Abre el Taller 1 con todo respondido, pasa la revisión de datos sensibles y confirma. */
+async function openReadyWorkshop() {
+  reflection = newReflection({
+    descripcion: LONG,
+    actores: LONG,
+    relevancia: LONG,
+    respuestas: { 'guiding-4': 'Sentí dudas', 'guiding-5': 'Participar', 'guiding-6': 'Ninguno' },
+  });
+  const user = userEvent.setup();
+  render(<IncidentWizard workshopId="workshop-1" />);
+
+  await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
+  await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
+  await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+  await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé el relato/ }));
+  return user;
+}
 
 describe('asistente del taller: intentos de revisión', () => {
   it('guardar un borrador no cambia el contador', async () => {
@@ -148,7 +169,22 @@ describe('asistente del taller: intentos de revisión', () => {
     await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
 
     expect(await screen.findByText(attemptsLeft(2))).toBeInTheDocument();
-    expect(writes).toContain('POST /reflexiones/5/generar-impulso/');
-    expect(writes).toContain('POST /reflexiones/5/impulsos/');
+    expect(writes.filter((write) => write.startsWith('POST'))).toEqual([
+      'POST /reflexiones/5/pedir-impulso/',
+    ]);
+    // La pista sobre una pregunta propia del taller aparece bajo esa pregunta.
+    expect(screen.getByRole('heading', { name: '¿Qué emociones generó? ¿Qué sentí?' })).toBeInTheDocument();
+    expect(screen.getByText('¿Qué emociones notaste en ti?')).toBeInTheDocument();
+  });
+
+  it('si el servidor rechaza el impulso, muestra su mensaje y el contador no cambia', async () => {
+    const mensaje = 'La IA está recibiendo muchas solicitudes. Vuelve a intentarlo en un minuto.';
+    impulseRejection = { status: 503, error: 'ia_no_disponible', mensaje };
+    const user = await openReadyWorkshop();
+
+    await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
   });
 });

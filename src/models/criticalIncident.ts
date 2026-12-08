@@ -428,6 +428,8 @@ export interface SubmitWorkshopPayload {
   actors: string;
   /** Contenido del campo Relevancia pedagógica. */
   relevance: string;
+  /** Respuestas a las preguntas propias del taller (`guiding-N`). */
+  answers?: Record<string, string>;
   /** Número de intento (1–3). */
   attemptNumber: number;
 }

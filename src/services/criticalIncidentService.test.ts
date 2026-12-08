@@ -24,6 +24,8 @@ let workshopDeadline: string | null = null;
 let evaluations: Record<string, unknown>[] = [];
 /** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
 let storesAnswers = true;
+/** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
+let impulseRejection: { status: number; error: string; mensaje: string } | null = null;
 
 /** Un impulso como lo entrega la API a un estudiante. */
 function feedback(numero: number, extra: Record<string, unknown> = {}) {
@@ -73,17 +75,21 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   }
   if (path === '/retroalimentaciones/') data = feedbacks;
   if (path === '/evaluaciones/') data = evaluations;
-  if (path.endsWith('/generar-impulso/')) {
-    data = {
-      comentario_general: 'Profundiza la relación entre los hechos y el aprendizaje.',
-      pistas: [{ id: 'ia-contexto-1', paso: 'contexto', mensaje: '¿Qué antecedentes ayudan a comprenderlo?' }],
-    };
-  }
   if (method === 'POST' && path === '/reflexiones/') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
-  if (path.endsWith('/impulsos/')) {
+  if (path.endsWith('/pedir-impulso/')) {
+    if (impulseRejection) {
+      const { status, error, mensaje } = impulseRejection;
+      return { ok: false, status, json: async () => ({ error, mensaje, campos: {} }) };
+    }
+    // El servidor evalúa, guarda el impulso y descuenta el intento.
     data = {
-      retroalimentacion: feedback(1, { propuesta_ia: body.propuesta_ia }),
+      retroalimentacion: feedback(1, {
+        propuesta_ia: 'Tu relato es claro.',
+        detalle_ia: {
+          pistas: [{ id: 'g1', paso: 'guiding-4', criterio: 'emociones', mensaje: '¿Qué sentiste?' }],
+        },
+      }),
       intentos_usados: 1,
       intentos_maximos: maxAttempts,
     };
@@ -119,6 +125,7 @@ beforeEach(() => {
   maxAttempts = 3;
   workshopDeadline = null;
   storesAnswers = true;
+  impulseRejection = null;
   evaluations = [];
 });
 
@@ -339,24 +346,49 @@ describe('impulsos contra la API', () => {
     relevance: LONG,
   };
 
-  it('guarda el impulso completo y devuelve los intentos del servidor', async () => {
+  it('guarda lo escrito y pide el impulso con una sola llamada', async () => {
     reflections = [reflection({ contexto: LONG })];
 
-    const { attempt, workshop } = await criticalIncidentService.requestImpulse(REQUEST);
-
-    const post = writes().find((call) => call.path === '/reflexiones/5/impulsos/')!;
-    expect(post.body).toMatchObject({
-      propuesta_ia: expect.any(String),
-      detalle_ia: { pistas: expect.any(Array), nota_sugerida: expect.any(Number) },
+    const { attempt, feedback: impulse, workshop } = await criticalIncidentService.requestImpulse({
+      ...REQUEST,
+      answers: { 'guiding-4': LONG },
     });
-    expect(
-      writes().find((call) => call.path === '/reflexiones/5/generar-impulso/')?.body,
-    ).toEqual({ confirmo_anonimizacion: true });
-    // Primero se aseguran los textos y después se pide el impulso.
-    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST', 'POST']);
+
+    // Primero se guardan los textos y las respuestas; después, una sola llamada.
+    expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
+      'PATCH /reflexiones/5/',
+      'POST /reflexiones/5/pedir-impulso/',
+    ]);
+    expect(writes()[0].body).toMatchObject({ descripcion: LONG, respuestas: { 'guiding-4': LONG } });
+    expect(writes()[1].body).toEqual({ confirmo_anonimizacion: true });
+    expect(calls.some((call) => /generar-impulso|\/impulsos\//.test(call.path))).toBe(false);
+    expect(impulse.generalComment).toBe('Tu relato es claro.');
+    expect(impulse.hints[0]).toMatchObject({ step: 'guiding-4', criterion: 'emociones' });
     expect(attempt.attemptNumber).toBe(1);
     expect(workshop.attemptsUsed).toBe(1);
-  }, 10_000);
+  });
+
+  it('sin reflexión, la crea con las respuestas antes de pedir el impulso', async () => {
+    await criticalIncidentService.requestImpulse({ ...REQUEST, answers: { 'guiding-4': LONG } });
+
+    expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
+      'POST /reflexiones/',
+      'POST /reflexiones/5/pedir-impulso/',
+    ]);
+    expect(writes()[0].body).toMatchObject({ taller: 11, respuestas: { 'guiding-4': LONG } });
+  });
+
+  it.each([
+    [400, 'validacion', 'Para pedir el impulso, cada respuesta debe tener al menos 50 caracteres. Desarrolla más: "¿Qué sentí?".'],
+    [400, 'datos_sensibles', 'En "¿Qué ocurrió?" parece haber el nombre de un estudiante. Anonimiza el texto y vuelve a pedir el impulso.'],
+    [429, 'demasiadas_peticiones', 'Pediste muchos impulsos en poco tiempo. Vuelve a intentarlo más tarde.'],
+    [503, 'ia_no_disponible', 'La IA está recibiendo muchas solicitudes. Vuelve a intentarlo en un minuto.'],
+  ])('un %s %s muestra el mensaje del servidor tal cual', async (status, error, mensaje) => {
+    reflections = [reflection({ contexto: LONG })];
+    impulseRejection = { status, error, mensaje };
+
+    await expect(criticalIncidentService.requestImpulse(REQUEST)).rejects.toThrow(mensaje);
+  });
 
   it('no pide el impulso si ya no quedan intentos', async () => {
     maxAttempts = 2;
