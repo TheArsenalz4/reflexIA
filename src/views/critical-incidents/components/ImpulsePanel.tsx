@@ -20,7 +20,7 @@ import type { UseImpulseReturn } from '../hooks/useImpulse'
    diferencia con el texto del alumno no depende solo del
    color. Las orientaciones son desplegables.
 
-   La IA nunca redacta ni corrige el relato (AI_GUIDELINES §8):
+   La IA nunca redacta ni corrige las respuestas (AI_GUIDELINES §8):
    solo señala qué elementos faltan.
 
    Solo dibuja lo que entrega el hook useImpulse (regla R5).
@@ -68,8 +68,8 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
           El Impulso
         </h2>
         <p className="text-sm text-texto/70">
-          La IA te orienta sobre qué elementos faltan en tu relato. Nunca lo redacta ni lo
-          corrige por ti.
+          La IA te orienta sobre qué elementos faltan en tus respuestas. Nunca las redacta ni
+          las corrige por ti.
         </p>
         <p className="text-base font-medium text-texto" aria-live="polite">
           {isLoadingAttempts && attempts.length === 0
@@ -121,7 +121,7 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
       {isRequesting ? (
         <div role="status" aria-busy="true" className="space-y-2">
           <p className="text-sm text-texto/70">
-            La IA está analizando tu relato. Puede tardar hasta 10 segundos.
+            La IA está analizando tus respuestas. Puede tardar hasta 10 segundos.
           </p>
           <div className="h-4 w-11/12 animate-pulse rounded bg-border/50" />
           <div className="h-4 w-4/5 animate-pulse rounded bg-border/50" />
@@ -200,8 +200,8 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
         </div>
       ) : (
         <p className="text-base leading-relaxed text-texto/70">
-          Aún no pediste un impulso. Cuando completes todos los pasos, pídelo para saber qué
-          aspectos de tu relato puedes profundizar.
+          Aún no pediste un impulso. Cuando completes todas las preguntas, pídelo para saber
+          qué aspectos de tus respuestas puedes profundizar.
         </p>
       )}
     </section>

@@ -83,9 +83,8 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     sensitiveDetector.hasConfirmedAnonymization
   // "El Impulso": pide orientaciones a la IA y lleva el contador de intentos.
   // Guarda el borrador antes de pedir (no descuenta intentos) y avisa al
-  // selector de talleres cuando se registra un intento.
-  // Los talleres sin campos del relato todavía no tienen "El Impulso".
-  const hasNarrativeFields = !wizard.ownForm || Object.keys(wizard.ownForm.fields).length > 0
+  // selector de talleres cuando se registra un intento. Está en los 4
+  // talleres: el servidor evalúa todas sus preguntas con la rúbrica de cada uno.
   const impulse = useImpulse({
     workshopId,
     values: wizard.values,
@@ -93,12 +92,8 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     maxAttempts: wizard.workshop?.maxAttempts ?? null,
     hasSensitiveData: sensitiveDetector.hasSensitiveData,
     hasPassedSensitiveCheck,
-    impulseAvailable: evaluationType === 'text' && hasNarrativeFields && !isLocked,
-    unavailableReason: isLocked
-      ? 'Este taller ya tiene nota 7.0.'
-      : hasNarrativeFields
-        ? undefined
-        : 'El Impulso todavía no está disponible en este taller.',
+    impulseAvailable: evaluationType === 'text' && !isLocked,
+    unavailableReason: isLocked ? 'Este taller ya tiene nota 7.0.' : undefined,
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,

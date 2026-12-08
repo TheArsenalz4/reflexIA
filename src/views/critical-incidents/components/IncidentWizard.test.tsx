@@ -19,6 +19,8 @@ type Row = Record<string, unknown>;
 /** Reflexión guardada en el servidor falso (null si aún no existe). */
 let reflection: Row | null;
 let feedbacks: Row[];
+/** Notas oficiales: el Taller 2 se abre con el 1 aprobado. */
+let evaluations: Row[];
 /** Peticiones que modifican datos, como "POST /reflexiones/". */
 let writes: string[];
 /** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
@@ -41,6 +43,7 @@ globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
     }));
   }
   if (path === '/retroalimentaciones/') data = feedbacks;
+  if (path === '/evaluaciones/') data = evaluations;
   if (path === '/reflexiones/') data = reflection ? [reflection] : [];
 
   if (method === 'POST' && path === '/reflexiones/') {
@@ -102,6 +105,7 @@ beforeEach(() => {
   setCurrentUser({ uid: 'ana@ucen.cl', id: 7, email: 'ana@ucen.cl', name: 'Ana' });
   reflection = null;
   feedbacks = [];
+  evaluations = [];
   writes = [];
   impulseRejection = null;
 });
@@ -186,5 +190,29 @@ describe('asistente del taller: intentos de revisión', () => {
 
     expect(await screen.findByText(mensaje)).toBeInTheDocument();
     expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
+  });
+
+  it('el Taller 2, sin campos del relato, también tiene El Impulso', async () => {
+    evaluations = [{ numero_taller: 1, nota: 5, resultado: 'approved', fecha: '2026-12-01T10:00:00-03:00' }];
+    reflection = newReflection({
+      numero_taller: 2,
+      respuestas: Object.fromEntries(
+        Array.from({ length: 10 }, (_, index) => [`guiding-${index + 4}`, LONG]),
+      ),
+    });
+    const user = userEvent.setup();
+    render(<IncidentWizard workshopId="workshop-2" />);
+
+    await user.click(await screen.findByRole('button', { name: /^Paso 10:/ }));
+    await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
+    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé el relato/ }));
+    await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
+
+    expect(await screen.findByText(attemptsLeft(2))).toBeInTheDocument();
+    expect(writes).toContain('POST /reflexiones/5/pedir-impulso/');
+    // La pista sobre guiding-4 aparece bajo la primera fila de la matriz.
+    expect(screen.getByRole('heading', { name: '¿Qué planifiqué?' })).toBeInTheDocument();
+    expect(screen.getByText('¿Qué emociones notaste en ti?')).toBeInTheDocument();
   });
 });

@@ -52,7 +52,7 @@ export interface UseImpulseParams {
   hasSensitiveData: boolean;
   /** true solo si el relato actual ya pasó la revisión de privacidad. */
   hasPassedSensitiveCheck?: boolean;
-  /** Solo el formato de relato libre genera impulsos pedagógicos actualmente. */
+  /** Solo el formato de texto genera impulsos (hoy, los 4 talleres). */
   impulseAvailable?: boolean;
   /** Motivo a mostrar cuando no está disponible (si no, el del formato). */
   unavailableReason?: string;
@@ -109,7 +109,7 @@ export interface UseImpulseReturn {
   /** Por qué no se puede pedir (null si se puede o si está en curso). */
   blockedReason: string | null;
 
-  /** true mientras la IA procesa el relato. */
+  /** true mientras la IA procesa las respuestas. */
   isRequesting: boolean;
   /** Mensaje si la solicitud falló (null si no hay error). */
   requestError: string | null;
@@ -246,12 +246,12 @@ export function useImpulse({
       blockedReason = unavailableReason ??
         'El Impulso está disponible para el formato de relato libre; este formato se completa y guarda sin generar orientaciones automáticas.';
     } else if (!hasCompleteNarrative) {
-      blockedReason = 'Completa todos los pasos configurados para poder pedir un impulso.';
+      blockedReason = 'Completa todas las preguntas del taller para poder pedir un impulso.';
     } else if (!hasPassedSensitiveCheck) {
-      blockedReason = 'Detecta los datos sensibles del relato antes de pedir un impulso.';
+      blockedReason = 'Detecta los datos sensibles de tus respuestas antes de pedir un impulso.';
     } else if (hasSensitiveData) {
       blockedReason =
-        'Se detectaron datos sensibles en tu relato. Reemplázalos por etiquetas generales, como "Estudiante A", antes de pedir un impulso.';
+        'Se detectaron datos sensibles en tus respuestas. Reemplázalos por etiquetas generales, como "Estudiante A", antes de pedir un impulso.';
     } else if (shortSteps.length > 0) {
       blockedReason =
         `Para pedir un impulso, cada respuesta necesita al menos ${minCharacters} caracteres. ` +

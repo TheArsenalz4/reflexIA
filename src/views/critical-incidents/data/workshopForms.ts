@@ -9,10 +9,11 @@
  * las preguntas de la ficha (1), las filas de la matriz (2), el mapa y el
  * registro de aportes (3) y las secciones del diseño de intervención (4).
  *
- * Solo el Taller 1 usa los campos del relato (así funcionan el borrador y
- * "El Impulso"). Las demás preguntas se guardan como respuestas aparte; en
- * los talleres 2 a 4 todos los pasos son así y "El Impulso" no está
- * disponible todavía.
+ * Solo el Taller 1 usa los campos del relato. Las demás preguntas se guardan
+ * como respuestas aparte (`guiding-N`); en los talleres 2 a 4 todas son así.
+ * "El Impulso" evalúa todas las preguntas de cada taller: el backend tiene
+ * las mismas, con las mismas claves (`rubricas.py`). Si aquí cambia una
+ * pregunta o su orden, hay que cambiarla también allá.
  */
 
 import { INCIDENT_STEPS, type HintStep, type IncidentStep } from '../../../models/criticalIncident'
