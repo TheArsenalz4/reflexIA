@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import type { SensitiveSection } from '../../../models/sensitiveData'
+import { joinSections } from '../../../utils/sensitiveSections'
 import { ArrowLeft, ArrowRight, Lock, Save, Shield } from 'lucide-react'
 
 import Button from '../../../components/Button'
@@ -47,36 +49,47 @@ interface IncidentWizardProps {
 export default function IncidentWizard({ workshopId, onDraftChange, isLocked = false }: IncidentWizardProps) {
   // Lógica del formulario por pasos y del borrador.
   const wizard = useIncidentWizard(workshopId, onDraftChange)
-  // Verificación local de datos sensibles (HU-05).
-  const sensitiveDetector = useSensitiveDataDetector()
+  // Revisión de datos sensibles (HU-05): reglas locales y, si no encuentran
+  // nada, la IA del backend.
+  const sensitiveDetector = useSensitiveDataDetector(workshopId)
   const configuration = wizard.configuration
   const evaluationType = configuration?.evaluationType ?? 'text'
   const openEndedQuestions =
     evaluationType === 'multiple-choice'
       ? configuration?.formSchema.questions.filter((question) => question.type === 'open-ended') ?? []
       : []
-  // Con formulario propio se revisan sus pasos, rotulados como los ve el estudiante.
-  const narrativeSections = wizard.ownForm
-    ? wizard.steps.map(
-        (step) =>
-          `${step.title}:\n${(wizard.values[step.id] ?? wizard.answers[step.id] ?? '').trim()}`,
-      )
+  // Preguntas a revisar, cada una con su clave: el backend marca cada
+  // hallazgo en su pregunta. Con formulario propio, sus pasos, rotulados como
+  // los ve el estudiante.
+  const narrativeSections: SensitiveSection[] = wizard.ownForm
+    ? wizard.steps.map((step) => ({
+        key: step.id,
+        title: step.title,
+        text: (wizard.values[step.id] ?? wizard.answers[step.id] ?? '').trim(),
+      }))
     : [
-        `Contexto:\n${(wizard.values.context ?? '').trim()}`,
-        `Descripción del incidente:\n${(wizard.values.description ?? '').trim()}`,
-        `Actores involucrados:\n${(wizard.values.actors ?? '').trim()}`,
-        `Relevancia pedagógica:\n${(wizard.values.relevance ?? '').trim()}`,
+        { key: 'context', title: 'Contexto', text: (wizard.values.context ?? '').trim() },
+        { key: 'description', title: 'Descripción del incidente', text: (wizard.values.description ?? '').trim() },
+        { key: 'actors', title: 'Actores involucrados', text: (wizard.values.actors ?? '').trim() },
+        { key: 'relevance', title: 'Relevancia pedagógica', text: (wizard.values.relevance ?? '').trim() },
         ...Object.entries(wizard.answers)
           .filter(([key]) => key.startsWith('guiding-'))
-          .map(([key, value]) => `${wizard.steps.find((step) => step.id === key)?.title ?? key}:\n${value}`),
+          .map(([key, value]) => ({
+            key,
+            title: wizard.steps.find((step) => step.id === key)?.title ?? key,
+            text: value,
+          })),
       ]
-  const narrativeToCheck = [
+  const sectionsToCheck: SensitiveSection[] = [
     ...narrativeSections,
-    ...openEndedQuestions.map(
-      (question) =>
-        `${question.prompt}:\n${(wizard.answers[`choice-${question.id}`] ?? '').trim()}`,
-    ),
-  ].join('\n\n')
+    ...openEndedQuestions.map((question) => ({
+      key: `choice-${question.id}`,
+      title: question.prompt,
+      text: (wizard.answers[`choice-${question.id}`] ?? '').trim(),
+    })),
+  ]
+  // El texto que se revisó tiene que ser el mismo que hay en pantalla.
+  const narrativeToCheck = joinSections(sectionsToCheck).text
   const hasPassedSensitiveCheck =
     sensitiveDetector.hasAnalyzed &&
     sensitiveDetector.analyzedText === narrativeToCheck &&
@@ -120,8 +133,9 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     sensitiveDetector.clearResults()
   }, [wizard.values, wizard.answers, sensitiveDetector.clearResults])
 
-  // Verifica localmente todo el relato; el texto no sale del dispositivo aquí.
-  const handleDetectSensitiveData = () => void sensitiveDetector.analyze(narrativeToCheck)
+  // Revisa todas las respuestas: primero en el navegador y, si no hay nada,
+  // en el backend con la IA. Solo al apretar el botón, nunca mientras escribe.
+  const handleDetectSensitiveData = () => void sensitiveDetector.analyze(sectionsToCheck)
 
   /* ---- Estado de carga ---- */
   if (wizard.isLoading) {
@@ -290,13 +304,15 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
                     sensitiveDetector.isAnalyzing ||
                     sensitiveDetector.analysisError) && (
                     <SensitiveDataPreview
-                      originalText={sensitiveDetector.analyzedText ?? ''}
+                      flaggedSections={sensitiveDetector.flaggedSections}
                       detectedWords={sensitiveDetector.detectedWords}
                       isAnalyzing={sensitiveDetector.isAnalyzing}
                       analysisError={sensitiveDetector.analysisError}
                       hasAnalyzed={sensitiveDetector.hasAnalyzed}
                       hasSensitiveData={sensitiveDetector.hasSensitiveData}
                       hasConfirmedAnonymization={hasPassedSensitiveCheck}
+                      reviewedWithAI={sensitiveDetector.reviewedWithAI}
+                      reviewNotice={sensitiveDetector.reviewNotice}
                       onRetry={handleDetectSensitiveData}
                       onConfirmAnonymization={sensitiveDetector.confirmAnonymization}
                       onDismiss={sensitiveDetector.clearResults}

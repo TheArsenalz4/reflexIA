@@ -26,6 +26,8 @@ let evaluations: Record<string, unknown>[] = [];
 let storesAnswers = true;
 /** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
 let impulseRejection: { status: number; error: string; mensaje: string } | null = null;
+/** Respuesta de `revisar-datos/`: el cuerpo y su estado (200 si va bien). */
+let review: { status: number; body: unknown } = { status: 200, body: {} };
 
 /** Un impulso como lo entrega la API a un estudiante. */
 function feedback(numero: number, extra: Record<string, unknown> = {}) {
@@ -77,6 +79,10 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   if (path === '/evaluaciones/') data = evaluations;
   if (method === 'POST' && path === '/reflexiones/') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
+  if (path.endsWith('/revisar-datos/')) {
+    const { status, body: reviewBody } = review;
+    return { ok: status < 400, status, json: async () => reviewBody };
+  }
   if (path.endsWith('/pedir-impulso/')) {
     if (impulseRejection) {
       const { status, error, mensaje } = impulseRejection;
@@ -126,6 +132,7 @@ beforeEach(() => {
   workshopDeadline = null;
   storesAnswers = true;
   impulseRejection = null;
+  review = { status: 200, body: { revision: 'completa', hallazgos: [], mensaje: null } };
   evaluations = [];
 });
 
@@ -462,5 +469,100 @@ describe('impulsos contra la API', () => {
     expect(attempts.map((a) => a.attemptNumber)).toEqual([1, 2]);
     expect(attempts[0].feedback?.hints[0]).toMatchObject({ step: 'actors' });
     expect(attempts[0].content.context).toBe('Aula');
+  });
+});
+
+describe('revisión de datos sensibles con la IA (HU-05)', () => {
+  const CHECK = 'Solo se revisaron los patrones habituales';
+  const SECTIONS = [
+    { key: 'description', text: 'Después mikzulat se negó a trabajar.' },
+    { key: 'guiding-4', text: 'Sentí frustración.' },
+    // El Taller 1 no pregunta el contexto, y `choice-` no es una pregunta del taller.
+    { key: 'context', text: 'No se envía' },
+    { key: 'choice-1', text: 'Tampoco' },
+  ];
+
+  it('envía solo las preguntas del taller, con las claves de la API, y traduce los hallazgos', async () => {
+    review = {
+      status: 200,
+      body: {
+        revision: 'completa',
+        hallazgos: [
+          { paso: 'descripcion', pregunta: '¿Qué ocurrió?', tipo: 'estudiante', fragmento: 'mikzulat', inicio: 8, fin: 16, origen: 'ia' },
+          { paso: 'guiding-4', pregunta: '¿Qué emociones generó?', tipo: 'establecimiento', fragmento: 'X', inicio: 0, fin: 1, origen: 'reglas' },
+        ],
+        mensaje: null,
+      },
+    };
+
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    expect(writes()).toEqual([
+      {
+        method: 'POST',
+        path: '/talleres/11/revisar-datos/',
+        body: { textos: { descripcion: 'Después mikzulat se negó a trabajar.', 'guiding-4': 'Sentí frustración.' } },
+      },
+    ]);
+    expect(result).toEqual({
+      status: 'complete',
+      message: null,
+      findings: [
+        { key: 'description', word: 'mikzulat', startIndex: 8, endIndex: 16, category: 'student_name', source: 'ai' },
+        { key: 'guiding-4', word: 'X', startIndex: 0, endIndex: 1, category: 'school_name', source: 'rules' },
+      ],
+    });
+  });
+
+  it('con solo_reglas entrega el aviso del servidor', async () => {
+    review = { status: 200, body: { revision: 'solo_reglas', hallazgos: [], mensaje: 'La IA no respondió.' } };
+
+    expect(await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS)).toEqual({
+      status: 'rules-only',
+      findings: [],
+      message: 'La IA no respondió.',
+    });
+  });
+
+  it('con más de 15.000 caracteres no llama a la API y avisa del largo', async () => {
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', [
+      { key: 'description', text: 'a'.repeat(9_000) },
+      { key: 'actors', text: 'a'.repeat(6_001) },
+    ]);
+
+    expect(calls).toEqual([]);
+    expect(result.status).toBe('rules-only');
+    expect(result.message).toContain('Tus respuestas suman 15.001 caracteres');
+    expect(result.message).toContain(CHECK);
+  });
+
+  it.each([
+    [429, { error: 'demasiadas_peticiones', mensaje: 'Revisaste demasiadas veces seguidas. Vuelve a intentarlo en 5 minutos.', campos: {} }, 'Revisaste demasiadas veces seguidas. Vuelve a intentarlo en 5 minutos.'],
+    [400, { error: 'validacion', mensaje: 'Revisa los datos enviados: hay campos con errores.', campos: { textos: ['Las respuestas suman 16000 caracteres y se revisan hasta 15000.'] } }, 'Las respuestas suman 16000 caracteres y se revisan hasta 15000.'],
+  ])('un %s no bloquea: avisa con el mensaje del servidor', async (status, body, reason) => {
+    review = { status, body };
+
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    expect(result).toEqual({
+      status: 'rules-only',
+      findings: [],
+      message: `No se pudo hacer la revisión con IA: ${reason} ${CHECK}: revisa tú mismo que no queden nombres de personas ni de establecimientos.`,
+    });
+  });
+
+  it('con un 500 o sin conexión no bloquea: avisa con un texto general', async () => {
+    review = { status: 500, body: { error: 'error_servidor', mensaje: 'Error interno.', campos: {} } };
+    const failed = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const offline = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    for (const result of [failed, offline]) {
+      expect(result.status).toBe('rules-only');
+      expect(result.message).toBe(
+        `No se pudo hacer la revisión con IA en este momento. ${CHECK}: revisa tú mismo que no queden nombres de personas ni de establecimientos.`,
+      );
+    }
   });
 });

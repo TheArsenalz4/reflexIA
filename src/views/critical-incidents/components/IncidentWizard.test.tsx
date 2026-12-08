@@ -3,12 +3,13 @@
  * pantalla. Guardar un borrador no gasta intentos de revisión; pedir un
  * impulso sí.
  *
- * `fetch` se reemplaza por un servidor falso en memoria; la revisión de
- * privacidad es local y no necesita red.
+ * `fetch` se reemplaza por un servidor falso en memoria. La revisión de datos
+ * sensibles corre primero las reglas locales y, si no encuentran nada, llama
+ * al servidor falso (`revisar-datos`).
  */
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { setCurrentUser, setToken } from '../../../services/session';
@@ -25,6 +26,10 @@ let evaluations: Row[];
 let writes: string[];
 /** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
 let impulseRejection: { status: number; error: string; mensaje: string } | null;
+/** Respuesta de `revisar-datos/` (la revisión con IA del backend). */
+let sensitiveReview: Row;
+/** Cuerpos recibidos por `revisar-datos/`. */
+let reviewBodies: Row[];
 
 globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? 'GET';
@@ -53,6 +58,10 @@ globalThis.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
   if (method === 'PATCH') {
     reflection = { ...reflection, ...body };
     data = reflection;
+  }
+  if (path.endsWith('/revisar-datos/')) {
+    reviewBodies.push(body);
+    data = sensitiveReview;
   }
   if (path.endsWith('/pedir-impulso/')) {
     if (impulseRejection) {
@@ -108,6 +117,8 @@ beforeEach(() => {
   evaluations = [];
   writes = [];
   impulseRejection = null;
+  sensitiveReview = { revision: 'completa', hallazgos: [], mensaje: null };
+  reviewBodies = [];
 });
 
 /** Abre el Taller 1 con todo respondido, pasa la revisión de datos sensibles y confirma. */
@@ -123,8 +134,8 @@ async function openReadyWorkshop() {
 
   await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
   await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
-  await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
-  await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé el relato/ }));
+  await screen.findByText('No se detectaron datos sensibles.');
+  await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé mis respuestas/ }));
   return user;
 }
 
@@ -156,9 +167,9 @@ describe('asistente del taller: intentos de revisión', () => {
     await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
     expect(screen.getByText(attemptsLeft(3))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
-    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+    await screen.findByText('No se detectaron datos sensibles.');
     const confirmation = screen.getByRole('checkbox', {
-      name: /Confirmo que revisé y anonimicé el relato/,
+      name: /Confirmo que revisé y anonimicé mis respuestas/,
     });
     expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeDisabled();
     await user.click(confirmation);
@@ -166,14 +177,14 @@ describe('asistente del taller: intentos de revisión', () => {
     await user.type(screen.getByRole('textbox'), 'Texto agregado después de confirmar.');
     expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
-    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
+    await screen.findByText('No se detectaron datos sensibles.');
     await user.click(screen.getByRole('checkbox', {
-      name: /Confirmo que revisé y anonimicé el relato/,
+      name: /Confirmo que revisé y anonimicé mis respuestas/,
     }));
     await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
 
     expect(await screen.findByText(attemptsLeft(2))).toBeInTheDocument();
-    expect(writes.filter((write) => write.startsWith('POST'))).toEqual([
+    expect(writes.filter((write) => write.includes('impulso'))).toEqual([
       'POST /reflexiones/5/pedir-impulso/',
     ]);
     // La pista sobre una pregunta propia del taller aparece bajo esa pregunta.
@@ -205,8 +216,8 @@ describe('asistente del taller: intentos de revisión', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Paso 10:/ }));
     await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
-    await screen.findByText('No se detectaron identificadores habituales en esta revisión local.');
-    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé el relato/ }));
+    await screen.findByText('No se detectaron datos sensibles.');
+    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé mis respuestas/ }));
     await user.click(screen.getByRole('button', { name: 'Pedir impulso' }));
 
     expect(await screen.findByText(attemptsLeft(2))).toBeInTheDocument();
@@ -214,5 +225,82 @@ describe('asistente del taller: intentos de revisión', () => {
     // La pista sobre guiding-4 aparece bajo la primera fila de la matriz.
     expect(screen.getByRole('heading', { name: '¿Qué planifiqué?' })).toBeInTheDocument();
     expect(screen.getByText('¿Qué emociones notaste en ti?')).toBeInTheDocument();
+  });
+});
+
+describe('asistente del taller: detección de datos sensibles', () => {
+  /** Abre el Taller 1 con todo respondido y aprieta "Detectar datos sensibles". */
+  async function detectInWorkshop1(description = LONG) {
+    reflection = newReflection({
+      descripcion: description,
+      actores: LONG,
+      relevancia: LONG,
+      respuestas: { 'guiding-4': LONG, 'guiding-5': LONG, 'guiding-6': LONG },
+    });
+    const user = userEvent.setup();
+    render(<IncidentWizard workshopId="workshop-1" />);
+    await user.click(await screen.findByRole('button', { name: /^Paso 6:/ }));
+    await user.click(screen.getByRole('button', { name: 'Detectar datos sensibles' }));
+    return user;
+  }
+
+  it('si las reglas locales encuentran algo, no llama al backend', async () => {
+    await detectInWorkshop1(`${LONG} El estudiante Martín se negó a trabajar.`);
+
+    expect(await screen.findByText('Se detectó 1 posible dato sensible')).toBeInTheDocument();
+    expect(reviewBodies).toEqual([]);
+  });
+
+  it('si no, envía las respuestas en pantalla al backend con las claves de la API, sin guardarlas', async () => {
+    await detectInWorkshop1();
+    await screen.findByText('No se detectaron datos sensibles.');
+
+    expect(reviewBodies).toEqual([
+      {
+        textos: {
+          descripcion: LONG,
+          actores: LONG,
+          relevancia: LONG,
+          'guiding-4': LONG,
+          'guiding-5': LONG,
+          'guiding-6': LONG,
+        },
+      },
+    ]);
+    expect(writes).toEqual(['POST /talleres/11/revisar-datos/']);
+  });
+
+  it('marca el nombre suelto que encontró la IA en su pregunta y no deja pedir el impulso', async () => {
+    const description = `Después mikzulat se negó a trabajar. ${LONG}`;
+    sensitiveReview = {
+      revision: 'completa',
+      hallazgos: [
+        { paso: 'descripcion', pregunta: '¿Qué ocurrió?', tipo: 'estudiante', fragmento: 'mikzulat', inicio: 8, fin: 16, origen: 'ia' },
+      ],
+      mensaje: null,
+    };
+    await detectInWorkshop1(description);
+
+    expect(await screen.findByText('Se detectó 1 posible dato sensible')).toBeInTheDocument();
+    // Solo se muestra la pregunta con el dato, no las demás respuestas.
+    const alert = screen.getByRole('alert', { name: 'Datos sensibles detectados en tus respuestas' });
+    expect(within(alert).getByRole('heading', { name: '¿Qué ocurrió?' })).toBeInTheDocument();
+    expect(within(alert).getByText('mikzulat')).toBeInTheDocument();
+    expect(within(alert).queryByRole('heading', { name: '¿Quiénes participaron?' })).not.toBeInTheDocument();
+    // Una sola pregunta de las seis del taller.
+    expect(within(alert).getAllByRole('heading', { level: 4 })).toHaveLength(1);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeDisabled();
+  });
+
+  it('con solo_reglas muestra el aviso del servidor y deja confirmar y pedir el impulso', async () => {
+    const mensaje = 'No se pudo hacer la revisión con IA en este momento: solo se revisaron los patrones habituales.';
+    sensitiveReview = { revision: 'solo_reglas', hallazgos: [], mensaje };
+    const user = await detectInWorkshop1();
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    expect(screen.getByText('No se detectaron identificadores habituales en esta revisión local.')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /Confirmo que revisé y anonimicé mis respuestas/ }));
+    expect(screen.getByRole('button', { name: 'Pedir impulso' })).toBeEnabled();
   });
 });

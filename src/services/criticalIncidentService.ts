@@ -9,6 +9,7 @@
  * - Leer, guardar y descartar el borrador de un taller.
  * - Entregar el marco teórico de cada taller (panel lateral).
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
+ * - Revisar los datos sensibles con la IA del backend (HU-05, `reviewSensitiveData`).
  * - Entregar la nota y la retroalimentación que validó el docente.
  *
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
@@ -32,6 +33,7 @@ import type {
   WorkshopAttempt,
   IncidentDraft,
   IncidentStep,
+  HintStep,
   AIFeedbackHint,
   WorkshopTheory,
   SaveDraftPayload,
@@ -46,8 +48,15 @@ import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory
 import { getWorkshopQuestions } from '../views/critical-incidents/data/workshopForms';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { formatGrade } from '../utils/formatGrade';
-import { stepFromApi } from '../utils/apiSteps';
-import { apiRequest } from './apiClient';
+import { apiStepFrom, stepFromApi } from '../utils/apiSteps';
+import type {
+  SensitiveCategory,
+  SensitiveFinding,
+  SensitiveReviewResult,
+  SensitiveReviewStatus,
+  SensitiveSection,
+} from '../models/sensitiveData';
+import { ApiError, apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
 
 // ─────────────────────────────────────────────
@@ -445,6 +454,63 @@ async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
 }
 
 // ─────────────────────────────────────────────
+// Revisión de datos sensibles con la IA (HU-05)
+// ─────────────────────────────────────────────
+
+/** Lo que responde `POST /talleres/<id>/revisar-datos/`. */
+interface ApiSensitiveReview {
+  revision: 'reglas' | 'completa' | 'solo_reglas';
+  hallazgos: {
+    paso: string;
+    pregunta: string;
+    tipo: 'estudiante' | 'docente' | 'establecimiento' | 'otro';
+    fragmento: string;
+    inicio: number;
+    fin: number;
+    origen: 'reglas' | 'ia';
+  }[];
+  mensaje: string | null;
+}
+
+/** Lo que la revisión con IA acepta en total (el impulso, lo mismo). */
+const MAX_REVIEW_CHARACTERS = 15_000;
+
+const REVIEW_STATUS: Record<ApiSensitiveReview['revision'], SensitiveReviewStatus> = {
+  reglas: 'rules',
+  completa: 'complete',
+  solo_reglas: 'rules-only',
+};
+
+const CATEGORY_FROM_API: Record<ApiSensitiveReview['hallazgos'][number]['tipo'], SensitiveCategory> = {
+  estudiante: 'student_name',
+  docente: 'teacher_name',
+  establecimiento: 'school_name',
+  otro: 'other_pii',
+};
+
+/** Lo que se pide al estudiante cuando la IA no revisó. */
+const CHECK_YOURSELF =
+  'Solo se revisaron los patrones habituales: revisa tú mismo que no queden nombres de ' +
+  'personas ni de establecimientos.';
+
+/** Resultado sin la IA: no bloquea, solo avisa por qué. */
+function rulesOnly(message: string): SensitiveReviewResult {
+  return { status: 'rules-only', findings: [], message };
+}
+
+/**
+ * Aviso cuando la llamada falla. Con 400 y 429 se usa el mensaje del
+ * servidor (el del campo, si lo trae); sin conexión o con un 500, uno general.
+ */
+function reviewFailureMessage(error: unknown): string {
+  if (error instanceof ApiError && (error.status === 400 || error.status === 429)) {
+    const reason = Object.values(error.fields).flat()[0] ?? error.message;
+    return `No se pudo hacer la revisión con IA: ${reason} ${CHECK_YOURSELF}`;
+  }
+  return `No se pudo hacer la revisión con IA en este momento. ${CHECK_YOURSELF}`;
+}
+
+// ─────────────────────────────────────────────
 // Servicio público
 // ─────────────────────────────────────────────
 
@@ -703,6 +769,68 @@ export const criticalIncidentService = {
         maxAttempts: response.intentos_maximos,
       },
     };
+  },
+
+  /**
+   * Revisa los datos sensibles de las respuestas en pantalla con el backend
+   * (`POST /talleres/<id>/revisar-datos/`), sin guardarlas. Quien llama ya
+   * pasó las reglas locales sin encontrar nada.
+   *
+   * Solo se envían las preguntas del taller (las demás claves el servidor
+   * las rechaza). El servidor repite sus reglas y, si no encuentran nada,
+   * pregunta a la IA, que atrapa nombres sueltos y apodos. Recuerda lo ya
+   * revisado, así que repetir sin cambios no vuelve a llamar a la IA.
+   *
+   * Nunca bloquea al estudiante: si la IA no revisa (no está disponible, el
+   * texto pasa de 15.000 caracteres o la llamada falla), devuelve
+   * `rules-only` con el aviso y el estudiante sigue con su confirmación.
+   */
+  async reviewSensitiveData(
+    workshopId: string,
+    sections: Pick<SensitiveSection, 'key' | 'text'>[],
+  ): Promise<SensitiveReviewResult> {
+    const number = workshopNumber(workshopId);
+    const asked = new Set(getWorkshopQuestions(workshopId).map((question) => question.key));
+    const toReview = sections.filter((section) => asked.has(section.key));
+    if (toReview.length === 0) return { status: 'rules-only', findings: [], message: null };
+
+    // Un texto más largo el servidor lo rechaza: no se gasta una revisión.
+    const total = toReview.reduce((sum, section) => sum + section.text.length, 0);
+    if (total > MAX_REVIEW_CHARACTERS) {
+      return rulesOnly(
+        `Tus respuestas suman ${total.toLocaleString('es-CL')} caracteres y la revisión con IA ` +
+          `y el impulso aceptan hasta ${MAX_REVIEW_CHARACTERS.toLocaleString('es-CL')}. ${CHECK_YOURSELF}`,
+      );
+    }
+
+    try {
+      const taller = (await apiRequest<ApiWorkshop[]>('/talleres/')).find((t) => t.numero === number);
+      if (!taller) throw new Error(`El taller ${number} no está cargado en el servidor.`);
+
+      const textos = Object.fromEntries(
+        toReview.map((section) => [apiStepFrom(section.key as HintStep), section.text]),
+      );
+      const review = await apiRequest<ApiSensitiveReview>(`/talleres/${taller.id}/revisar-datos/`, {
+        method: 'POST',
+        body: { textos },
+      });
+
+      const findings = review.hallazgos.flatMap((finding): SensitiveFinding[] => {
+        const key = stepFromApi(finding.paso);
+        if (!key) return [];
+        return [{
+          key,
+          word: finding.fragmento,
+          startIndex: finding.inicio,
+          endIndex: finding.fin,
+          category: CATEGORY_FROM_API[finding.tipo] ?? 'other_pii',
+          source: finding.origen === 'ia' ? 'ai' : 'rules',
+        }];
+      });
+      return { status: REVIEW_STATUS[review.revision], findings, message: review.mensaje };
+    } catch (error) {
+      return rulesOnly(reviewFailureMessage(error));
+    }
   },
 
   /**
