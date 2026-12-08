@@ -60,7 +60,8 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 | Dato | Dónde queda |
 |---|---|
 | Los cuatro textos | `GET/POST /reflexiones/` y `PATCH /reflexiones/<id>/` |
-| Impulsos y su historial | `POST /reflexiones/<id>/impulsos/` y `GET /retroalimentaciones/` |
+| Impulsos y su historial | `POST /reflexiones/<id>/pedir-impulso/` (una sola llamada: evalúa, guarda y descuenta) y `GET /retroalimentaciones/` |
+| Revisión de datos sensibles con IA | `POST /talleres/<id>/revisar-datos/`, con las respuestas en pantalla, sin guardarlas (HU-05) |
 | Intentos usados y máximo | `intentos_usados` de la reflexión e `intentos_maximos` de `/talleres/` |
 | Respuestas de las preguntas del taller (`answers`) | `respuestas` en `/reflexiones/` (B-10) |
 | Paso actual | `localStorage` (el backend no lo guarda) |
@@ -74,6 +75,12 @@ Esta sección reemplaza lo que más abajo dice sobre `localStorage` para borrado
 - **Enviar el trabajo** guarda lo escrito y pasa la reflexión a `submitted`; ya no
   usa Firestore. La publicación en la biblioteca de innovaciones está pendiente
   (B-9).
+- **El Impulso (08-12-2026):** está en los 4 talleres y evalúa todas sus
+  preguntas con la rúbrica de cada uno. Antes de pedirlo se guardan también las
+  `respuestas`. Detalle en [`HU02_GUIA.md`](./HU02_GUIA.md).
+- **Mínimo de 50 caracteres:** para pedir un impulso, en **todas** las
+  preguntas del taller (del relato y `guiding-N`), igual que el servidor. Para
+  avanzar de paso basta con que no esté vacía.
 - **Para probar:** backend encendido y `VITE_API_URL` en `.env`.
 
 ## Marco teórico por taller (30-11-2026)
@@ -103,12 +110,12 @@ asistente.
 | Emociones, estudiantes y banco de prompts | `answers` (`guiding-4` a `guiding-6`) |
 
 - El Taller 1 no pide contexto: `context` se guarda vacío y no se exige ni se
-  evalúa (`getNarrativeSteps` en `models/criticalIncident.ts`). Si un borrador
-  anterior tenía contexto, al abrirlo se agrega al comienzo de "¿Qué ocurrió?".
-- "El Impulso" evalúa esos tres campos, y se puede pedir recién con los seis
-  pasos completos (la revisión de datos sensibles está en el último).
-- La rúbrica (6 criterios de 1 a 4) y su escala de notas **todavía no** están
-  cargadas: la nota sugerida sigue saliendo de los criterios genéricos.
+  evalúa. Si un borrador anterior tenía contexto, al abrirlo se agrega al
+  comienzo de "¿Qué ocurrió?".
+- "El Impulso" evalúa las seis preguntas, y se puede pedir con todas sobre 50
+  caracteres (la revisión de datos sensibles está en el último paso).
+- La rúbrica (6 criterios de 1 a 4) y su escala de notas están en el backend
+  (`rubricas.py`, 08-12-2026): la nota sugerida la calcula el servidor.
 - Con más de 4 pasos, la barra solo muestra los números; el título del paso
   actual se lee en el formulario.
 - La configuración docente de preguntas no afecta a ningún taller en modo texto.
@@ -125,7 +132,9 @@ producto de cada documento. No usan los campos del relato: todo se guarda en
 | 3 | Mapa conceptual (como texto), 3 aportes de pares, reflexión final y banco de prompts. |
 | 4 | Las 8 secciones del diseño de intervención (DIPT), incluida la matriz de transformación. |
 
-- "El Impulso" no está disponible en estos talleres: necesita sus rúbricas.
+- "El Impulso" está disponible desde el 08-12-2026: el backend evalúa las
+  `respuestas` (`guiding-N`) con la rúbrica de cada taller. Las claves y el orden
+  de las preguntas tienen que coincidir con `rubricas.py` del backend.
 - Un borrador anterior hecho con los cuatro campos genéricos se agrega al
   primer paso para no perderlo.
 - En celular, los números de los pasos pasan a una segunda fila si no caben.
@@ -297,10 +306,10 @@ Hasta la Etapa 10, el botón de un taller llevaba a `/estudiante/innovaciones/:w
 | Metodología R5 | La profesora guía usará un libro como base de la metodología; no se incorporó en este primer prototipo. | Por definir con la cliente |
 | Referencias bibliográficas | Los autores, años y textos de `criticalIncidentService` son parafraseos provisionales marcados `[POR DEFINIR]`; hay que validarlos antes de mostrarlos a estudiantes. | Por definir con la cliente |
 | Contenido de los talleres | Los temas, descripciones y plazos son provisionales, tomados de la lista de talleres de HU-04. Hay que validarlos con la profesora guía, en particular si cada taller es una etapa distinta del incidente (como en esa lista) o un incidente completo trabajado con el asistente de 4 pasos. Los plazos los configurará el profesor guía (RF-06). | `AI_GUIDELINES.md` §6 |
-| "El Impulso" y envío a revisión | "El Impulso" (pedir orientaciones a la IA, con contador de intentos) ya está en el asistente y se documenta en [`HU02_GUIA.md`](./HU02_GUIA.md); es una simulación en frontend (`requestImpulse` y `getAttempts` en el servicio). El **envío final del taller** a calificación sigue fuera del alcance. | RF-02, RNF-05 |
+| "El Impulso" y envío a revisión | "El Impulso" lo genera el backend con Groq en los 4 talleres; se documenta en [`HU02_GUIA.md`](./HU02_GUIA.md). "Enviar trabajo a revisión" pasa la reflexión a `submitted` (F-6). | RF-02, RNF-05 |
 | Resultado del taller | El resultado (aprobado o reprobado) se simula solo en desarrollo. Al integrar el backend lo entregará la revisión del taller y habrá que eliminar la simulación. Un taller reprobado no se puede repetir y el resultado todavía no consume intentos. | Depende del envío a revisión |
 | Colores del resultado | El taller aprobado usa `perf-excellent` (verde esmeralda) a pedido del equipo; AI_GUIDELINES §4 define "aprobado" como azul verdoso (`perf-pass`) y reserva el esmeralda para "sobresaliente". | `AI_GUIDELINES.md` §4 |
-| Mínimo de caracteres | `minCharactersPerField` (50) está definido pero sin uso: el avance exige solo texto no vacío; el mínimo aplicará al envío. | Decisión del equipo |
+| Mínimo de caracteres | `minCharactersPerField` (50) se exige para pedir un impulso, en todas las preguntas del taller; el avance de paso exige solo texto no vacío. | Decisión del equipo |
 | Intentos por taller | ¿2 o 3? Se usa 3 por defecto. | `AI_GUIDELINES.md` §11 |
 | Rutas | Los talleres (lista y asistente) están en `/estudiante/talleres` y `/estudiante/talleres/:workshopId`, como pide AI_GUIDELINES §6; `/estudiante/innovaciones` es un placeholder para RF-07. Falta decidir en qué carpeta vive cada vista: `repository/` contiene hoy la lista de talleres, no la biblioteca de innovaciones. Las rutas se cambian en `utils/routes.ts` y en `App.tsx`. | Acordar con el equipo |
 | Dashboard | La tarjeta "Talleres Prácticos" muestra "Habilitados (4)" fijo; podría leer `useWorkshops`. | Coordinación con HU-04 |

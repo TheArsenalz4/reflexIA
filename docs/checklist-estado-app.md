@@ -2,8 +2,9 @@
 
 Lista para corroborar, antes de la entrega a la cliente, que ReflexIA hace lo
 que se acordó. Cada punto dice cómo está **según el código** del frontend y del
-backend al 06-12-2026 (`main` de ambos repositorios). Marcar la casilla cuando
-alguien lo pruebe a mano en el sitio publicado.
+backend al 06-12-2026 (`main` de ambos repositorios); las secciones 4, 10 y 11
+se actualizaron el 08-12-2026 con la IA real (rama `feature/hu-02-ia-groq`).
+Marcar la casilla cuando alguien lo pruebe a mano en el sitio publicado.
 
 **Leyenda**
 
@@ -65,13 +66,14 @@ en responder mientras el servidor despierta). La base de producción es TiDB.
 - [ ] ✅ El Taller 4 pide el DIPT (Diseño de Intervención Pedagógica Transformada) y la Matriz de Transformación Profesional.
 - [ ] ✅ Guardar borrador **no** descuenta intentos.
 - [ ] ✅ Pedir "El Impulso" descuenta 1 intento, y lo descuenta el servidor. Se ve el contador de intentos restantes.
-- [ ] ✅ El impulso lo genera el backend con OpenRouter. Da pistas en forma de preguntas, no redacta ni corrige el texto.
-- [ ] ✅ Antes de pedir un impulso o enviar, el estudiante revisa los datos sensibles detectados y confirma que anonimizó; el backend vuelve a revisar antes de llamar a la IA.
-- [ ] 🟡 La detección de datos sensibles es heurística (patrones de texto): no reconoce todos los nombres.
-- [ ] 🟡 El "contexto pedagógico" que recibe la IA son 4 frases fijas, no el material de la profesora, y las de los talleres 2 y 3 no coinciden con sus títulos (dicen "Marco de análisis" y "Reflexión crítica"; los talleres son "Análisis del incidente" y "Confrontación teórica"). La IA tampoco recibe la rúbrica.
-- [ ] 🟡 La **nota sugerida** que ve el docente no sigue la rúbrica de la profesora: son 12 criterios propios detectados por patrones de texto. La nota oficial sí la pone el docente.
+- [ ] ✅ "El Impulso" está en los **4 talleres** y lo genera el backend con **Groq** (IA gratuita) en una sola llamada (`pedir-impulso/`). Evalúa todas las preguntas del taller con la rúbrica de la profesora. Las pistas son preguntas abiertas, cada una en su pregunta; no redacta ni corrige el texto.
+- [ ] ✅ Para pedir un impulso, cada pregunta del taller necesita 50 caracteres (y todas suman como máximo 15.000). Los rechazos del servidor muestran su mensaje y no descuentan intentos.
+- [ ] ✅ La **nota sugerida** sigue la rúbrica de la profesora: la IA propone un nivel de 1 a 4 por criterio y el servidor calcula la nota con su escala. El docente ve el nivel y la justificación de cada criterio; el estudiante no ve nota ni rúbrica. La nota oficial la pone el docente.
+- [ ] ✅ Datos sensibles en dos capas, al apretar "Detectar datos sensibles": reglas locales y, si no encuentran nada, la IA del backend (`revisar-datos`), que atrapa nombres sueltos y apodos. Se muestran solo las preguntas con datos. Si la IA no revisa, se avisa y el estudiante sigue con su confirmación. Al pedir un impulso, el backend vuelve a revisar.
+- [ ] 🟡 "Enviar trabajo a revisión" no tiene revisión en el backend (solo cambia el estado): su único filtro es la revisión del frontend.
+- [ ] 🟡 La evaluación de la IA es inestable y poco calibrada (prueba del 08-12 en el Taller 2): un criterio bajó de nivel sin que cambiara su texto, no reconoció una respuesta mejorada, algunas pistas quedaron en otra pregunta y casi todo quedó en nivel 3. La rúbrica del backend no tiene los textos de cada nivel. Pasado al equipo del backend (sección 11).
 - [ ] ❌ **GAP-05, cierre de plazos:** la fecha límite se guarda pero nada la revisa. Pasada la fecha, el estudiante puede seguir enviando; no hay nota 1,0 automática ni se abre el taller siguiente. Tampoco se cierra el taller al agotar los intentos.
-- [ ] ⚠️ Revisar que Render tenga `OPENROUTER_API_KEY`; sin ella no se generan impulsos.
+- [ ] ⚠️ Revisar que Render tenga `IA_API_KEY`; sin ella el impulso responde 503 y la revisión de datos sensibles queda solo con las reglas. Las variables `OPENROUTER_*` ya no se usan.
 
 ## 5. Profesor guía (HU-02, HU-06, panel docente)
 
@@ -111,7 +113,7 @@ en responder mientras el servidor despierta). La base de producción es TiDB.
 - [ ] 🟡 El rojo (`perf-fail`) debería usarse solo para la nota reprobatoria, pero también aparece en: el mensaje de error de la carga de archivos (`Dropzone`), la pantalla de error (`ErrorBoundary`), el botón de peligro (`Button`), los datos sensibles detectados (`SensitiveDataPreview`) y "Sin calificar" al validar.
 - [ ] 👁️ Se ve bien desde 360 px, sin desplazamiento horizontal (RNF-03).
 - [ ] 👁️ Toda acción con red o IA muestra estado de carga, error y vacío.
-- [ ] ✅ `npm run lint` sin errores y `npm test` con 20 suites y 180 pruebas que pasan (06-12-2026).
+- [ ] ✅ `npm run lint` sin errores y `npm test` con 38 suites y 329 pruebas que pasan (08-12-2026, rama `feature/hu-02-ia-groq`).
 
 ---
 
@@ -125,7 +127,7 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 | Contraseñas por correo | `passwordService` | `/auth/crear-contrasena/`, `/auth/recuperar/`, `/auth/cambiar-contrasena/` | ✅ |
 | Whitelist | `whitelistService` | `/usuarios/` (GET, POST, PATCH, DELETE), `/usuarios/<id>/invitar/` | ✅ |
 | Marco teórico | `theoryQuizService` | `/preguntas/`, `/intentos-cuestionario/`, `/intentos-cuestionario/rendir/` | ✅ |
-| Talleres del estudiante | `criticalIncidentService` | `/talleres/`, `/reflexiones/`, `/reflexiones/<id>/generar-impulso/`, `/reflexiones/<id>/impulsos/`, `/retroalimentaciones/`, `/evaluaciones/` | ✅ |
+| Talleres del estudiante | `criticalIncidentService` | `/talleres/`, `/talleres/<id>/revisar-datos/`, `/reflexiones/`, `/reflexiones/<id>/pedir-impulso/`, `/retroalimentaciones/`, `/evaluaciones/` | ✅ |
 | Revisión docente | `reflectionService` | `/estudiantes/`, `/reflexiones/`, `/retroalimentaciones/`, `/evaluaciones/` | ✅ |
 | Plazos e intentos | `workPacingService` | `/talleres/` (GET, PATCH) | 🟡 talleres sí; marco teórico local |
 | Panel docente | `teacherDashboardService` | `/estudiantes/`, `/reflexiones/`, `/evaluaciones/`, `/intentos-cuestionario/`, `/talleres/` | ✅ |
@@ -144,8 +146,8 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 | 5 | Estructura configurable de talleres (HU-09) | Pantalla oculta; los formularios son fijos según la profesora | B-9 |
 | 6 | Paso en que va el borrador | `localStorage` del estudiante (los textos sí van a la API) | — |
 | 7 | Borrador de la revisión del docente antes de guardarla | `localStorage` del docente | — |
-| 8 | Nota sugerida con la rúbrica de la profesora | Se calcula en el frontend con 12 criterios propios | — |
-| 9 | Material de la profesora y rúbrica en el contexto de la IA | 4 frases fijas en `impulsos_ia.py` | — |
+| 8 | Textos de los 4 niveles de cada criterio de la rúbrica | `rubricas.py` tiene una sola descripción por criterio; la IA inventa la frontera entre niveles (necesita los textos de la profesora, sección 13) | — |
+| 9 | Evaluación estable y calibrada de la IA | Mejoras propuestas al backend: los niveles por criterio, no reevaluar los criterios cuyas respuestas no cambiaron, ubicar cada pista en la pregunta de su criterio, justificar antes de elegir el nivel y medir la variación con un conjunto fijo | — |
 | 10 | Quién validó cada nota e historial de notas | `Evaluacion` y `Retroalimentacion` no guardan al docente | — |
 | 11 | Datos del curso (asignatura, profesor guía) | No existen | — |
 
@@ -168,15 +170,19 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 5. Taller 3, criterios 4 y 5 (organización y claridad visual del mapa conceptual): la plataforma recibe el mapa escrito, no una imagen. Por ahora la IA evalúa los dos sobre el texto. ¿Le parece, o "claridad visual" lo evalúa solo el profesor guía?
 6. ¿La evaluación final del proceso es el DIPT del Taller 4, o espera una entrega aparte?
 7. ¿Mantener el filtro por categoría en innovaciones o quitarlo?
+8. Datos sensibles: hoy las edades se permiten como contexto (`AI_GUIDELINES.md` §8), así que "él tiene 10 años" no se marca. ¿La edad exacta de un estudiante en particular se debe anonimizar (por ejemplo, "un niño de entre 9 y 11 años"), o se deja como contexto? Los cursos ("5° básico", "5° B") quedan como contexto.
+9. Rúbricas: ¿nos puede entregar la descripción de cada nivel (Inicial, Básico, Competente, Destacado) de cada criterio de los cuatro instrumentos de evaluación? Sin ellas la IA decide sola dónde termina cada nivel y sus evaluaciones varían.
+10. ¿Puede comparar algunas evaluaciones de la IA con las suyas, para saber si los niveles que propone se acercan a su criterio?
 
 ## 14. Documentación por corregir (al final)
 
-- `CLAUDE.md` dice que los impulsos son una simulación local; hoy los genera el backend con OpenRouter.
 - La especificación (RN-18, glosario, visión, casos de uso) y `AI_GUIDELINES.md` dicen que las innovaciones son con nota **6,0**; lo acordado es **Taller 4 con 6,5**.
 - `AI_GUIDELINES.md` todavía describe la rueda 360° y una evaluación final aparte; las dos se descartaron.
 - Dejar escrito que **todos los profesores guía ven a todos los estudiantes** (por diseño) y que **el desbloqueo del cuestionario lo hace el administrador**.
 - `docs/especificacion/06-decisiones-brechas-pendientes.md` mantiene como brechas cosas que ya existen (GAP-03 eliminar usuarios) o cambiaron (GAP-06 y GAP-07), y deja PEND-05 abierto.
 - `HU02_GUIA.md` y `HU03_GUIA.md` todavía mencionan Firestore.
 - `PANEL_DOCENTE_GUIA.md` dice que el panel usa plazos fijos; desde F-4 los lee de la API.
-- El comentario inicial de `criticalIncidentService.ts` dice que los resultados de los talleres son simulados; hoy vienen de `/evaluaciones/`.
+- `HU02_GUIA.md` dice que el taller siguiente se abre con 7,0; desde el 30-11 es con 4,0. Su sección "Intentos configurables" dice que el máximo es fijo; hoy viene de `/talleres/`.
+- `docs/especificacion/03-actores-y-permisos.md`, `06-decisiones-brechas-pendientes.md` (GAP-07) y `docs/tecnica/gobernanza_pedagogica_evaluacion.md` todavía describen OpenRouter y el simulador `impulseGenerator`, que se borró.
+- Los títulos de los talleres se ven repetidos ("tema: tema") porque el backend cambió `Taller.titulo` por el tema completo (`fb2a71e`); falta ajustar `buildWorkshops` en el frontend.
 - En el tablero del backend, F-4 sigue ⏳.
