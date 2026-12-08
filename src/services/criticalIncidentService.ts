@@ -385,7 +385,10 @@ function buildWorkshops(
 
     workshops.push({
       ...definition,
-      title: apiWorkshop.titulo,
+      // El número ("Taller 3") es fijo; el tema sale del `titulo` de la API,
+      // que desde los textos de la profesora es el tema completo. Si llega
+      // vacío, queda el del documento.
+      topic: apiWorkshop.titulo?.trim() || definition.topic,
       deadline: apiWorkshop.fecha_limite,
       status,
       bestScore: result ? result.grade : null,
