@@ -184,5 +184,4 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 - `PANEL_DOCENTE_GUIA.md` dice que el panel usa plazos fijos; desde F-4 los lee de la API.
 - `HU02_GUIA.md` dice que el taller siguiente se abre con 7,0; desde el 30-11 es con 4,0. Su sección "Intentos configurables" dice que el máximo es fijo; hoy viene de `/talleres/`.
 - `docs/especificacion/03-actores-y-permisos.md`, `06-decisiones-brechas-pendientes.md` (GAP-07) y `docs/tecnica/gobernanza_pedagogica_evaluacion.md` todavía describen OpenRouter y el simulador `impulseGenerator`, que se borró.
-- Los títulos de los talleres se ven repetidos ("tema: tema") porque el backend cambió `Taller.titulo` por el tema completo (`fb2a71e`); falta ajustar `buildWorkshops` en el frontend.
 - En el tablero del backend, F-4 sigue ⏳.

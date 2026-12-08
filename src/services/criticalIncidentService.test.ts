@@ -21,6 +21,8 @@ let reflections: Record<string, unknown>[] = [];
 let feedbacks: Record<string, unknown>[] = [];
 let maxAttempts = 3;
 let workshopDeadline: string | null = null;
+/** `titulo` que entrega `/talleres/` para cada número de taller. */
+let workshopTitle = (numero: number) => `Título oficial ${numero}`;
 let evaluations: Record<string, unknown>[] = [];
 /** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
 let storesAnswers = true;
@@ -70,7 +72,7 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
     data = [1, 2, 3, 4].map((numero) => ({
       id: 10 + numero,
       numero,
-      titulo: `Título oficial ${numero}`,
+      titulo: workshopTitle(numero),
       fecha_limite: workshopDeadline,
       intentos_maximos: maxAttempts,
     }));
@@ -130,6 +132,7 @@ beforeEach(() => {
   feedbacks = [];
   maxAttempts = 3;
   workshopDeadline = null;
+  workshopTitle = (numero: number) => `Título oficial ${numero}`;
   storesAnswers = true;
   impulseRejection = null;
   review = { status: 200, body: { revision: 'completa', hallazgos: [], mensaje: null } };
@@ -216,11 +219,31 @@ describe('borradores contra la API', () => {
     const defaults = await criticalIncidentService.fetchWorkshopPacingDefaults();
 
     expect(workshops[0]).toMatchObject({
-      title: 'Título oficial 1',
+      topic: 'Título oficial 1',
       deadline: workshopDeadline,
       maxAttempts: 2,
     });
     expect(defaults[0]).toMatchObject({ deadline: null, maxAttempts: 3 });
+  });
+
+  it('el título es siempre "Taller N" y el tema sale del título de la API, sin repetirse', async () => {
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops.map((workshop) => workshop.title)).toEqual([
+      'Taller 1',
+      'Taller 2',
+      'Taller 3',
+      'Taller 4',
+    ]);
+    expect(workshops[2].topic).toBe('Título oficial 3');
+  });
+
+  it('si la API trae el título vacío, queda el tema del documento de la profesora', async () => {
+    workshopTitle = () => '  ';
+
+    const { workshops } = await criticalIncidentService.fetchWorkshops();
+
+    expect(workshops[2].topic).toBe('Confrontación teórica y con pares y/o docentes');
   });
 });
 
