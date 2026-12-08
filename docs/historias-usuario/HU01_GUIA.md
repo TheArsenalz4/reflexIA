@@ -54,7 +54,7 @@ src/
             ├── WhitelistStats.tsx           # 5 tarjetas de resumen con indicadores de carga
             ├── FilterBar.tsx                # Búsqueda textual y selectores de estado y perfil
             ├── WhitelistTable.tsx           # Tabla responsiva (tarjetas en móvil) con acciones
-            ├── ActionNotice.tsx             # Alerta visual flotante de confirmación de acción
+            ├── ActionNotice.tsx             # Toast fijo con el resultado de cada acción
             ├── AddEmailModal.tsx            # Formulario modal de alta individual
             ├── UploadModal.tsx              # Modal de carga masiva con bloqueo preventivo ante errores
             ├── RevokeAccessModal.tsx        # Confirmación de revocación
@@ -96,6 +96,8 @@ Columnas: **Correo**, **Perfil**, **Estado**, **Autorizado el** y **Acciones**.
 - **Restablecimiento:** Acción en un clic que vuelve el estado a activo. Si la cuenta aún no tenía contraseña, el backend le vuelve a enviar la invitación.
 - **Invitación pendiente:** un correo activo que aún no crea su contraseña (`cuenta_activada: false`) muestra "Invitación pendiente" bajo su estado y el botón **Reenviar invitación** (`POST /usuarios/<id>/invitar/`), sin confirmación. Si la cuenta ya la creó (`409`) se quita la marca; si el correo no sale (`503`) se muestra el mensaje del servidor. La tarjeta **Invitaciones pendientes** del resumen las cuenta.
 - Mientras una acción está en curso, solo su botón muestra la carga y los demás de la fila se desactivan.
+- **Espera después de enviar una invitación:** cada invitación gasta un correo del cupo diario de Brevo (300 en el plan gratuito) y el backend no guarda cuándo se envió la última. Por eso, cuando una invitación sale (reenvío, o automática al autorizar o restablecer), el botón de esa fila dice **Invitación enviada** y queda desactivado 1 minuto (`INVITATION_COOLDOWN_MS`); un doble clic envía un solo correo. Si el correo no salió (`503`), no hay espera. La espera vive en la página: al recargar se pierde.
+- **Avisos (toast):** el resultado de cada acción aparece fijo abajo de la pantalla (a la derecha en escritorio, a todo el ancho en celular), así se ve aunque la tabla esté desplazada. Los de éxito se ocultan solos a los 6 segundos (el tiempo se pausa con el cursor o el foco encima); los errores quedan hasta cerrarlos con la X.
 - **Eliminación definitiva (CAM-24):** botón **Eliminar** en cada fila. Abre `DeleteAccessModal`, que:
   1. Advierte que no se puede deshacer y que el backend borra en cascada su cuenta, sus intentos del marco teórico, sus reflexiones (con la retroalimentación) y sus notas. Las innovaciones que publicó se conservan, sin autor.
   2. Recomienda **Revocar** si solo se quiere impedir el ingreso, porque deja registro.

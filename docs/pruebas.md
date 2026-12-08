@@ -28,7 +28,7 @@ npm run lint    # tsc --noEmit: las pruebas también deben compilar
 npm run build   # la misma compilación que usa Vercel
 ```
 
-Al cierre de este documento: **255 pruebas en 30 archivos**, todas pasan, sin errores de tipos.
+Al cierre de este documento: **264 pruebas en 31 archivos**, todas pasan, sin errores de tipos.
 
 ---
 
@@ -69,8 +69,9 @@ Al cierre de este documento: **255 pruebas en 30 archivos**, todas pasan, sin er
 | Archivo | Qué prueba | Pruebas | Tarea |
 |---|---|---|---|
 | `src/services/whitelistService.test.ts` | Contra `/usuarios/`: traduce los campos del backend (`correo` → `email`…), ordena por fecha real aunque cambie la zona horaria y rechaza registros mal formados. Autorizar: crea el correo normalizado, rechaza otros dominios sin llamar a la API, avisa si ya está activo y reactiva si estaba revocado. Carga masiva: crea, reactiva y omite inválidos, repetidos y activos; lanza el error si una petición falla. Revocar y restablecer (`PATCH`), eliminar (`DELETE`), y un `404` se convierte en `not-found`. Invitación por correo: lee `cuenta_activada` (null si el backend no lo envía) y el resultado de `invitacion` al autorizar, restablecer y cargar masivamente (cuenta las que no salieron); reenviar hace `POST /usuarios/<id>/invitar/`, deja pasar el `409` con su mensaje y un `404` da `not-found`. | 23 | F-3 |
-| `src/views/admin-whitelist/hooks/useWhitelist.test.tsx` | Eliminar definitivamente quita el correo de la lista; el administrador no puede eliminar su propia cuenta. Invitación: avisa si salió; si no salió, el correo queda autorizado y el aviso lo dice (también al restablecer y en la carga masiva, con cuántas fallaron). Reenviar muestra el mensaje del servidor y, si la cuenta ya creó su contraseña, quita la invitación pendiente. Cuenta las invitaciones pendientes solo entre los activos y marca la fila con la acción en curso (`resend`) mientras se reenvía. | 10 | F-3 (CAM-24) |
-| `src/views/admin-whitelist/components/WhitelistTable.test.tsx` | "Invitación pendiente" solo en los correos activos sin contraseña (ni en revocados ni si el servidor no lo informa). El botón "Reenviar invitación" aparece solo en esas filas y la reenvía; mientras se reenvía, los demás botones de la fila se desactivan. | 4 | F-3 |
+| `src/views/admin-whitelist/hooks/useWhitelist.test.tsx` | Eliminar definitivamente quita el correo de la lista; el administrador no puede eliminar su propia cuenta. Invitación: avisa si salió; si no salió, el correo queda autorizado y el aviso lo dice (también al restablecer y en la carga masiva, con cuántas fallaron). Reenviar muestra el mensaje del servidor y, si la cuenta ya creó su contraseña, quita la invitación pendiente. Cuenta las invitaciones pendientes solo entre los activos y marca la fila con la acción en curso (`resend`) mientras se reenvía. Espera tras una invitación: después de reenviar queda en espera un minuto (con reloj simulado) y otro reenvío se ignora; un doble clic envía un solo correo; si el correo no salió (`503`) no hay espera; la invitación automática al autorizar también deja la espera. | 14 | F-3 (CAM-24) |
+| `src/views/admin-whitelist/components/ActionNotice.test.tsx` | Toast fijo en `<body>`: el éxito se anuncia como `status` y se oculta solo a los 6 segundos (reloj simulado); con el cursor encima no se oculta y al salir vuelve a contar; un error se anuncia como `alert` y queda hasta cerrarlo con la X. | 4 | F-3 |
+| `src/views/admin-whitelist/components/WhitelistTable.test.tsx` | "Invitación pendiente" solo en los correos activos sin contraseña (ni en revocados ni si el servidor no lo informa). El botón "Reenviar invitación" aparece solo en esas filas y la reenvía; mientras se reenvía, los demás botones de la fila se desactivan. Con la invitación recién enviada, el botón dice "Invitación enviada" y está desactivado. | 5 | F-3 |
 | `src/views/admin-whitelist/components/DeleteAccessModal.test.tsx` | La confirmación advierte que no se puede deshacer y qué se borra. El botón queda desactivado hasta escribir el correo exacto (acepta mayúsculas y espacios). Cancelar no elimina. | 4 | F-3 (CAM-24) |
 
 ### Marco teórico (HU-04)
