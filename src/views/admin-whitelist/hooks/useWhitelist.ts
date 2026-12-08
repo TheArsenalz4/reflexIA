@@ -11,8 +11,13 @@
  * aviso lo dice, para reenviarla con "Reenviar invitación".
  *
  * Las acciones actualizan la lista local con la respuesta del servicio,
- * sin volver a mostrar la carga, y dejan un aviso (`notice`) que se
- * oculta solo a los pocos segundos.
+ * sin volver a mostrar la carga, y dejan un aviso (`notice`). El aviso se
+ * muestra como un toast fijo (`ActionNotice`), que decide cuándo ocultarlo.
+ *
+ * Cada invitación cuesta un correo del cupo diario de Brevo y el backend no
+ * guarda cuándo se envió la última. Por eso, después de que una invitación
+ * sale (reenvío, o automática al autorizar o restablecer), su botón queda en
+ * espera durante `INVITATION_COOLDOWN_MS`, y un reenvío repetido se ignora.
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -93,6 +98,11 @@ export interface UseWhitelistReturn {
   restoreAccess: (entry: WhitelistEntry) => Promise<void>;
   /** Reenvía la invitación por correo a una cuenta que aún no creó su contraseña. */
   resendInvitation: (entry: WhitelistEntry) => Promise<void>;
+  /**
+   * Si a la entrada se le envió una invitación hace menos de
+   * `INVITATION_COOLDOWN_MS`: su botón de reenviar queda desactivado.
+   */
+  isInvitationRecentlySent: (id: string) => boolean;
   /** Elimina definitivamente el correo y todo lo que el estudiante guardó (CAM-24). */
   deleteEntry: (entry: WhitelistEntry) => Promise<void>;
 
@@ -107,8 +117,11 @@ export interface UseWhitelistReturn {
 /** Filtros vacíos: muestran todos los correos. */
 const EMPTY_FILTERS: WhitelistFilters = { query: '', status: 'all', role: 'all' };
 
-/** Tiempo que el aviso permanece visible. */
-const NOTICE_DURATION_MS = 6000;
+/**
+ * Tiempo de espera para volver a reenviar una invitación (1 minuto): evita
+ * gastar el cupo diario de Brevo con varios clics seguidos.
+ */
+export const INVITATION_COOLDOWN_MS = 60_000;
 
 /** Mensaje para errores que no vienen del servicio (por ejemplo, sin conexión). */
 const GENERIC_ERROR =
@@ -222,6 +235,16 @@ export function useWhitelist(): UseWhitelistReturn {
   // Correos con una acción en curso (revocar, restablecer, reenviar o eliminar), por id.
   const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, WhitelistAction>>(new Map());
   const [notice, setNotice] = useState<WhitelistNotice | null>(null);
+  // Correos a los que se les envió una invitación hace menos de INVITATION_COOLDOWN_MS.
+  const [recentlySent, setRecentlySent] = useState<ReadonlySet<string>>(new Set());
+
+  // Copias inmediatas de lo anterior: el estado de React se actualiza en el
+  // render siguiente, y un doble clic llega antes. Con las copias, el segundo
+  // clic ya ve la acción en curso o la espera.
+  const pendingRef = useRef(new Set<string>());
+  const recentlySentRef = useRef(new Set<string>());
+  // Temporizadores que terminan cada espera, por id (se cancelan al salir).
+  const cooldownTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   // Identifica la consulta más reciente; las anteriores se ignoran.
   const latestRequestRef = useRef(0);
@@ -280,13 +303,39 @@ export function useWhitelist(): UseWhitelistReturn {
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  // Cada aviso nuevo se oculta solo después de NOTICE_DURATION_MS.
-  // La limpieza cancela el temporizador si llega otro aviso antes.
+  // ── Espera después de enviar una invitación ──
+
+  /** Deja la invitación del correo en espera durante INVITATION_COOLDOWN_MS. */
+  const markInvitationSent = useCallback((id: string) => {
+    recentlySentRef.current.add(id);
+    setRecentlySent(new Set(recentlySentRef.current));
+
+    // Si ya había una espera, se reinicia.
+    const timers = cooldownTimersRef.current;
+    clearTimeout(timers.get(id));
+    timers.set(
+      id,
+      setTimeout(() => {
+        timers.delete(id);
+        recentlySentRef.current.delete(id);
+        setRecentlySent(new Set(recentlySentRef.current));
+      }, INVITATION_COOLDOWN_MS),
+    );
+  }, []);
+
+  // Al salir de la pantalla se cancelan las esperas pendientes.
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
+    const timers = cooldownTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  const isInvitationRecentlySent = useCallback(
+    (id: string) => recentlySent.has(id),
+    [recentlySent],
+  );
 
   // ── Filtros ────────────────────────────────
 
@@ -334,6 +383,8 @@ export function useWhitelist(): UseWhitelistReturn {
   /** Marca un correo con la acción en curso, o lo desmarca con null. Se crea un
       Map nuevo porque React solo detecta el cambio si el estado es otro objeto. */
   const setPending = useCallback((id: string, action: WhitelistAction | null) => {
+    if (action) pendingRef.current.add(id);
+    else pendingRef.current.delete(id);
     setPendingActions((current) => {
       const next = new Map(current);
       if (action) next.set(id, action);
@@ -348,6 +399,7 @@ export function useWhitelist(): UseWhitelistReturn {
       try {
         const { entry, reactivated, invitation } = await whitelistService.addEntry(payload);
         setEntries((current) => upsert(current, entry));
+        if (invitation?.sent) markInvitationSent(entry.id);
         const { tone, message } = describeWithInvitation(
           reactivated
             ? `Se restableció el acceso de ${entry.email}.`
@@ -360,7 +412,7 @@ export function useWhitelist(): UseWhitelistReturn {
         return { ok: false, message: toMessage(err) };
       }
     },
-    [showNotice],
+    [markInvitationSent, showNotice],
   );
 
   /**
@@ -395,6 +447,7 @@ export function useWhitelist(): UseWhitelistReturn {
         } else {
           const { entry: updated, invitation } = await whitelistService.restoreAccess(entry.id);
           setEntries((current) => upsert(current, updated));
+          if (invitation?.sent) markInvitationSent(entry.id);
           const { tone, message } = describeWithInvitation(
             `Se restableció el acceso de ${entry.email}.`,
             invitation,
@@ -407,7 +460,7 @@ export function useWhitelist(): UseWhitelistReturn {
         setPending(entry.id, null);
       }
     },
-    [setPending, showNotice],
+    [markInvitationSent, setPending, showNotice],
   );
 
   const revokeAccess = useCallback(
@@ -421,15 +474,20 @@ export function useWhitelist(): UseWhitelistReturn {
   );
 
   /**
-   * Reenvía la invitación por correo. Si el servidor responde que la cuenta
-   * ya creó su contraseña, se actualiza la lista para quitar la invitación
-   * pendiente.
+   * Reenvía la invitación por correo. Si salió, queda en espera un minuto.
+   * Se ignora si esa fila ya tiene una acción en curso o está en espera (por
+   * ejemplo, un doble clic). Si el servidor responde que la cuenta ya creó su
+   * contraseña, se actualiza la lista para quitar la invitación pendiente.
+   * Si el correo no salió (503), no hay espera: se puede reintentar.
    */
   const resendInvitation = useCallback(
     async (entry: WhitelistEntry) => {
+      if (pendingRef.current.has(entry.id) || recentlySentRef.current.has(entry.id)) return;
+
       setPending(entry.id, 'resend');
       try {
         showNotice('success', await whitelistService.resendInvitation(entry.id));
+        markInvitationSent(entry.id);
       } catch (err) {
         if (err instanceof ApiError && err.code === 'cuenta_activada') {
           setEntries((current) => upsert(current, { ...entry, accountActivated: true }));
@@ -439,7 +497,7 @@ export function useWhitelist(): UseWhitelistReturn {
         setPending(entry.id, null);
       }
     },
-    [setPending, showNotice],
+    [markInvitationSent, setPending, showNotice],
   );
 
   /** Elimina definitivamente un correo y lo quita de la lista. */
@@ -488,6 +546,7 @@ export function useWhitelist(): UseWhitelistReturn {
     revokeAccess,
     restoreAccess,
     resendInvitation,
+    isInvitationRecentlySent,
     deleteEntry,
     notice,
     dismissNotice,

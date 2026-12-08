@@ -38,8 +38,15 @@ const REVOCADA = entry('3', 'caro@ucen.cl', {
 
 const onResendInvitation = jest.fn<(entry: WhitelistEntry) => void>();
 
-/** Dibuja la tabla con los correos y la acción en curso indicados. */
-function renderTable(entries: WhitelistEntry[], pending: Record<string, WhitelistAction> = {}) {
+/**
+ * Dibuja la tabla con los correos, la acción en curso y los ids con una
+ * invitación recién enviada (en espera).
+ */
+function renderTable(
+  entries: WhitelistEntry[],
+  pending: Record<string, WhitelistAction> = {},
+  recentlySent: string[] = [],
+) {
   render(
     <WhitelistTable
       entries={entries}
@@ -50,6 +57,7 @@ function renderTable(entries: WhitelistEntry[], pending: Record<string, Whitelis
       onRestore={() => undefined}
       onDelete={() => undefined}
       onResendInvitation={onResendInvitation}
+      isInvitationRecentlySent={(id) => recentlySent.includes(id)}
     />,
   );
   return within(screen.getByRole('table'));
@@ -90,6 +98,17 @@ describe('WhitelistTable: invitación pendiente', () => {
     expect(row.getByRole('button', { name: 'Reenviar invitación a beto@ucen.cl' })).toBeDisabled();
     expect(row.getByRole('button', { name: 'Revocar acceso de beto@ucen.cl' })).toBeDisabled();
     expect(row.getByRole('button', { name: 'Eliminar definitivamente a beto@ucen.cl' })).toBeDisabled();
+  });
+
+  it('con la invitación recién enviada, el botón dice "Invitación enviada" y está desactivado', async () => {
+    const table = renderTable([PENDIENTE], {}, ['2']);
+    const row = rowOf(table, 'beto@ucen.cl');
+
+    const sent = row.getByRole('button', { name: 'Invitación enviada a beto@ucen.cl' });
+    expect(sent).toBeDisabled();
+    expect(row.queryByRole('button', { name: 'Reenviar invitación a beto@ucen.cl' })).not.toBeInTheDocument();
+    await userEvent.setup().click(sent);
+    expect(onResendInvitation).not.toHaveBeenCalled();
   });
 
   it('sin el dato del servidor (null) no muestra la invitación pendiente', () => {

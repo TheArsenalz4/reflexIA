@@ -98,8 +98,6 @@ export default function WhiteListView() {
         </p>
       </div>
 
-      <ActionNotice notice={whitelist.notice} onDismiss={whitelist.dismissNotice} />
-
       {whitelist.error ? (
         /* ---- Estado de error ---- */
         <div role="alert" className="space-y-4 rounded-xl border border-border bg-surface p-6">
@@ -142,10 +140,14 @@ export default function WhiteListView() {
               onRestore={whitelist.restoreAccess}
               onDelete={setEntryToDelete}
               onResendInvitation={whitelist.resendInvitation}
+              isInvitationRecentlySent={whitelist.isInvitationRecentlySent}
             />
           </section>
         </>
       )}
+
+      {/* ---- Toast con el resultado de cada acción (fijo abajo de la pantalla) ---- */}
+      <ActionNotice notice={whitelist.notice} onDismiss={whitelist.dismissNotice} />
 
       {/* ---- Modales ---- */}
       <UploadModal
