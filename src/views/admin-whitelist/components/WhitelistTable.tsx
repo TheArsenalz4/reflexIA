@@ -1,4 +1,14 @@
-import { Clock, GraduationCap, MailPlus, Presentation, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react'
+import {
+  Check,
+  Clock,
+  GraduationCap,
+  MailPlus,
+  Presentation,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  UserX,
+} from 'lucide-react'
 
 import Button from '../../../components/Button'
 import Table, { type Column } from '../../../components/Table'
@@ -18,7 +28,10 @@ import type { WhitelistAction } from '../hooks/useWhitelist'
    definitivamente el acceso (CAM-24).
    Los correos activos que aún no crean su contraseña
    muestran "Invitación pendiente" y el botón para
-   reenviar la invitación por correo.
+   reenviar la invitación por correo. Después de
+   enviarla, el botón dice "Invitación enviada" y queda
+   desactivado un minuto, para no gastar el cupo de
+   correos con varios clics.
    Usa la tabla global (tarjetas en móvil).
    ------------------------------------------------ */
 
@@ -38,6 +51,8 @@ interface WhitelistTableProps {
   onDelete: (entry: WhitelistEntry) => void
   /** Reenvía la invitación por correo (no necesita confirmación). */
   onResendInvitation: (entry: WhitelistEntry) => void
+  /** Si la invitación del correo se envió hace menos de un minuto (botón en espera). */
+  isInvitationRecentlySent: (id: string) => boolean
 }
 
 /** Formato de fecha en español de Chile (e.g. "5 oct 2026"). */
@@ -119,6 +134,7 @@ export default function WhitelistTable({
   onRestore,
   onDelete,
   onResendInvitation,
+  isInvitationRecentlySent,
 }: WhitelistTableProps) {
   const columns: Column<WhitelistEntry>[] = [
     {
@@ -160,19 +176,31 @@ export default function WhitelistTable({
         const isBusy = action !== null
         return (
           <div className="flex flex-wrap justify-end gap-2 md:justify-start">
-            {hasPendingInvitation(row) && (
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<MailPlus size={16} />}
-                isLoading={action === 'resend'}
-                disabled={isBusy}
-                onClick={() => onResendInvitation(row)}
-                aria-label={`Reenviar invitación a ${row.email}`}
-              >
-                Reenviar invitación
-              </Button>
-            )}
+            {hasPendingInvitation(row) &&
+              (isInvitationRecentlySent(row.id) ? (
+                // Recién enviada: el botón queda en espera un minuto.
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<Check size={16} />}
+                  disabled
+                  aria-label={`Invitación enviada a ${row.email}`}
+                >
+                  Invitación enviada
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<MailPlus size={16} />}
+                  isLoading={action === 'resend'}
+                  disabled={isBusy}
+                  onClick={() => onResendInvitation(row)}
+                  aria-label={`Reenviar invitación a ${row.email}`}
+                >
+                  Reenviar invitación
+                </Button>
+              ))}
             {row.status === 'active' ? (
               <Button
                 variant="outline"

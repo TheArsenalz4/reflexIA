@@ -7,7 +7,7 @@
  * se entrega con `AuthContext.Provider`.
  */
 
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ContextType, ReactNode } from 'react';
 
@@ -20,7 +20,7 @@ import type {
   WhitelistInvitation,
 } from '../../../models/whitelist';
 import { ApiError } from '../../../services/apiClient';
-import { useWhitelist } from './useWhitelist';
+import { INVITATION_COOLDOWN_MS, useWhitelist } from './useWhitelist';
 
 /** Resultado de autorizar o restablecer, como lo entrega el servicio. */
 type Change = { entry: WhitelistEntry; invitation: WhitelistInvitation | null };
@@ -88,6 +88,11 @@ async function renderWhitelist() {
 beforeEach(() => {
   mockFetchEntries.mockReset().mockResolvedValue([ADMIN, STUDENT]);
   mockDeleteEntry.mockReset().mockResolvedValue(undefined);
+  // Las demás se programan en cada prueba; se reinician para no acumular llamadas.
+  mockAddEntry.mockReset();
+  mockImportEntries.mockReset();
+  mockRestoreAccess.mockReset();
+  mockResendInvitation.mockReset();
 });
 
 describe('useWhitelist: eliminar definitivamente', () => {
@@ -214,5 +219,68 @@ describe('useWhitelist: invitación por correo', () => {
 
     expect(result.current.entries.find((e) => e.id === '3')?.accountActivated).toBe(true);
     expect(result.current.notice).toMatchObject({ tone: 'error', message: mensaje });
+  });
+});
+
+describe('useWhitelist: espera después de enviar una invitación', () => {
+  const NUEVA = { ...entry('3', 'nueva@ucen.cl'), accountActivated: false };
+
+  beforeEach(() => {
+    mockFetchEntries.mockResolvedValue([ADMIN, NUEVA]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('después de reenviar queda en espera un minuto y otro reenvío se ignora', async () => {
+    mockResendInvitation.mockResolvedValue('Invitación enviada a nueva@ucen.cl.');
+    const result = await renderWhitelist();
+    // Reloj simulado desde aquí: el minuto de espera se adelanta sin esperar.
+    jest.useFakeTimers();
+
+    await act(() => result.current.resendInvitation(NUEVA));
+    expect(result.current.isInvitationRecentlySent('3')).toBe(true);
+
+    await act(() => result.current.resendInvitation(NUEVA));
+    expect(mockResendInvitation).toHaveBeenCalledTimes(1);
+
+    act(() => jest.advanceTimersByTime(INVITATION_COOLDOWN_MS));
+    expect(result.current.isInvitationRecentlySent('3')).toBe(false);
+  });
+
+  it('un doble clic mientras se reenvía envía un solo correo', async () => {
+    mockResendInvitation.mockResolvedValue('Invitación enviada a nueva@ucen.cl.');
+    const result = await renderWhitelist();
+
+    await act(async () => {
+      // Los dos clics llegan antes de que React vuelva a dibujar.
+      await Promise.all([result.current.resendInvitation(NUEVA), result.current.resendInvitation(NUEVA)]);
+    });
+
+    expect(mockResendInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el correo no salió (503), no queda en espera y se puede reintentar', async () => {
+    mockResendInvitation.mockRejectedValue(
+      new ApiError(503, 'correo_no_enviado', 'No se pudo enviar la invitación.'),
+    );
+    const result = await renderWhitelist();
+
+    await act(() => result.current.resendInvitation(NUEVA));
+
+    expect(result.current.isInvitationRecentlySent('3')).toBe(false);
+    expect(result.current.notice).toMatchObject({ tone: 'error', message: 'No se pudo enviar la invitación.' });
+  });
+
+  it('si la invitación salió sola al autorizar, también queda en espera', async () => {
+    mockAddEntry.mockResolvedValue({ entry: NUEVA, invitation: { sent: true }, reactivated: false });
+    const result = await renderWhitelist();
+
+    await act(async () => {
+      await result.current.addEntry({ email: NUEVA.email, role: 'student' });
+    });
+
+    expect(result.current.isInvitationRecentlySent('3')).toBe(true);
   });
 });

@@ -140,6 +140,7 @@ export default function WhiteListView() {
               onRestore={whitelist.restoreAccess}
               onDelete={setEntryToDelete}
               onResendInvitation={whitelist.resendInvitation}
+              isInvitationRecentlySent={whitelist.isInvitationRecentlySent}
             />
           </section>
         </>
