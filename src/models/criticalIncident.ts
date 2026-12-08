@@ -249,14 +249,25 @@ export interface AIFeedbackHint {
   criterion?: string;
 }
 
-/** Resultado de un criterio pedagógico evaluado en la rúbrica orientativa de la IA. */
+/**
+ * Nivel que la IA propone para un criterio de la rúbrica de la profesora.
+ * Solo lo ve el profesor guía; el estudiante no recibe la rúbrica.
+ */
 export interface RubricCriterionResult {
-  step: IncidentStep;
+  /** Número del criterio en el instrumento de evaluación. */
+  number: number;
+  /** Clave del criterio (la misma que trae `criterion` en las pistas). */
   key: string;
+  /** Nombre del criterio. */
   label: string;
-  isMet: boolean;
-  points: number;
+  /** Nivel de 1 a 4. */
+  level: number;
+  /** Nombre del nivel: Inicial, Básico, Competente o Destacado. */
+  levelName: string;
+  /** Puntos máximos del criterio. */
   maxPoints: number;
+  /** Por qué la IA propone ese nivel. */
+  justification: string;
 }
 
 /**
@@ -282,14 +293,24 @@ export interface AIFeedback {
   /** Comentario general sobre el análisis del incidente. */
   generalComment: string;
   /**
-   * Nota sugerida por la IA (escala chilena de 1.0 a 7.0).
-   * Solo diagnóstica/orientativa: nunca se aplica de forma automática al estudiante.
+   * Nota sugerida (escala chilena de 1.0 a 7.0). La calcula el servidor a
+   * partir de los niveles que propone la IA, con la escala de la profesora.
+   * Solo orientativa: nunca se aplica de forma automática al estudiante.
    */
   suggestedGrade: number;
   /** Justificación pedagógica del puntaje sugerido por la IA. */
   gradeJustification: string;
-  /** Desglose de cumplimiento de criterios por paso. */
+  /**
+   * Nivel propuesto para cada criterio de la rúbrica. Ausente en las
+   * retroalimentaciones antiguas, que usaban otro formato.
+   */
   rubricBreakdown?: RubricCriterionResult[];
+  /** Puntaje que suman los niveles propuestos (ausente en el formato antiguo). */
+  score?: number;
+  /** Puntaje máximo de la rúbrica del taller. */
+  maxScore?: number;
+  /** Modelo de IA que evaluó. */
+  model?: string;
   /** Marca temporal ISO 8601 de generación. */
   createdAt: string;
 }

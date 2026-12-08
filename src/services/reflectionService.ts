@@ -50,8 +50,6 @@ import { apiRequest } from './apiClient';
 // Formatos de la API
 // ─────────────────────────────────────────────
 
-type ApiStep = 'contexto' | 'descripcion' | 'actores' | 'relevancia';
-
 interface ApiReflection {
   id: number;
   estudiante: number;
@@ -80,24 +78,39 @@ interface ApiHint {
   mensaje: string;
 }
 
+/**
+ * Criterio de la rúbrica en `detalle_ia.rubrica`. Las retroalimentaciones
+ * antiguas, de prueba, traen otro formato (`cumplido`, `puntos`, `paso`) y
+ * no tienen `nivel`.
+ */
+interface ApiRubricCriterion {
+  numero?: number;
+  clave: string;
+  etiqueta: string;
+  nivel?: number;
+  nivel_nombre?: string;
+  puntos_maximos: number;
+  justificacion?: string;
+}
+
 interface ApiFeedback {
   id: number;
   reflexion: number;
   propuesta_ia: string;
   comentario_docente: string;
   estado: 'pending' | 'edited' | 'validated';
+  /**
+   * Lo que propuso la IA. El profesor recibe además la rúbrica, el puntaje y
+   * la nota sugerida (el estudiante no).
+   */
   detalle_ia: {
     pistas?: ApiHint[];
     nota_sugerida?: number;
     justificacion_nota?: string;
-    rubrica?: {
-      paso: ApiStep;
-      clave: string;
-      etiqueta: string;
-      cumplido: boolean;
-      puntos: number;
-      puntos_maximos: number;
-    }[];
+    rubrica?: ApiRubricCriterion[];
+    puntaje?: number;
+    puntaje_maximo?: number;
+    modelo?: string;
   };
   revision_docente: { pistas?: ApiHint[]; notas_calificacion?: string };
   /** null en una retroalimentación que no nació de un impulso. */
@@ -145,14 +158,6 @@ interface Entry {
 // Conversión
 // ─────────────────────────────────────────────
 
-/** Paso de cada criterio de la rúbrica antigua (solo campos del relato). */
-const STEP_FROM_API: Record<ApiStep, IncidentStep> = {
-  contexto: 'context',
-  descripcion: 'description',
-  actores: 'actors',
-  relevancia: 'relevance',
-};
-
 /**
  * Pistas de la API en el formato de la pantalla. Una pista sobre una pregunta
  * desconocida se descarta: el servidor solo acepta preguntas del taller.
@@ -193,6 +198,33 @@ function toSections(workshopId: string, content: ReflectionContent, answers: Rec
   return sections;
 }
 
+/**
+ * Rúbrica por niveles, puntaje y modelo. Si algún criterio no trae `nivel`
+ * (formato antiguo), no hay desglose: solo se muestran la nota y su
+ * justificación.
+ */
+function toRubric(detail: ApiFeedback['detalle_ia']): Partial<AIFeedback> {
+  const rubric = detail.rubrica ?? [];
+  const hasLevels =
+    rubric.length > 0 && rubric.every((criterion) => typeof criterion.nivel === 'number');
+  if (!hasLevels) return {};
+
+  return {
+    rubricBreakdown: rubric.map((criterion, index) => ({
+      number: criterion.numero ?? index + 1,
+      key: criterion.clave,
+      label: criterion.etiqueta,
+      level: criterion.nivel!,
+      levelName: criterion.nivel_nombre ?? '',
+      maxPoints: criterion.puntos_maximos,
+      justification: criterion.justificacion ?? '',
+    })),
+    ...(typeof detail.puntaje === 'number' && { score: detail.puntaje }),
+    ...(typeof detail.puntaje_maximo === 'number' && { maxScore: detail.puntaje_maximo }),
+    ...(detail.modelo && { model: detail.modelo }),
+  };
+}
+
 /** El último impulso de la reflexión, o null si nunca pidió uno. */
 function toAIFeedback(workshopId: string, impulse: ApiFeedback | undefined): AIFeedback | null {
   const detail = impulse?.detalle_ia;
@@ -205,14 +237,7 @@ function toAIFeedback(workshopId: string, impulse: ApiFeedback | undefined): AIF
     generalComment: impulse.propuesta_ia,
     suggestedGrade: detail.nota_sugerida,
     gradeJustification: detail.justificacion_nota ?? '',
-    rubricBreakdown: (detail.rubrica ?? []).map((criterion) => ({
-      step: STEP_FROM_API[criterion.paso],
-      key: criterion.clave,
-      label: criterion.etiqueta,
-      isMet: criterion.cumplido,
-      points: criterion.puntos,
-      maxPoints: criterion.puntos_maximos,
-    })),
+    ...toRubric(detail),
     createdAt: impulse.fecha ?? '',
   };
 }

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 
 import Button from '../../../components/Button'
+import type { RubricCriterionResult } from '../../../models/criticalIncident'
 import type { ReviewStatus } from '../../../models/reflection'
 import { getPerformanceStatus } from '../../../utils/performanceStatus'
 import PerformanceBadge from '../../teacher-dashboard/components/PerformanceBadge'
@@ -42,6 +43,8 @@ interface FeedbackEditorProps {
   workshopId: string
   /** Nota sugerida por la IA (para ofrecerla como punto de partida). */
   suggestedGrade?: number
+  /** Rúbrica propuesta por la IA: da nombre al criterio de cada orientación. */
+  rubric?: RubricCriterionResult[]
   /** Se llama al pulsar "Validar retroalimentación" (abre la confirmación). */
   onRequestValidate: () => void
 }
@@ -61,8 +64,11 @@ export default function FeedbackEditor({
   status,
   workshopId,
   suggestedGrade,
+  rubric = [],
   onRequestValidate,
 }: FeedbackEditorProps) {
+  // Nombre de cada criterio, para rotular las orientaciones que apuntan a él.
+  const criterionLabels = new Map(rubric.map((criterion) => [criterion.key, criterion.label]))
   const {
     draftHints,
     draftComment,
@@ -206,12 +212,16 @@ export default function FeedbackEditor({
           draftHints.map((hint) => {
             const fieldId = `hint-${hint.id}`
             const isEmpty = emptyHintIds.includes(hint.id)
+            const criterionLabel = hint.criterion ? criterionLabels.get(hint.criterion) : undefined
 
             return (
               <div key={hint.id}>
                 <label htmlFor={fieldId} className={labelClassName}>
                   {getStepTitle(workshopId, hint.step)}
                 </label>
+                {criterionLabel && (
+                  <p className="mb-1 text-sm text-texto/60">Criterio: {criterionLabel}</p>
+                )}
                 <textarea
                   id={fieldId}
                   value={hint.message}
