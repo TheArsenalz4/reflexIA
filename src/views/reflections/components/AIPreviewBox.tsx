@@ -9,8 +9,9 @@ import {
   XCircle,
 } from 'lucide-react'
 
-import { INCIDENT_STEPS, type AIFeedback } from '../../../models/criticalIncident'
-import { getStepTitle } from '../../critical-incidents/data/workshopForms'
+import type { AIFeedback } from '../../../models/criticalIncident'
+import { getWorkshopQuestions } from '../../critical-incidents/data/workshopForms'
+import { groupHintsByQuestion } from '../../../utils/hintGroups'
 import { formatDateTime } from '../../../utils/formatDateTime'
 import { getPerformanceStatus } from '../../../utils/performanceStatus'
 
@@ -41,11 +42,8 @@ interface AIPreviewBoxProps {
 export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
   const [showRubricDetails, setShowRubricDetails] = useState(false)
 
-  // Orientaciones agrupadas por paso, en el orden del asistente.
-  const groups = INCIDENT_STEPS.map((step) => ({
-    step,
-    hints: feedback.hints.filter((hint) => hint.step === step.id),
-  })).filter((group) => group.hints.length > 0)
+  // Orientaciones agrupadas por pregunta, en el orden del formulario del taller.
+  const groups = groupHintsByQuestion(feedback.hints, getWorkshopQuestions(feedback.workshopId))
 
   const performanceStatus = getPerformanceStatus(feedback.suggestedGrade)
 
@@ -173,14 +171,14 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
 
         {groups.length === 0 ? (
           <p className="mt-2 text-sm text-texto/70">
-            La IA no detectó omisiones principales en los pasos del relato.
+            La IA no detectó omisiones principales en las respuestas del taller.
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            {groups.map(({ step, hints }) => (
-              <div key={step.id} className="rounded-lg bg-surface/60 p-3 border border-border/50">
+            {groups.map(({ key, title, hints }) => (
+              <div key={key} className="rounded-lg bg-surface/60 p-3 border border-border/50">
                 <h5 className="font-heading text-xs font-bold text-texto uppercase tracking-wider">
-                  {getStepTitle(feedback.workshopId, step.id)}
+                  {title}
                 </h5>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-sm leading-relaxed text-texto">
                   {hints.map((hint) => (

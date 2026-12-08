@@ -236,6 +236,12 @@ export const EMPTY_DRAFT_FIELDS = {
 // ─────────────────────────────────────────────
 
 /**
+ * Pregunta del taller a la que apunta una pista: un campo del relato
+ * (`description`, etc.) o una pregunta propia del taller (`guiding-N`).
+ */
+export type HintStep = IncidentStep | `guiding-${number}`;
+
+/**
  * Pista individual de retroalimentación para un paso específico.
  *
  * La IA nunca redacta ni corrige el texto del alumno (AI_GUIDELINES §8).
@@ -245,10 +251,12 @@ export const EMPTY_DRAFT_FIELDS = {
 export interface AIFeedbackHint {
   /** Identificador único de la pista. */
   id: string;
-  /** Paso del formulario al que se refiere esta pista. */
-  step: IncidentStep;
+  /** Pregunta del formulario a la que se refiere esta pista. */
+  step: HintStep;
   /** Texto de la orientación (en español, tono amigable). */
   message: string;
+  /** Clave del criterio de la rúbrica al que apunta (no viene en las pistas antiguas). */
+  criterion?: string;
 }
 
 /** Resultado de un criterio pedagógico evaluado en la rúbrica orientativa de la IA. */

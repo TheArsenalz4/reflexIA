@@ -27,6 +27,7 @@ import type {
 } from '../../../models/criticalIncident';
 import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../../../models/criticalIncident';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
+import { groupHintsByQuestion, type HintGroup } from '../../../utils/hintGroups';
 import type { StepValues } from './useIncidentWizard';
 
 // ─────────────────────────────────────────────
@@ -55,8 +56,11 @@ export interface UseImpulseParams {
   saveDraft: () => Promise<void>;
   /** Se llama cuando se registra un intento, por ejemplo para refrescar el taller. */
   onAttemptRegistered?: () => void;
-  /** Títulos que ve el estudiante, si el taller renombra los pasos. */
-  stepTitles?: Record<string, string>;
+  /**
+   * Preguntas del asistente en orden, con el título que ve el estudiante.
+   * Ubican cada pista en su pregunta, sea del relato o `guiding-N`.
+   */
+  steps?: { id: string; title: string }[];
 }
 
 /** Todo lo que el hook le entrega al panel. */
@@ -83,6 +87,8 @@ export interface UseImpulseReturn {
   viewedFeedback: AIFeedback | null;
   /** Número del intento cuyo impulso se muestra (null si no hay ninguno). */
   viewedAttemptNumber: number | null;
+  /** Pistas del impulso que se muestra, agrupadas por pregunta en el orden del asistente. */
+  hintGroups: HintGroup[];
   /** Muestra el impulso de otro intento. */
   viewAttempt: (attemptNumber: number) => void;
 
@@ -131,7 +137,7 @@ export function useImpulse({
   hasCompleteNarrative = true,
   saveDraft,
   onAttemptRegistered,
-  stepTitles,
+  steps,
 }: UseImpulseParams): UseImpulseReturn {
   const [attempts, setAttempts] = useState<WorkshopAttempt[]>([]);
   const [isLoadingAttempts, setIsLoadingAttempts] = useState(true);
@@ -199,9 +205,13 @@ export function useImpulse({
   // Pasos que aún no alcanzan el mínimo de caracteres.
   const narrativeSteps = getNarrativeSteps(workshopId).map((step) => ({
     ...step,
-    title: stepTitles?.[step.id] ?? step.title,
+    title: steps?.find((configured) => configured.id === step.id)?.title ?? step.title,
   }));
   const shortSteps = narrativeSteps.filter((step) => values[step.id].trim().length < minCharacters);
+
+  // Cada pista va en su pregunta; sin preguntas del asistente, en los pasos del relato.
+  const questions = (steps ?? narrativeSteps).map((step) => ({ key: step.id, title: step.title }));
+  const hintGroups = viewedFeedback ? groupHintsByQuestion(viewedFeedback.hints, questions) : [];
 
   // Se puede pedir un impulso solo si se cumplen TODAS estas condiciones.
   const canRequest =
@@ -290,6 +300,7 @@ export function useImpulse({
     retryLoad: loadAttempts,
     viewedFeedback,
     viewedAttemptNumber,
+    hintGroups,
     viewAttempt,
     narrativeSteps,
     shortSteps,

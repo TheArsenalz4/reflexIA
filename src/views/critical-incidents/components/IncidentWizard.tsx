@@ -101,7 +101,7 @@ export default function IncidentWizard({ workshopId, onDraftChange, isLocked = f
     hasCompleteNarrative: wizard.allStepsCompleted,
     saveDraft: wizard.saveDraft,
     onAttemptRegistered: onDraftChange,
-    stepTitles: Object.fromEntries(wizard.steps.map((step) => [step.id, step.title])),
+    steps: wizard.steps,
   })
   const orderedSections = [...(configuration?.sections ?? [])]
     .filter((section) => section.enabled)

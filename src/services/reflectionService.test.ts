@@ -141,6 +141,56 @@ describe('trabajos para revisar', () => {
   });
 });
 
+describe('pistas sobre cualquier pregunta del taller', () => {
+  const GUIDING_HINT = { id: 'g1', paso: 'guiding-7', criterio: 'causas', mensaje: '¿Por qué ocurrió?' };
+
+  it('ubica la pista en su pregunta guiding-N y conserva el criterio', async () => {
+    data['/retroalimentaciones/'] = [
+      { ...IMPULSE, detalle_ia: { ...IMPULSE.detalle_ia, pistas: [GUIDING_HINT] } },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.aiFeedback?.hints).toEqual([
+      { id: 'g1', step: 'guiding-7', message: '¿Por qué ocurrió?', criterion: 'causas' },
+    ]);
+  });
+
+  it('al guardar envía la pregunta guiding-N y el criterio, aunque se edite el texto', async () => {
+    data['/retroalimentaciones/'] = [{ ...IMPULSE }];
+
+    await reflectionService.saveEdit({
+      reflectionId: '5',
+      hints: [
+        { id: 'g1', step: 'guiding-7', criterion: 'causas', message: ' Texto editado ' },
+        { id: 'p1', step: 'actors', message: 'Sin criterio' },
+      ],
+      generalComment: 'Buen análisis.',
+      assignedGrade: null,
+    });
+
+    expect(writes[0].body.revision_docente).toMatchObject({
+      pistas: [
+        { id: 'g1', paso: 'guiding-7', criterio: 'causas', mensaje: 'Texto editado' },
+        { id: 'p1', paso: 'actores', mensaje: 'Sin criterio' },
+      ],
+    });
+    // Una pista antigua, sin criterio, se guarda sin él.
+    const [, old] = (writes[0].body.revision_docente as { pistas: Row[] }).pistas;
+    expect(old).not.toHaveProperty('criterio');
+  });
+
+  it('la revisión guardada del docente se lee con sus preguntas guiding-N', async () => {
+    data['/retroalimentaciones/'] = [
+      { ...IMPULSE, estado: 'edited', revision_docente: { pistas: [GUIDING_HINT] } },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.review.hints[0]).toMatchObject({ step: 'guiding-7', criterion: 'causas' });
+  });
+});
+
 describe('guardar y validar la revisión', () => {
   const EDIT = {
     reflectionId: '5',

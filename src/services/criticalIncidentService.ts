@@ -34,6 +34,7 @@ import type {
   IncidentDraft,
   IncidentStep,
   AIFeedback,
+  AIFeedbackHint,
   WorkshopTheory,
   SaveDraftPayload,
   SubmitWorkshopPayload,
@@ -47,6 +48,7 @@ import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory
 import { generateImpulse } from '../utils/impulseGenerator';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { formatGrade } from '../utils/formatGrade';
+import { apiStepFrom, stepFromApi } from '../utils/apiSteps';
 import { apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
 
@@ -77,9 +79,21 @@ interface ApiTexts {
   relevancia: string;
 }
 
+/**
+ * Pista como la entrega la API. `paso` es un campo del relato (`descripcion`)
+ * o una pregunta propia del taller (`guiding-N`); `criterio`, la clave del
+ * criterio de la rúbrica (no viene en las pistas antiguas).
+ */
+interface ApiHint {
+  id: string;
+  paso: string;
+  criterio?: string;
+  mensaje: string;
+}
+
 interface ApiGeneratedGuidance {
   comentario_general: string;
-  pistas: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+  pistas: ApiHint[];
 }
 
 /** Reflexión tal como la entrega `/reflexiones/`. */
@@ -106,10 +120,10 @@ interface ApiFeedback {
   id: number;
   reflexion: number;
   propuesta_ia: string;
-  detalle_ia: { pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[] };
+  detalle_ia: { pistas?: ApiHint[] };
   /** El servidor solo lo entrega cuando la revisión está validada. */
   revision_docente?: {
-    pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+    pistas?: ApiHint[];
     notas_calificacion?: string;
   };
   comentario_docente?: string;
@@ -119,14 +133,6 @@ interface ApiFeedback {
   numero_intento: number | null;
   fecha: string;
 }
-
-/** Nombre de cada paso del asistente en el backend. */
-const API_STEPS: Record<IncidentStep, keyof ApiTexts> = {
-  context: 'contexto',
-  description: 'descripcion',
-  actors: 'actores',
-  relevance: 'relevancia',
-};
 
 const EMPTY_TEXTS: ApiTexts = { contexto: '', descripcion: '', actores: '', relevancia: '' };
 
@@ -274,9 +280,21 @@ async function createReflection(
   });
 }
 
-/** Paso del asistente que corresponde a un nombre del backend. */
-function stepFromApi(name: keyof ApiTexts): IncidentStep {
-  return (Object.keys(API_STEPS) as IncidentStep[]).find((step) => API_STEPS[step] === name)!;
+/**
+ * Pistas de la API en el formato del asistente. Una pista sobre una pregunta
+ * desconocida se descarta: el servidor solo acepta preguntas del taller.
+ */
+function toHints(hints: ApiHint[] | undefined): AIFeedbackHint[] {
+  return (hints ?? []).flatMap((hint) => {
+    const step = stepFromApi(hint.paso);
+    if (!step) return [];
+    return [{
+      id: hint.id,
+      step,
+      message: hint.mensaje,
+      ...(hint.criterio && { criterion: hint.criterio }),
+    }];
+  });
 }
 
 /** El impulso en el formato que pide el backend (tarea B-I2). */
@@ -286,13 +304,13 @@ function toImpulseBody(feedback: AIFeedback) {
     detalle_ia: {
       pistas: feedback.hints.map((hint) => ({
         id: hint.id,
-        paso: API_STEPS[hint.step],
+        paso: apiStepFrom(hint.step),
         mensaje: hint.message,
       })),
       nota_sugerida: feedback.suggestedGrade,
       justificacion_nota: feedback.gradeJustification,
       rubrica: (feedback.rubricBreakdown ?? []).map((criterion) => ({
-        paso: API_STEPS[criterion.step],
+        paso: apiStepFrom(criterion.step),
         clave: criterion.key,
         etiqueta: criterion.label,
         cumplido: criterion.isMet,
@@ -324,11 +342,7 @@ function toAttempt(workshopId: string, stored: ApiFeedback): WorkshopAttempt {
       id: String(stored.id),
       workshopId,
       attemptNumber,
-      hints: (stored.detalle_ia.pistas ?? []).map((hint) => ({
-        id: hint.id,
-        step: stepFromApi(hint.paso),
-        message: hint.mensaje,
-      })),
+      hints: toHints(stored.detalle_ia.pistas),
       generalComment: stored.propuesta_ia,
       suggestedGrade: 0,
       gradeJustification: '',
@@ -686,11 +700,7 @@ export const criticalIncidentService = {
       `/reflexiones/${reflection.id}/generar-impulso/`,
       { method: 'POST', body: { confirmo_anonimizacion: true } },
     );
-    generated.hints = guidance.pistas.map((hint) => ({
-      id: hint.id,
-      step: stepFromApi(hint.paso),
-      message: hint.mensaje,
-    }));
+    generated.hints = toHints(guidance.pistas);
     generated.generalComment = guidance.comentario_general;
 
     const response = await apiRequest<{
@@ -756,11 +766,7 @@ export const criticalIncidentService = {
       grade: Number(evaluation.nota),
       outcome: evaluation.resultado,
       comment: review?.comentario_docente ?? '',
-      hints: (review?.revision_docente?.pistas ?? []).map((hint) => ({
-        id: hint.id,
-        step: stepFromApi(hint.paso),
-        message: hint.mensaje,
-      })),
+      hints: toHints(review?.revision_docente?.pistas),
       gradeNotes: review?.revision_docente?.notas_calificacion ?? '',
     };
   },

@@ -12,7 +12,7 @@ import type { UseImpulseReturn } from '../hooks/useImpulse'
    (RF-06), el botón para pedir un impulso, el estado de
    carga mientras la IA responde (hasta 10 s, RNF-05), el
    error si algo falla y las orientaciones del intento
-   elegido, agrupadas por paso.
+   elegido, agrupadas por pregunta.
 
    Sigue el diseño de El Impulso (AI_GUIDELINES §7): fondo
    suave, borde izquierdo en accent-ia, ícono y etiqueta.
@@ -50,16 +50,8 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
     requestError,
     dismissRequestError,
     requestImpulse,
-    narrativeSteps,
+    hintGroups: groups,
   } = impulse
-
-  // Orientaciones del intento elegido, agrupadas por paso en el orden del asistente.
-  const groups = viewedFeedback
-    ? narrativeSteps.map((step) => ({
-        step,
-        hints: viewedFeedback.hints.filter((hint) => hint.step === step.id),
-      })).filter((group) => group.hints.length > 0)
-    : []
 
   return (
     <section
@@ -192,9 +184,9 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
                   La IA no encontró aspectos por profundizar en este intento.
                 </p>
               ) : (
-                groups.map(({ step, hints }) => (
-                  <div key={step.id}>
-                    <h3 className="font-heading text-sm font-semibold text-texto">{step.title}</h3>
+                groups.map(({ key, title, hints }) => (
+                  <div key={key}>
+                    <h3 className="font-heading text-sm font-semibold text-texto">{title}</h3>
                     <ul className="mt-1 list-disc space-y-1 pl-5 text-base leading-relaxed text-texto">
                       {hints.map((hint) => (
                         <li key={hint.id}>{hint.message}</li>

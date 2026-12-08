@@ -368,6 +368,28 @@ describe('impulsos contra la API', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('ubica las pistas sobre preguntas guiding-N y conserva el criterio', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [
+      feedback(1, {
+        detalle_ia: {
+          pistas: [
+            { id: 'g1', paso: 'guiding-4', criterio: 'emociones', mensaje: '¿Qué sentiste?' },
+            { id: 'p1', paso: 'descripcion', mensaje: '¿Qué pasó después?' },
+            { id: 'x1', paso: 'otra-cosa', mensaje: 'Se descarta' },
+          ],
+        },
+      }),
+    ];
+
+    const [attempt] = await criticalIncidentService.getAttempts('workshop-1');
+
+    expect(attempt.feedback?.hints).toEqual([
+      { id: 'g1', step: 'guiding-4', message: '¿Qué sentiste?', criterion: 'emociones' },
+      { id: 'p1', step: 'description', message: '¿Qué pasó después?' },
+    ]);
+  });
+
   it('arma el historial con los impulsos de la reflexión, en orden', async () => {
     reflections = [reflection({ contexto: 'Aula' })];
     feedbacks = [feedback(2), feedback(1), feedback(1, { id: 99, reflexion: 8 })];

@@ -27,7 +27,12 @@
  * directamente; lo hacen a través de este servicio (vía los hooks de la vista).
  */
 
-import { INCIDENT_STEPS, type AIFeedback, type IncidentStep } from '../models/criticalIncident';
+import {
+  INCIDENT_STEPS,
+  type AIFeedback,
+  type AIFeedbackHint,
+  type IncidentStep,
+} from '../models/criticalIncident';
 import type {
   Reflection,
   ReflectionContent,
@@ -38,6 +43,7 @@ import type {
 } from '../models/reflection';
 import { getWorkshopQuestions } from '../views/critical-incidents/data/workshopForms';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
+import { apiStepFrom, stepFromApi } from '../utils/apiSteps';
 import { apiRequest } from './apiClient';
 
 // ─────────────────────────────────────────────
@@ -62,9 +68,15 @@ interface ApiReflection {
   fecha_actualizacion: string;
 }
 
+/**
+ * Pista como la entrega la API. `paso` es un campo del relato (`descripcion`)
+ * o una pregunta propia del taller (`guiding-N`); `criterio`, la clave del
+ * criterio de la rúbrica (no viene en las pistas antiguas).
+ */
 interface ApiHint {
   id: string;
-  paso: ApiStep;
+  paso: string;
+  criterio?: string;
   mensaje: string;
 }
 
@@ -133,6 +145,7 @@ interface Entry {
 // Conversión
 // ─────────────────────────────────────────────
 
+/** Paso de cada criterio de la rúbrica antigua (solo campos del relato). */
 const STEP_FROM_API: Record<ApiStep, IncidentStep> = {
   contexto: 'context',
   descripcion: 'description',
@@ -140,15 +153,21 @@ const STEP_FROM_API: Record<ApiStep, IncidentStep> = {
   relevancia: 'relevance',
 };
 
-const API_FROM_STEP: Record<IncidentStep, ApiStep> = {
-  context: 'contexto',
-  description: 'descripcion',
-  actors: 'actores',
-  relevance: 'relevancia',
-};
-
-function toHint(hint: ApiHint) {
-  return { id: hint.id, step: STEP_FROM_API[hint.paso], message: hint.mensaje };
+/**
+ * Pistas de la API en el formato de la pantalla. Una pista sobre una pregunta
+ * desconocida se descarta: el servidor solo acepta preguntas del taller.
+ */
+function toHints(hints: ApiHint[] | undefined): AIFeedbackHint[] {
+  return (hints ?? []).flatMap((hint) => {
+    const step = stepFromApi(hint.paso);
+    if (!step) return [];
+    return [{
+      id: hint.id,
+      step,
+      message: hint.mensaje,
+      ...(hint.criterio && { criterion: hint.criterio }),
+    }];
+  });
 }
 
 /** Lo que respondió el estudiante, en el orden del formulario de su taller. */
@@ -182,7 +201,7 @@ function toAIFeedback(workshopId: string, impulse: ApiFeedback | undefined): AIF
     id: String(impulse.id),
     workshopId,
     attemptNumber: impulse.numero_intento!,
-    hints: (detail.pistas ?? []).map(toHint),
+    hints: toHints(detail.pistas),
     generalComment: impulse.propuesta_ia,
     suggestedGrade: detail.nota_sugerida,
     gradeJustification: detail.justificacion_nota ?? '',
@@ -222,7 +241,7 @@ function toReview(
 
   return {
     status,
-    hints: teacherHints ? teacherHints.map(toHint) : (aiFeedback?.hints ?? []).map((hint) => ({ ...hint })),
+    hints: teacherHints ? toHints(teacherHints) : (aiFeedback?.hints ?? []).map((hint) => ({ ...hint })),
     generalComment:
       pending?.generalComment ?? (feedback?.comentario_docente || aiFeedback?.generalComment || ''),
     assignedGrade: pending ? pending.assignedGrade : official,
@@ -296,12 +315,16 @@ function saveDraft(reflectionId: string, draft: LocalDraft | null): void {
   writeUserStorage(DRAFTS_KEY, drafts);
 }
 
-/** La revisión en el formato que pide el backend. */
+/**
+ * La revisión en el formato que pide el backend. Cada pista conserva su
+ * criterio de la rúbrica, aunque el docente haya editado el texto.
+ */
 function toTeacherReview(hints: ReflectionReview['hints'], gradeNotes: string) {
   return {
     pistas: hints.map((hint) => ({
       id: hint.id,
-      paso: API_FROM_STEP[hint.step],
+      paso: apiStepFrom(hint.step),
+      ...(hint.criterion && { criterio: hint.criterion }),
       mensaje: hint.message.trim(),
     })),
     notas_calificacion: gradeNotes.trim(),
