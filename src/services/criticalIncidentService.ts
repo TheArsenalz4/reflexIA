@@ -41,8 +41,9 @@ import type {
   WorkshopResult,
 } from '../models/criticalIncident';
 
-import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps, UNLOCK_GRADE } from '../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, UNLOCK_GRADE } from '../models/criticalIncident';
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
+import { getWorkshopQuestions } from '../views/critical-incidents/data/workshopForms';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { formatGrade } from '../utils/formatGrade';
 import { stepFromApi } from '../utils/apiSteps';
@@ -393,18 +394,29 @@ function buildWorkshops(
 // Impulsos de la IA (HU-02)
 // ─────────────────────────────────────────────
 
-/** Exige que cada paso del taller tenga el mínimo de caracteres para pedir un impulso. */
-function assertImpulseContent(workshopId: string, content: Record<IncidentStep, string>): void {
+/**
+ * Exige el mínimo de caracteres en **todas** las preguntas del taller, del
+ * relato y propias (`guiding-N`), como el servidor. Así un pedido que el
+ * servidor rechazaría no gasta uno de los pedidos por hora.
+ */
+function assertImpulseContent(
+  workshopId: string,
+  content: Record<IncidentStep, string>,
+  answers: Record<string, string> = {},
+): void {
   const { minCharactersPerField } = DEFAULT_WORKSHOP_CONFIG;
+  const textOf = (key: string) =>
+    (key in content ? content[key as IncidentStep] : answers[key]) ?? '';
 
-  getNarrativeSteps(workshopId).forEach((step) => {
-    if (content[step.id].trim().length < minCharactersPerField) {
-      throw new Error(
-        `El paso "${step.title}" necesita al menos ${minCharactersPerField} caracteres ` +
-          'para pedir un impulso. Desarróllalo un poco más e inténtalo de nuevo.',
-      );
-    }
-  });
+  const short = getWorkshopQuestions(workshopId).filter(
+    ({ key }) => textOf(key).trim().length < minCharactersPerField,
+  );
+  if (short.length > 0) {
+    throw new Error(
+      `Para pedir un impulso, cada respuesta necesita al menos ${minCharactersPerField} ` +
+        `caracteres. Desarrolla más: ${short.map(({ title }) => `"${title}"`).join(', ')}.`,
+    );
+  }
 }
 
 /**
@@ -639,7 +651,8 @@ export const criticalIncidentService = {
    * descuenta 1 intento (RF-06).
    *
    * Antes de llamar se revisa aquí lo que se puede saber sin el servidor
-   * (taller bloqueado, sin intentos, respuestas cortas): el servidor cuenta
+   * (taller bloqueado, sin intentos, alguna respuesta del taller con menos de
+   * 50 caracteres): el servidor cuenta
    * también los pedidos rechazados en su límite por hora. Ningún rechazo
    * descuenta intentos; los del servidor traen su `mensaje` listo para mostrar.
    */
@@ -655,7 +668,7 @@ export const criticalIncidentService = {
       actors: payload.actors,
       relevance: payload.relevance,
     };
-    assertImpulseContent(workshopId, content);
+    assertImpulseContent(workshopId, content, payload.answers);
 
     // Falla rápido si no se puede pedir, antes de esperar a la IA.
     const workshop = await loadRequestableWorkshop(workshopId);

@@ -112,7 +112,7 @@ async function openReadyWorkshop() {
     descripcion: LONG,
     actores: LONG,
     relevancia: LONG,
-    respuestas: { 'guiding-4': 'Sentí dudas', 'guiding-5': 'Participar', 'guiding-6': 'Ninguno' },
+    respuestas: { 'guiding-4': LONG, 'guiding-5': LONG, 'guiding-6': LONG },
   });
   const user = userEvent.setup();
   render(<IncidentWizard workshopId="workshop-1" />);
@@ -144,7 +144,7 @@ describe('asistente del taller: intentos de revisión', () => {
       descripcion: LONG,
       actores: LONG,
       relevancia: LONG,
-      respuestas: { 'guiding-4': 'Sentí dudas', 'guiding-5': 'Participar', 'guiding-6': 'Ninguno' },
+      respuestas: { 'guiding-4': LONG, 'guiding-5': LONG, 'guiding-6': LONG },
     });
     const user = userEvent.setup();
     render(<IncidentWizard workshopId="workshop-1" />);

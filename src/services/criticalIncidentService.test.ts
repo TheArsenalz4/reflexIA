@@ -344,15 +344,14 @@ describe('impulsos contra la API', () => {
     description: LONG,
     actors: LONG,
     relevance: LONG,
+    answers: { 'guiding-4': LONG, 'guiding-5': LONG, 'guiding-6': LONG },
   };
 
   it('guarda lo escrito y pide el impulso con una sola llamada', async () => {
     reflections = [reflection({ contexto: LONG })];
 
-    const { attempt, feedback: impulse, workshop } = await criticalIncidentService.requestImpulse({
-      ...REQUEST,
-      answers: { 'guiding-4': LONG },
-    });
+    const { attempt, feedback: impulse, workshop } =
+      await criticalIncidentService.requestImpulse(REQUEST);
 
     // Primero se guardan los textos y las respuestas; después, una sola llamada.
     expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
@@ -369,7 +368,7 @@ describe('impulsos contra la API', () => {
   });
 
   it('sin reflexión, la crea con las respuestas antes de pedir el impulso', async () => {
-    await criticalIncidentService.requestImpulse({ ...REQUEST, answers: { 'guiding-4': LONG } });
+    await criticalIncidentService.requestImpulse(REQUEST);
 
     expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
       'POST /reflexiones/',
@@ -388,6 +387,38 @@ describe('impulsos contra la API', () => {
     impulseRejection = { status, error, mensaje };
 
     await expect(criticalIncidentService.requestImpulse(REQUEST)).rejects.toThrow(mensaje);
+  });
+
+  it('exige 50 caracteres también en las preguntas propias del taller, sin llamar a la API', async () => {
+    reflections = [reflection({ contexto: LONG })];
+
+    await expect(
+      criticalIncidentService.requestImpulse({
+        ...REQUEST,
+        answers: { 'guiding-4': LONG, 'guiding-5': 'Corta', 'guiding-6': '' },
+      }),
+    ).rejects.toThrow(
+      'Desarrolla más: "¿Qué querían los estudiantes?", "Banco de prompts y análisis crítico".',
+    );
+    expect(writes()).toEqual([]);
+  });
+
+  it('en los talleres 2 a 4 exige el mínimo en cada pregunta guiding-N', async () => {
+    const answers = Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [`guiding-${index + 4}`, LONG]),
+    );
+
+    await expect(
+      criticalIncidentService.requestImpulse({
+        workshopId: 'workshop-2',
+        context: '',
+        description: '',
+        actors: '',
+        relevance: '',
+        answers: { ...answers, 'guiding-13': 'Corta' },
+      }),
+    ).rejects.toThrow('Desarrolla más: "Reflexión de mejora".');
+    expect(writes()).toEqual([]);
   });
 
   it('no pide el impulso si ya no quedan intentos', async () => {
