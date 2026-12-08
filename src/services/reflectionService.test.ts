@@ -141,6 +141,116 @@ describe('trabajos para revisar', () => {
   });
 });
 
+describe('rúbrica de la IA en la revisión docente', () => {
+  it('lee los niveles de cada criterio, el puntaje, la nota sugerida y el modelo', async () => {
+    data['/retroalimentaciones/'] = [
+      {
+        ...IMPULSE,
+        detalle_ia: {
+          pistas: [],
+          rubrica: [
+            {
+              numero: 1, clave: 'secuencia', etiqueta: 'Secuencia', nivel: 3,
+              nivel_nombre: 'Competente', puntos_maximos: 4, justificacion: 'Ordena los hechos.',
+            },
+          ],
+          puntaje: 17,
+          puntaje_maximo: 24,
+          nota_sugerida: 4.8,
+          justificacion_nota: 'Buena descripción.',
+          modelo: 'openai/gpt-oss-120b',
+        },
+      },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.aiFeedback).toMatchObject({
+      suggestedGrade: 4.8,
+      gradeJustification: 'Buena descripción.',
+      score: 17,
+      maxScore: 24,
+      model: 'openai/gpt-oss-120b',
+      rubricBreakdown: [
+        {
+          number: 1, key: 'secuencia', label: 'Secuencia', level: 3,
+          levelName: 'Competente', maxPoints: 4, justification: 'Ordena los hechos.',
+        },
+      ],
+    });
+  });
+
+  it('una retroalimentación antigua (cumplido y puntos) se lee sin desglose y sin romper', async () => {
+    data['/retroalimentaciones/'] = [
+      {
+        ...IMPULSE,
+        detalle_ia: {
+          ...IMPULSE.detalle_ia,
+          rubrica: [
+            { paso: 'descripcion', clave: 'detalle', etiqueta: 'Detalle', cumplido: true, puntos: 1, puntos_maximos: 1 },
+          ],
+        },
+      },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.aiFeedback).toMatchObject({ suggestedGrade: 4.5, gradeJustification: 'Justificación' });
+    expect(item.aiFeedback?.rubricBreakdown).toBeUndefined();
+    expect(item.aiFeedback?.score).toBeUndefined();
+  });
+});
+
+describe('pistas sobre cualquier pregunta del taller', () => {
+  const GUIDING_HINT = { id: 'g1', paso: 'guiding-7', criterio: 'causas', mensaje: '¿Por qué ocurrió?' };
+
+  it('ubica la pista en su pregunta guiding-N y conserva el criterio', async () => {
+    data['/retroalimentaciones/'] = [
+      { ...IMPULSE, detalle_ia: { ...IMPULSE.detalle_ia, pistas: [GUIDING_HINT] } },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.aiFeedback?.hints).toEqual([
+      { id: 'g1', step: 'guiding-7', message: '¿Por qué ocurrió?', criterion: 'causas' },
+    ]);
+  });
+
+  it('al guardar envía la pregunta guiding-N y el criterio, aunque se edite el texto', async () => {
+    data['/retroalimentaciones/'] = [{ ...IMPULSE }];
+
+    await reflectionService.saveEdit({
+      reflectionId: '5',
+      hints: [
+        { id: 'g1', step: 'guiding-7', criterion: 'causas', message: ' Texto editado ' },
+        { id: 'p1', step: 'actors', message: 'Sin criterio' },
+      ],
+      generalComment: 'Buen análisis.',
+      assignedGrade: null,
+    });
+
+    expect(writes[0].body.revision_docente).toMatchObject({
+      pistas: [
+        { id: 'g1', paso: 'guiding-7', criterio: 'causas', mensaje: 'Texto editado' },
+        { id: 'p1', paso: 'actores', mensaje: 'Sin criterio' },
+      ],
+    });
+    // Una pista antigua, sin criterio, se guarda sin él.
+    const [, old] = (writes[0].body.revision_docente as { pistas: Row[] }).pistas;
+    expect(old).not.toHaveProperty('criterio');
+  });
+
+  it('la revisión guardada del docente se lee con sus preguntas guiding-N', async () => {
+    data['/retroalimentaciones/'] = [
+      { ...IMPULSE, estado: 'edited', revision_docente: { pistas: [GUIDING_HINT] } },
+    ];
+
+    const [item] = await reflectionService.list();
+
+    expect(item.review.hints[0]).toMatchObject({ step: 'guiding-7', criterion: 'causas' });
+  });
+});
+
 describe('guardar y validar la revisión', () => {
   const EDIT = {
     reflectionId: '5',

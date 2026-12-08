@@ -24,6 +24,10 @@ let workshopDeadline: string | null = null;
 let evaluations: Record<string, unknown>[] = [];
 /** false simula un servidor sin el campo `respuestas`: lo ignora y no lo devuelve. */
 let storesAnswers = true;
+/** Rechazo que devuelve `pedir-impulso/` (null si lo acepta). */
+let impulseRejection: { status: number; error: string; mensaje: string } | null = null;
+/** Respuesta de `revisar-datos/`: el cuerpo y su estado (200 si va bien). */
+let review: { status: number; body: unknown } = { status: 200, body: {} };
 
 /** Un impulso como lo entrega la API a un estudiante. */
 function feedback(numero: number, extra: Record<string, unknown> = {}) {
@@ -73,17 +77,25 @@ const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
   }
   if (path === '/retroalimentaciones/') data = feedbacks;
   if (path === '/evaluaciones/') data = evaluations;
-  if (path.endsWith('/generar-impulso/')) {
-    data = {
-      comentario_general: 'Profundiza la relación entre los hechos y el aprendizaje.',
-      pistas: [{ id: 'ia-contexto-1', paso: 'contexto', mensaje: '¿Qué antecedentes ayudan a comprenderlo?' }],
-    };
-  }
   if (method === 'POST' && path === '/reflexiones/') data = reflection(body);
   if (method === 'PATCH') data = reflection({ ...reflections[0], ...body });
-  if (path.endsWith('/impulsos/')) {
+  if (path.endsWith('/revisar-datos/')) {
+    const { status, body: reviewBody } = review;
+    return { ok: status < 400, status, json: async () => reviewBody };
+  }
+  if (path.endsWith('/pedir-impulso/')) {
+    if (impulseRejection) {
+      const { status, error, mensaje } = impulseRejection;
+      return { ok: false, status, json: async () => ({ error, mensaje, campos: {} }) };
+    }
+    // El servidor evalúa, guarda el impulso y descuenta el intento.
     data = {
-      retroalimentacion: feedback(1, { propuesta_ia: body.propuesta_ia }),
+      retroalimentacion: feedback(1, {
+        propuesta_ia: 'Tu relato es claro.',
+        detalle_ia: {
+          pistas: [{ id: 'g1', paso: 'guiding-4', criterio: 'emociones', mensaje: '¿Qué sentiste?' }],
+        },
+      }),
       intentos_usados: 1,
       intentos_maximos: maxAttempts,
     };
@@ -119,6 +131,8 @@ beforeEach(() => {
   maxAttempts = 3;
   workshopDeadline = null;
   storesAnswers = true;
+  impulseRejection = null;
+  review = { status: 200, body: { revision: 'completa', hallazgos: [], mensaje: null } };
   evaluations = [];
 });
 
@@ -337,26 +351,82 @@ describe('impulsos contra la API', () => {
     description: LONG,
     actors: LONG,
     relevance: LONG,
+    answers: { 'guiding-4': LONG, 'guiding-5': LONG, 'guiding-6': LONG },
   };
 
-  it('guarda el impulso completo y devuelve los intentos del servidor', async () => {
+  it('guarda lo escrito y pide el impulso con una sola llamada', async () => {
     reflections = [reflection({ contexto: LONG })];
 
-    const { attempt, workshop } = await criticalIncidentService.requestImpulse(REQUEST);
+    const { attempt, feedback: impulse, workshop } =
+      await criticalIncidentService.requestImpulse(REQUEST);
 
-    const post = writes().find((call) => call.path === '/reflexiones/5/impulsos/')!;
-    expect(post.body).toMatchObject({
-      propuesta_ia: expect.any(String),
-      detalle_ia: { pistas: expect.any(Array), nota_sugerida: expect.any(Number) },
-    });
-    expect(
-      writes().find((call) => call.path === '/reflexiones/5/generar-impulso/')?.body,
-    ).toEqual({ confirmo_anonimizacion: true });
-    // Primero se aseguran los textos y después se pide el impulso.
-    expect(writes().map((call) => call.method)).toEqual(['PATCH', 'POST', 'POST']);
+    // Primero se guardan los textos y las respuestas; después, una sola llamada.
+    expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
+      'PATCH /reflexiones/5/',
+      'POST /reflexiones/5/pedir-impulso/',
+    ]);
+    expect(writes()[0].body).toMatchObject({ descripcion: LONG, respuestas: { 'guiding-4': LONG } });
+    expect(writes()[1].body).toEqual({ confirmo_anonimizacion: true });
+    expect(calls.some((call) => /generar-impulso|\/impulsos\//.test(call.path))).toBe(false);
+    expect(impulse.generalComment).toBe('Tu relato es claro.');
+    expect(impulse.hints[0]).toMatchObject({ step: 'guiding-4', criterion: 'emociones' });
     expect(attempt.attemptNumber).toBe(1);
     expect(workshop.attemptsUsed).toBe(1);
-  }, 10_000);
+  });
+
+  it('sin reflexión, la crea con las respuestas antes de pedir el impulso', async () => {
+    await criticalIncidentService.requestImpulse(REQUEST);
+
+    expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual([
+      'POST /reflexiones/',
+      'POST /reflexiones/5/pedir-impulso/',
+    ]);
+    expect(writes()[0].body).toMatchObject({ taller: 11, respuestas: { 'guiding-4': LONG } });
+  });
+
+  it.each([
+    [400, 'validacion', 'Para pedir el impulso, cada respuesta debe tener al menos 50 caracteres. Desarrolla más: "¿Qué sentí?".'],
+    [400, 'datos_sensibles', 'En "¿Qué ocurrió?" parece haber el nombre de un estudiante. Anonimiza el texto y vuelve a pedir el impulso.'],
+    [429, 'demasiadas_peticiones', 'Pediste muchos impulsos en poco tiempo. Vuelve a intentarlo más tarde.'],
+    [503, 'ia_no_disponible', 'La IA está recibiendo muchas solicitudes. Vuelve a intentarlo en un minuto.'],
+  ])('un %s %s muestra el mensaje del servidor tal cual', async (status, error, mensaje) => {
+    reflections = [reflection({ contexto: LONG })];
+    impulseRejection = { status, error, mensaje };
+
+    await expect(criticalIncidentService.requestImpulse(REQUEST)).rejects.toThrow(mensaje);
+  });
+
+  it('exige 50 caracteres también en las preguntas propias del taller, sin llamar a la API', async () => {
+    reflections = [reflection({ contexto: LONG })];
+
+    await expect(
+      criticalIncidentService.requestImpulse({
+        ...REQUEST,
+        answers: { 'guiding-4': LONG, 'guiding-5': 'Corta', 'guiding-6': '' },
+      }),
+    ).rejects.toThrow(
+      'Desarrolla más: "¿Qué querían los estudiantes?", "Banco de prompts y análisis crítico".',
+    );
+    expect(writes()).toEqual([]);
+  });
+
+  it('en los talleres 2 a 4 exige el mínimo en cada pregunta guiding-N', async () => {
+    const answers = Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [`guiding-${index + 4}`, LONG]),
+    );
+
+    await expect(
+      criticalIncidentService.requestImpulse({
+        workshopId: 'workshop-2',
+        context: '',
+        description: '',
+        actors: '',
+        relevance: '',
+        answers: { ...answers, 'guiding-13': 'Corta' },
+      }),
+    ).rejects.toThrow('Desarrolla más: "Reflexión de mejora".');
+    expect(writes()).toEqual([]);
+  });
 
   it('no pide el impulso si ya no quedan intentos', async () => {
     maxAttempts = 2;
@@ -368,6 +438,28 @@ describe('impulsos contra la API', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('ubica las pistas sobre preguntas guiding-N y conserva el criterio', async () => {
+    reflections = [reflection({ contexto: 'Aula' })];
+    feedbacks = [
+      feedback(1, {
+        detalle_ia: {
+          pistas: [
+            { id: 'g1', paso: 'guiding-4', criterio: 'emociones', mensaje: '¿Qué sentiste?' },
+            { id: 'p1', paso: 'descripcion', mensaje: '¿Qué pasó después?' },
+            { id: 'x1', paso: 'otra-cosa', mensaje: 'Se descarta' },
+          ],
+        },
+      }),
+    ];
+
+    const [attempt] = await criticalIncidentService.getAttempts('workshop-1');
+
+    expect(attempt.feedback?.hints).toEqual([
+      { id: 'g1', step: 'guiding-4', message: '¿Qué sentiste?', criterion: 'emociones' },
+      { id: 'p1', step: 'description', message: '¿Qué pasó después?' },
+    ]);
+  });
+
   it('arma el historial con los impulsos de la reflexión, en orden', async () => {
     reflections = [reflection({ contexto: 'Aula' })];
     feedbacks = [feedback(2), feedback(1), feedback(1, { id: 99, reflexion: 8 })];
@@ -377,5 +469,100 @@ describe('impulsos contra la API', () => {
     expect(attempts.map((a) => a.attemptNumber)).toEqual([1, 2]);
     expect(attempts[0].feedback?.hints[0]).toMatchObject({ step: 'actors' });
     expect(attempts[0].content.context).toBe('Aula');
+  });
+});
+
+describe('revisión de datos sensibles con la IA (HU-05)', () => {
+  const CHECK = 'Solo se revisaron los patrones habituales';
+  const SECTIONS = [
+    { key: 'description', text: 'Después mikzulat se negó a trabajar.' },
+    { key: 'guiding-4', text: 'Sentí frustración.' },
+    // El Taller 1 no pregunta el contexto, y `choice-` no es una pregunta del taller.
+    { key: 'context', text: 'No se envía' },
+    { key: 'choice-1', text: 'Tampoco' },
+  ];
+
+  it('envía solo las preguntas del taller, con las claves de la API, y traduce los hallazgos', async () => {
+    review = {
+      status: 200,
+      body: {
+        revision: 'completa',
+        hallazgos: [
+          { paso: 'descripcion', pregunta: '¿Qué ocurrió?', tipo: 'estudiante', fragmento: 'mikzulat', inicio: 8, fin: 16, origen: 'ia' },
+          { paso: 'guiding-4', pregunta: '¿Qué emociones generó?', tipo: 'establecimiento', fragmento: 'X', inicio: 0, fin: 1, origen: 'reglas' },
+        ],
+        mensaje: null,
+      },
+    };
+
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    expect(writes()).toEqual([
+      {
+        method: 'POST',
+        path: '/talleres/11/revisar-datos/',
+        body: { textos: { descripcion: 'Después mikzulat se negó a trabajar.', 'guiding-4': 'Sentí frustración.' } },
+      },
+    ]);
+    expect(result).toEqual({
+      status: 'complete',
+      message: null,
+      findings: [
+        { key: 'description', word: 'mikzulat', startIndex: 8, endIndex: 16, category: 'student_name', source: 'ai' },
+        { key: 'guiding-4', word: 'X', startIndex: 0, endIndex: 1, category: 'school_name', source: 'rules' },
+      ],
+    });
+  });
+
+  it('con solo_reglas entrega el aviso del servidor', async () => {
+    review = { status: 200, body: { revision: 'solo_reglas', hallazgos: [], mensaje: 'La IA no respondió.' } };
+
+    expect(await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS)).toEqual({
+      status: 'rules-only',
+      findings: [],
+      message: 'La IA no respondió.',
+    });
+  });
+
+  it('con más de 15.000 caracteres no llama a la API y avisa del largo', async () => {
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', [
+      { key: 'description', text: 'a'.repeat(9_000) },
+      { key: 'actors', text: 'a'.repeat(6_001) },
+    ]);
+
+    expect(calls).toEqual([]);
+    expect(result.status).toBe('rules-only');
+    expect(result.message).toContain('Tus respuestas suman 15.001 caracteres');
+    expect(result.message).toContain(CHECK);
+  });
+
+  it.each([
+    [429, { error: 'demasiadas_peticiones', mensaje: 'Revisaste demasiadas veces seguidas. Vuelve a intentarlo en 5 minutos.', campos: {} }, 'Revisaste demasiadas veces seguidas. Vuelve a intentarlo en 5 minutos.'],
+    [400, { error: 'validacion', mensaje: 'Revisa los datos enviados: hay campos con errores.', campos: { textos: ['Las respuestas suman 16000 caracteres y se revisan hasta 15000.'] } }, 'Las respuestas suman 16000 caracteres y se revisan hasta 15000.'],
+  ])('un %s no bloquea: avisa con el mensaje del servidor', async (status, body, reason) => {
+    review = { status, body };
+
+    const result = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    expect(result).toEqual({
+      status: 'rules-only',
+      findings: [],
+      message: `No se pudo hacer la revisión con IA: ${reason} ${CHECK}: revisa tú mismo que no queden nombres de personas ni de establecimientos.`,
+    });
+  });
+
+  it('con un 500 o sin conexión no bloquea: avisa con un texto general', async () => {
+    review = { status: 500, body: { error: 'error_servidor', mensaje: 'Error interno.', campos: {} } };
+    const failed = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const offline = await criticalIncidentService.reviewSensitiveData('workshop-1', SECTIONS);
+
+    for (const result of [failed, offline]) {
+      expect(result.status).toBe('rules-only');
+      expect(result.message).toBe(
+        `No se pudo hacer la revisión con IA en este momento. ${CHECK}: revisa tú mismo que no queden nombres de personas ni de establecimientos.`,
+      );
+    }
   });
 });

@@ -2,35 +2,59 @@
 
 ## Descripción general
 
-Este módulo implementa una **verificación local y heurística** de datos sensibles en relatos (RF-05 / RNF-01). Busca RUT, correos, teléfonos y nombres que aparecen junto a roles o nombres de establecimientos, y destaca las coincidencias para que el estudiante las anonimice.
+Este módulo revisa los datos sensibles de las respuestas de un taller (RF-05 / RNF-01) y destaca lo encontrado para que el estudiante lo anonimice. Desde el 08-12-2026 la revisión tiene **dos capas** y corre solo al apretar **"Detectar datos sensibles"**, nunca mientras se escribe:
 
-La verificación no envía texto a terceros y **no garantiza detectar todos los identificadores**. Antes de enviar un trabajo o pedir un impulso, el estudiante debe revisar el relato y confirmar que reemplazó los datos personales por etiquetas generales. El backend repite comprobaciones locales de identificadores antes de enviar el relato confirmado a OpenRouter para generar el impulso.
+1. **Reglas locales** en el navegador (`localSensitiveDataService`): RUT, correos, teléfonos y nombres con mayúscula después de una palabra clave ("el estudiante Juan", "Colegio San Andrés"). Si encuentran algo, se muestra y **no se llama al backend**: el estudiante corrige primero.
+2. **Revisión con IA en el backend**, si las reglas no encontraron nada: `POST /talleres/<id del taller en la API>/revisar-datos/` con `{"textos": {"<clave>": "<texto>"}}`. Se envían las respuestas en pantalla, **sin guardarlas**, solo de las preguntas del taller (`descripcion`, `actores`, `relevancia` y `guiding-N`). El backend repite sus reglas y, si no encuentran nada, le pregunta a Groq, que atrapa nombres sueltos, en minúscula o poco comunes, y apodos.
+
+La respuesta trae `revision` (`reglas`, `completa` o `solo_reglas`), `hallazgos` (`paso`, `fragmento`, `tipo`, `inicio`, `fin` y `origen`, con las posiciones dentro del texto de **esa pregunta**) y `mensaje`. Los tipos `estudiante`, `docente`, `establecimiento` y `otro` equivalen a `student_name`, `teacher_name`, `school_name` y `other_pii`.
+
+**Lo que ve el estudiante:**
+
+- Solo las **preguntas con datos**, cada una con su título y su respuesta, con los datos resaltados. Las demás respuestas no se muestran.
+- Si no hay nada, "No se detectaron datos sensibles." y la casilla "Confirmo que revisé y anonimicé mis respuestas.".
+- **Si la IA no revisó, no se bloquea:** se muestra el motivo y se deja confirmar. Pasa con `solo_reglas` (la IA no estaba disponible; se muestra el `mensaje` del servidor), cuando las respuestas suman más de 15.000 caracteres (se avisa sin llamar al backend), con 400 y 429 (el mensaje del servidor) y sin conexión o con un 500 (un texto general).
+- Si cambia cualquier respuesta, hay que revisar y confirmar de nuevo: el impulso exige que el texto revisado sea idéntico al de la pantalla.
+
+**Privacidad:**
+
+- La revisión con IA **envía el texto a Groq**. Lo que protege frente a Groq es que las reglas locales filtran antes (si encuentran algo, no se envía nada) y que Groq no guarda lo que recibe (Zero Data Retention activado en la cuenta del equipo).
+- El backend guarda por 24 horas lo encontrado en cada respuesta, con la huella del texto como clave: volver a revisar sin cambios no llama a Groq, y si cambia una respuesta, solo esa se envía. Cada vez que se aprieta el botón cuenta para el límite de 20 revisiones por hora.
+- **"Pedir impulso"**: el backend vuelve a revisar (reglas e IA) en la misma llamada y responde 400 `datos_sensibles` sin descontar el intento.
+- **"Enviar trabajo a revisión"** no tiene revisión en el backend: solo cambia el `estado`. Su único filtro es esta revisión del frontend (reglas locales y, si estaba disponible, la IA).
+
+**Criterio de qué es un dato personal:** lo define el backend (`QUE_ES_UN_DATO_PERSONAL` en `reflexIA_App/datos_sensibles.py`). Se marcan nombres, apellidos y apodos de personas reales del incidente, nombres de establecimientos, RUT, correos, teléfonos y direcciones. No se marcan autores citados, herramientas, roles genéricos, asignaturas, cursos ("5° básico"), ciudades ni edades. Las edades se permiten como contexto (`AI_GUIDELINES.md` §8); si la edad exacta de una persona en particular debe anonimizarse es una pregunta pendiente para la profesora ([checklist, sección 13](../checklist-estado-app.md)).
 
 Criterios de aceptación de RF-05 / RNF-01 y dónde se cumplen:
 
 | Criterio | Dónde |
 |---|---|
 | Validación previa del texto antes de evaluación | Botón "Detectar datos sensibles" en el asistente |
-| Detección de identificadores habituales | `localSensitiveDataService.detectSensitiveData` |
-| Bloqueo del procesamiento y solicitud de anonimización | `SensitiveDataPreview` destaca coincidencias y solicita confirmación explícita |
+| Detección de identificadores | `localSensitiveDataService` (reglas) y `criticalIncidentService.reviewSensitiveData` (IA del backend) |
+| Bloqueo del procesamiento y solicitud de anonimización | `SensitiveDataPreview` destaca lo encontrado; "Pedir impulso" queda bloqueado hasta revisar y confirmar |
 
-> **Alcance:** este detector es local y no requiere API key. Sus reglas son heurísticas: el estudiante debe revisar cuidadosamente nombres, establecimientos y cualquier combinación que permita identificar a alguien.
+> **Alcance:** el frontend no tiene ninguna clave de IA. La revisión con IA depende de `IA_API_KEY` en el backend; sin ella, el backend responde `solo_reglas` y el estudiante sigue con su confirmación.
+
+**Pruebas:** `useSensitiveDataDetector.test.tsx`, `sensitiveSections.test.ts`, `criticalIncidentService.test.ts` (`reviewSensitiveData`), `IncidentWizard.test.tsx` y `localSensitiveDataService.test.ts` (catálogo en [`docs/pruebas.md`](../pruebas.md)).
 
 ### Ubicación en el código
 
 ```text
 src/
 ├── models/
-│   └── sensitiveData.ts                 # Categorías e interfaces
+│   └── sensitiveData.ts                 # Categorías e interfaces, también las de la revisión del backend
 ├── services/
-│   └── localSensitiveDataService.ts     # Reglas locales sin llamadas de red
+│   ├── localSensitiveDataService.ts     # Reglas locales sin llamadas de red
+│   └── criticalIncidentService.ts       # reviewSensitiveData: revisión con IA (revisar-datos)
+├── utils/
+│   └── sensitiveSections.ts             # Une las respuestas y ubica cada hallazgo en su pregunta
 └── views/
     └── critical-incidents/
         ├── components/
-        │   ├── SensitiveDataPreview.tsx # Vista previa con palabras destacadas en rojo
-        │   └── IncidentWizard.tsx       # (modificado) Instancia el hook, botón y preview
+        │   ├── SensitiveDataPreview.tsx # Solo las preguntas con datos, destacados en rojo
+        │   └── IncidentWizard.tsx       # Arma las preguntas a revisar, el botón y la vista previa
         └── hooks/
-            └── useSensitiveDataDetector.ts  # Hook de lógica y estado de la detección
+            └── useSensitiveDataDetector.ts  # Reglas locales y, si no hay nada, el backend
 ```
 
 ---
@@ -116,7 +140,7 @@ Se completó la documentación consolidada del módulo de anonimización (RF-05 
 
 ## Cómo probar
 
-1. **Iniciar el frontend y el backend** según sus respectivos archivos de entorno. Este detector local no requiere una API key.
+1. **Iniciar el frontend y el backend** según sus respectivos archivos de entorno. La revisión con IA necesita `IA_API_KEY` en el `.env` del backend; sin ella, solo revisan las reglas y se avisa.
 2. **Acceder a un taller de incidentes críticos:**
    - Con el marco teórico aprobado (o simulado a través del entorno de desarrollo), abrir el asistente del primer taller disponible.
 3. **Prueba de detección de datos sensibles (Caso positivo):**
@@ -136,11 +160,10 @@ Se completó la documentación consolidada del módulo de anonimización (RF-05 
 5. **Prueba de ciclo de vida al cambiar de paso:**
    - Presionar "Siguiente" para avanzar al paso 2 (*Conflicto*).
    - Verificar que el panel de detección anterior desaparece automáticamente y el nuevo paso inicia limpio.
-6. **Verificación de tipado estático:**
-   ```bash
-   npx tsc --noEmit
-   ```
-   Debe completar sin ningún error de TypeScript (código 0).
+6. **Prueba de la IA (nombre suelto):**
+   - Escribir en una respuesta un nombre que las reglas no ven, por ejemplo *"Después benjita no quiso trabajar"*, y apretar **"Detectar datos sensibles"**.
+   - Verificar que aparezca solo esa pregunta, con "benjita" resaltado, y que "Pedir impulso" quede bloqueado.
+7. **Verificación:** `npm run lint` y `npm test`.
 
 ---
 
@@ -148,9 +171,10 @@ Se completó la documentación consolidada del módulo de anonimización (RF-05 
 
 | Tema | Detalle | Referencia |
 |---|---|---|
-| **Validación del envío** | La interfaz exige una revisión local y confirmación explícita antes de enviar o pedir un impulso. El backend vuelve a comprobar identificadores antes de enviar texto a OpenRouter; la cobertura de esas reglas sigue siendo heurística. | RF-05, RNF-01 |
-| **Cobertura de las reglas locales** | Las expresiones regulares no reconocen todos los nombres ni identificadores. La persona estudiante debe revisar el texto; el backend vuelve a bloquear patrones evidentes antes de llamar a OpenRouter. | RF-05, RNF-01 |
-| **Acceso a la IA generativa** | La clave OpenRouter se configura solo en backend. La generación no funciona hasta que el despliegue tenga `OPENROUTER_API_KEY` y un modelo disponible. | HU-02 |
+| **Validación del envío** | La interfaz exige revisar y confirmar antes de enviar o pedir un impulso. "Pedir impulso" vuelve a revisarse en el backend (reglas e IA); "Enviar trabajo a revisión" no: su único filtro es la revisión del frontend. | RF-05, RNF-01 |
+| **Cobertura** | Las reglas locales no reconocen nombres sueltos; la IA sí, pero puede equivocarse, y si no está disponible solo revisan las reglas. El estudiante debe revisar el texto y confirmar. | RF-05, RNF-01 |
+| **Edad exacta** | Hoy no se marca (las edades se permiten como contexto). Pendiente de confirmar con la profesora. | `AI_GUIDELINES.md` §8 |
+| **Acceso a la IA** | La clave (`IA_API_KEY`) se configura solo en el backend, en Render y en el `.env` local. | HU-02 |
 
 
 

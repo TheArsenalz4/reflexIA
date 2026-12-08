@@ -9,13 +9,14 @@
  * las preguntas de la ficha (1), las filas de la matriz (2), el mapa y el
  * registro de aportes (3) y las secciones del diseño de intervención (4).
  *
- * Solo el Taller 1 usa los campos del relato (así funcionan el borrador y
- * "El Impulso"). Las demás preguntas se guardan como respuestas aparte; en
- * los talleres 2 a 4 todos los pasos son así y "El Impulso" no está
- * disponible todavía.
+ * Solo el Taller 1 usa los campos del relato. Las demás preguntas se guardan
+ * como respuestas aparte (`guiding-N`); en los talleres 2 a 4 todas son así.
+ * "El Impulso" evalúa todas las preguntas de cada taller: el backend tiene
+ * las mismas, con las mismas claves (`rubricas.py`). Si aquí cambia una
+ * pregunta o su orden, hay que cambiarla también allá.
  */
 
-import { INCIDENT_STEPS, type IncidentStep } from '../../../models/criticalIncident'
+import { INCIDENT_STEPS, type HintStep, type IncidentStep } from '../../../models/criticalIncident'
 
 export interface WorkshopForm {
   /** Párrafos de la actividad del taller. */
@@ -221,10 +222,13 @@ export function getWorkshopQuestions(workshopId: string): { key: string; title: 
   return [...narrative, ...form.extras.map((extra, index) => ({ key: extraAnswerKey(index), title: extra.title }))]
 }
 
-/** Título con que el taller pregunta un paso del relato (el genérico si no lo renombra). */
-export function getStepTitle(workshopId: string, step: IncidentStep): string {
-  return (
-    WORKSHOP_FORMS[workshopId]?.fields[step]?.title ??
-    INCIDENT_STEPS.find((info) => info.id === step)!.title
-  )
+/**
+ * Título con que el taller hace una pregunta: un paso del relato (el genérico
+ * si el taller no lo renombra) o una pregunta propia (`guiding-N`).
+ */
+export function getStepTitle(workshopId: string, step: HintStep): string {
+  const asked = getWorkshopQuestions(workshopId).find((question) => question.key === step)
+  if (asked) return asked.title
+  // Paso del relato que el formulario del taller no pregunta.
+  return INCIDENT_STEPS.find((info) => info.id === step)?.title ?? 'Pregunta adicional'
 }

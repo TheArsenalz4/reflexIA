@@ -9,15 +9,15 @@
  * - Leer, guardar y descartar el borrador de un taller.
  * - Entregar el marco teórico de cada taller (panel lateral).
  * - Pedir un impulso de la IA y registrar el intento (HU-02, `requestImpulse`).
+ * - Revisar los datos sensibles con la IA del backend (HU-05, `reviewSensitiveData`).
  * - Entregar la nota y la retroalimentación que validó el docente.
  *
  * Estado actual (F-6, en curso): los **textos de los borradores** se guardan
  * en la API de Django (`/reflexiones/`), igual que las respuestas a las preguntas
  * de cada taller (`answers`, campo `respuestas`). El paso actual sigue en
- * localStorage, porque el backend no lo tiene. Las pistas las genera el
- * backend con OpenRouter y se guardan con `POST /reflexiones/<id>/impulsos/`,
- * donde el servidor descuenta el intento. Los resultados de los talleres
- * todavía son simulados en localStorage.
+ * localStorage, porque el backend no lo tiene. El impulso se pide con una
+ * sola llamada, `POST /reflexiones/<id>/pedir-impulso/`: el servidor evalúa
+ * con la IA lo guardado, guarda el impulso y descuenta el intento.
  *
  * Regla R4 (AI_GUIDELINES §9): las vistas y componentes NO llaman
  * a la API directamente; lo hacen a través de este servicio.
@@ -33,7 +33,8 @@ import type {
   WorkshopAttempt,
   IncidentDraft,
   IncidentStep,
-  AIFeedback,
+  HintStep,
+  AIFeedbackHint,
   WorkshopTheory,
   SaveDraftPayload,
   SubmitWorkshopPayload,
@@ -42,12 +43,20 @@ import type {
   WorkshopResult,
 } from '../models/criticalIncident';
 
-import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps, UNLOCK_GRADE } from '../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG, UNLOCK_GRADE } from '../models/criticalIncident';
 import { WORKSHOP_THEORY } from '../views/critical-incidents/data/workshopTheory';
-import { generateImpulse } from '../utils/impulseGenerator';
+import { getWorkshopQuestions } from '../views/critical-incidents/data/workshopForms';
 import { readUserStorage, writeUserStorage } from '../utils/userStorage';
 import { formatGrade } from '../utils/formatGrade';
-import { apiRequest } from './apiClient';
+import { apiStepFrom, stepFromApi } from '../utils/apiSteps';
+import type {
+  SensitiveCategory,
+  SensitiveFinding,
+  SensitiveReviewResult,
+  SensitiveReviewStatus,
+  SensitiveSection,
+} from '../models/sensitiveData';
+import { ApiError, apiRequest } from './apiClient';
 import { getCurrentUser } from './session';
 
 // ─────────────────────────────────────────────
@@ -77,9 +86,16 @@ interface ApiTexts {
   relevancia: string;
 }
 
-interface ApiGeneratedGuidance {
-  comentario_general: string;
-  pistas: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+/**
+ * Pista como la entrega la API. `paso` es un campo del relato (`descripcion`)
+ * o una pregunta propia del taller (`guiding-N`); `criterio`, la clave del
+ * criterio de la rúbrica (no viene en las pistas antiguas).
+ */
+interface ApiHint {
+  id: string;
+  paso: string;
+  criterio?: string;
+  mensaje: string;
 }
 
 /** Reflexión tal como la entrega `/reflexiones/`. */
@@ -106,10 +122,10 @@ interface ApiFeedback {
   id: number;
   reflexion: number;
   propuesta_ia: string;
-  detalle_ia: { pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[] };
+  detalle_ia: { pistas?: ApiHint[] };
   /** El servidor solo lo entrega cuando la revisión está validada. */
   revision_docente?: {
-    pistas?: { id: string; paso: keyof ApiTexts; mensaje: string }[];
+    pistas?: ApiHint[];
     notas_calificacion?: string;
   };
   comentario_docente?: string;
@@ -119,14 +135,6 @@ interface ApiFeedback {
   numero_intento: number | null;
   fecha: string;
 }
-
-/** Nombre de cada paso del asistente en el backend. */
-const API_STEPS: Record<IncidentStep, keyof ApiTexts> = {
-  context: 'contexto',
-  description: 'descripcion',
-  actors: 'actores',
-  relevance: 'relevancia',
-};
 
 const EMPTY_TEXTS: ApiTexts = { contexto: '', descripcion: '', actores: '', relevancia: '' };
 
@@ -274,33 +282,39 @@ async function createReflection(
   });
 }
 
-/** Paso del asistente que corresponde a un nombre del backend. */
-function stepFromApi(name: keyof ApiTexts): IncidentStep {
-  return (Object.keys(API_STEPS) as IncidentStep[]).find((step) => API_STEPS[step] === name)!;
+/**
+ * Guarda los textos y las respuestas del taller: modifica la reflexión si ya
+ * existe o la crea. Nunca envía intentos ni estado, así que no los cambia.
+ */
+async function saveReflection(
+  workshopId: string,
+  texts: ApiTexts,
+  respuestas?: Record<string, string>,
+): Promise<ApiReflection> {
+  const existing = await findReflection(workshopId);
+  return existing
+    ? apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
+        method: 'PATCH',
+        body: { ...texts, ...(respuestas && { respuestas }) },
+      })
+    : createReflection(workshopId, texts, respuestas);
 }
 
-/** El impulso en el formato que pide el backend (tarea B-I2). */
-function toImpulseBody(feedback: AIFeedback) {
-  return {
-    propuesta_ia: feedback.generalComment,
-    detalle_ia: {
-      pistas: feedback.hints.map((hint) => ({
-        id: hint.id,
-        paso: API_STEPS[hint.step],
-        mensaje: hint.message,
-      })),
-      nota_sugerida: feedback.suggestedGrade,
-      justificacion_nota: feedback.gradeJustification,
-      rubrica: (feedback.rubricBreakdown ?? []).map((criterion) => ({
-        paso: API_STEPS[criterion.step],
-        clave: criterion.key,
-        etiqueta: criterion.label,
-        cumplido: criterion.isMet,
-        puntos: criterion.points,
-        puntos_maximos: criterion.maxPoints,
-      })),
-    },
-  };
+/**
+ * Pistas de la API en el formato del asistente. Una pista sobre una pregunta
+ * desconocida se descarta: el servidor solo acepta preguntas del taller.
+ */
+function toHints(hints: ApiHint[] | undefined): AIFeedbackHint[] {
+  return (hints ?? []).flatMap((hint) => {
+    const step = stepFromApi(hint.paso);
+    if (!step) return [];
+    return [{
+      id: hint.id,
+      step,
+      message: hint.mensaje,
+      ...(hint.criterio && { criterion: hint.criterio }),
+    }];
+  });
 }
 
 /**
@@ -324,11 +338,7 @@ function toAttempt(workshopId: string, stored: ApiFeedback): WorkshopAttempt {
       id: String(stored.id),
       workshopId,
       attemptNumber,
-      hints: (stored.detalle_ia.pistas ?? []).map((hint) => ({
-        id: hint.id,
-        step: stepFromApi(hint.paso),
-        message: hint.mensaje,
-      })),
+      hints: toHints(stored.detalle_ia.pistas),
       generalComment: stored.propuesta_ia,
       suggestedGrade: 0,
       gradeJustification: '',
@@ -393,18 +403,29 @@ function buildWorkshops(
 // Impulsos de la IA (HU-02)
 // ─────────────────────────────────────────────
 
-/** Exige que cada paso del taller tenga el mínimo de caracteres para pedir un impulso. */
-function assertImpulseContent(workshopId: string, content: Record<IncidentStep, string>): void {
+/**
+ * Exige el mínimo de caracteres en **todas** las preguntas del taller, del
+ * relato y propias (`guiding-N`), como el servidor. Así un pedido que el
+ * servidor rechazaría no gasta uno de los pedidos por hora.
+ */
+function assertImpulseContent(
+  workshopId: string,
+  content: Record<IncidentStep, string>,
+  answers: Record<string, string> = {},
+): void {
   const { minCharactersPerField } = DEFAULT_WORKSHOP_CONFIG;
+  const textOf = (key: string) =>
+    (key in content ? content[key as IncidentStep] : answers[key]) ?? '';
 
-  getNarrativeSteps(workshopId).forEach((step) => {
-    if (content[step.id].trim().length < minCharactersPerField) {
-      throw new Error(
-        `El paso "${step.title}" necesita al menos ${minCharactersPerField} caracteres ` +
-          'para pedir un impulso. Desarróllalo un poco más e inténtalo de nuevo.',
-      );
-    }
-  });
+  const short = getWorkshopQuestions(workshopId).filter(
+    ({ key }) => textOf(key).trim().length < minCharactersPerField,
+  );
+  if (short.length > 0) {
+    throw new Error(
+      `Para pedir un impulso, cada respuesta necesita al menos ${minCharactersPerField} ` +
+        `caracteres. Desarrolla más: ${short.map(({ title }) => `"${title}"`).join(', ')}.`,
+    );
+  }
 }
 
 /**
@@ -430,6 +451,63 @@ async function loadRequestableWorkshop(workshopId: string): Promise<Workshop> {
     );
   }
   return workshop;
+}
+
+// ─────────────────────────────────────────────
+// Revisión de datos sensibles con la IA (HU-05)
+// ─────────────────────────────────────────────
+
+/** Lo que responde `POST /talleres/<id>/revisar-datos/`. */
+interface ApiSensitiveReview {
+  revision: 'reglas' | 'completa' | 'solo_reglas';
+  hallazgos: {
+    paso: string;
+    pregunta: string;
+    tipo: 'estudiante' | 'docente' | 'establecimiento' | 'otro';
+    fragmento: string;
+    inicio: number;
+    fin: number;
+    origen: 'reglas' | 'ia';
+  }[];
+  mensaje: string | null;
+}
+
+/** Lo que la revisión con IA acepta en total (el impulso, lo mismo). */
+const MAX_REVIEW_CHARACTERS = 15_000;
+
+const REVIEW_STATUS: Record<ApiSensitiveReview['revision'], SensitiveReviewStatus> = {
+  reglas: 'rules',
+  completa: 'complete',
+  solo_reglas: 'rules-only',
+};
+
+const CATEGORY_FROM_API: Record<ApiSensitiveReview['hallazgos'][number]['tipo'], SensitiveCategory> = {
+  estudiante: 'student_name',
+  docente: 'teacher_name',
+  establecimiento: 'school_name',
+  otro: 'other_pii',
+};
+
+/** Lo que se pide al estudiante cuando la IA no revisó. */
+const CHECK_YOURSELF =
+  'Solo se revisaron los patrones habituales: revisa tú mismo que no queden nombres de ' +
+  'personas ni de establecimientos.';
+
+/** Resultado sin la IA: no bloquea, solo avisa por qué. */
+function rulesOnly(message: string): SensitiveReviewResult {
+  return { status: 'rules-only', findings: [], message };
+}
+
+/**
+ * Aviso cuando la llamada falla. Con 400 y 429 se usa el mensaje del
+ * servidor (el del campo, si lo trae); sin conexión o con un 500, uno general.
+ */
+function reviewFailureMessage(error: unknown): string {
+  if (error instanceof ApiError && (error.status === 400 || error.status === 429)) {
+    const reason = Object.values(error.fields).flat()[0] ?? error.message;
+    return `No se pudo hacer la revisión con IA: ${reason} ${CHECK_YOURSELF}`;
+  }
+  return `No se pudo hacer la revisión con IA en este momento. ${CHECK_YOURSELF}`;
 }
 
 // ─────────────────────────────────────────────
@@ -550,13 +628,7 @@ export const criticalIncidentService = {
     };
 
     const respuestas = payload.answers;
-    const existing = await findReflection(payload.workshopId);
-    const saved = existing
-      ? await apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
-          method: 'PATCH',
-          body: { ...texts, ...(respuestas && { respuestas }) },
-        })
-      : await createReflection(payload.workshopId, texts, respuestas);
+    const saved = await saveReflection(payload.workshopId, texts, respuestas);
 
     // Si el servidor no devuelve el campo, no las guardó: quedan en el navegador.
     const storedOnServer = saved.respuestas !== undefined;
@@ -635,17 +707,20 @@ export const criticalIncidentService = {
   },
 
   /**
-   * Pide un impulso de la IA sobre el texto de los 4 pasos y registra el
+   * Pide un impulso de la IA sobre las respuestas del taller y registra el
    * intento (HU-02 / RF-02).
    *
-   * Regla de negocio (RF-06): cada solicitud descuenta 1 intento de revisión,
-   * y lo descuenta el servidor. Se rechaza si el taller está bloqueado, si ya
-   * no quedan intentos o si algún paso tiene menos del mínimo de caracteres.
-   * Un rechazo NO descuenta. A diferencia de `saveDraft`, que nunca toca los
-   * intentos.
+   * Primero guarda lo escrito (textos del relato y `respuestas`), porque la IA
+   * evalúa lo guardado. Después hace una sola llamada,
+   * `POST /reflexiones/<id>/pedir-impulso/`: el servidor revisa los datos
+   * sensibles, evalúa con la rúbrica del taller, guarda el impulso y
+   * descuenta 1 intento (RF-06).
    *
-   * Las orientaciones se generan en el backend con OpenRouter y material
-   * pedagógico recuperado; el backend guarda la respuesta y descuenta el intento.
+   * Antes de llamar se revisa aquí lo que se puede saber sin el servidor
+   * (taller bloqueado, sin intentos, alguna respuesta del taller con menos de
+   * 50 caracteres): el servidor cuenta
+   * también los pedidos rechazados en su límite por hora. Ningún rechazo
+   * descuenta intentos; los del servidor traen su `mensaje` listo para mostrar.
    */
   async requestImpulse(
     payload: Omit<SubmitWorkshopPayload, 'attemptNumber'>,
@@ -659,47 +734,29 @@ export const criticalIncidentService = {
       actors: payload.actors,
       relevance: payload.relevance,
     };
-    assertImpulseContent(workshopId, content);
+    assertImpulseContent(workshopId, content, payload.answers);
 
     // Falla rápido si no se puede pedir, antes de esperar a la IA.
     const workshop = await loadRequestableWorkshop(workshopId);
-    const texts: ApiTexts = {
-      contexto: content.context,
-      descripcion: content.description,
-      actores: content.actors,
-      relevancia: content.relevance,
-    };
-    const existing = await findReflection(workshopId);
-    const reflection = existing
-      ? await apiRequest<ApiReflection>(`/reflexiones/${existing.id}/`, {
-          method: 'PATCH',
-          body: texts,
-        })
-      : await createReflection(workshopId, texts);
-
-    const generated = generateImpulse({
+    const reflection = await saveReflection(
       workshopId,
-      attemptNumber: reflection.intentos_usados + 1,
-      content,
-    });
-    const guidance = await apiRequest<ApiGeneratedGuidance>(
-      `/reflexiones/${reflection.id}/generar-impulso/`,
-      { method: 'POST', body: { confirmo_anonimizacion: true } },
+      {
+        contexto: content.context,
+        descripcion: content.description,
+        actores: content.actors,
+        relevancia: content.relevance,
+      },
+      payload.answers,
     );
-    generated.hints = guidance.pistas.map((hint) => ({
-      id: hint.id,
-      step: stepFromApi(hint.paso),
-      message: hint.mensaje,
-    }));
-    generated.generalComment = guidance.comentario_general;
 
+    // El estudiante solo llega aquí después de confirmar que anonimizó (HU-05).
     const response = await apiRequest<{
       retroalimentacion: ApiFeedback;
       intentos_usados: number;
       intentos_maximos: number;
-    }>(`/reflexiones/${reflection.id}/impulsos/`, {
+    }>(`/reflexiones/${reflection.id}/pedir-impulso/`, {
       method: 'POST',
-      body: toImpulseBody(generated),
+      body: { confirmo_anonimizacion: true },
     });
 
     const attempt = toAttempt(workshopId, response.retroalimentacion);
@@ -712,6 +769,68 @@ export const criticalIncidentService = {
         maxAttempts: response.intentos_maximos,
       },
     };
+  },
+
+  /**
+   * Revisa los datos sensibles de las respuestas en pantalla con el backend
+   * (`POST /talleres/<id>/revisar-datos/`), sin guardarlas. Quien llama ya
+   * pasó las reglas locales sin encontrar nada.
+   *
+   * Solo se envían las preguntas del taller (las demás claves el servidor
+   * las rechaza). El servidor repite sus reglas y, si no encuentran nada,
+   * pregunta a la IA, que atrapa nombres sueltos y apodos. Recuerda lo ya
+   * revisado, así que repetir sin cambios no vuelve a llamar a la IA.
+   *
+   * Nunca bloquea al estudiante: si la IA no revisa (no está disponible, el
+   * texto pasa de 15.000 caracteres o la llamada falla), devuelve
+   * `rules-only` con el aviso y el estudiante sigue con su confirmación.
+   */
+  async reviewSensitiveData(
+    workshopId: string,
+    sections: Pick<SensitiveSection, 'key' | 'text'>[],
+  ): Promise<SensitiveReviewResult> {
+    const number = workshopNumber(workshopId);
+    const asked = new Set(getWorkshopQuestions(workshopId).map((question) => question.key));
+    const toReview = sections.filter((section) => asked.has(section.key));
+    if (toReview.length === 0) return { status: 'rules-only', findings: [], message: null };
+
+    // Un texto más largo el servidor lo rechaza: no se gasta una revisión.
+    const total = toReview.reduce((sum, section) => sum + section.text.length, 0);
+    if (total > MAX_REVIEW_CHARACTERS) {
+      return rulesOnly(
+        `Tus respuestas suman ${total.toLocaleString('es-CL')} caracteres y la revisión con IA ` +
+          `y el impulso aceptan hasta ${MAX_REVIEW_CHARACTERS.toLocaleString('es-CL')}. ${CHECK_YOURSELF}`,
+      );
+    }
+
+    try {
+      const taller = (await apiRequest<ApiWorkshop[]>('/talleres/')).find((t) => t.numero === number);
+      if (!taller) throw new Error(`El taller ${number} no está cargado en el servidor.`);
+
+      const textos = Object.fromEntries(
+        toReview.map((section) => [apiStepFrom(section.key as HintStep), section.text]),
+      );
+      const review = await apiRequest<ApiSensitiveReview>(`/talleres/${taller.id}/revisar-datos/`, {
+        method: 'POST',
+        body: { textos },
+      });
+
+      const findings = review.hallazgos.flatMap((finding): SensitiveFinding[] => {
+        const key = stepFromApi(finding.paso);
+        if (!key) return [];
+        return [{
+          key,
+          word: finding.fragmento,
+          startIndex: finding.inicio,
+          endIndex: finding.fin,
+          category: CATEGORY_FROM_API[finding.tipo] ?? 'other_pii',
+          source: finding.origen === 'ia' ? 'ai' : 'rules',
+        }];
+      });
+      return { status: REVIEW_STATUS[review.revision], findings, message: review.mensaje };
+    } catch (error) {
+      return rulesOnly(reviewFailureMessage(error));
+    }
   },
 
   /**
@@ -756,11 +875,7 @@ export const criticalIncidentService = {
       grade: Number(evaluation.nota),
       outcome: evaluation.resultado,
       comment: review?.comentario_docente ?? '',
-      hints: (review?.revision_docente?.pistas ?? []).map((hint) => ({
-        id: hint.id,
-        step: stepFromApi(hint.paso),
-        message: hint.mensaje,
-      })),
+      hints: toHints(review?.revision_docente?.pistas),
       gradeNotes: review?.revision_docente?.notas_calificacion ?? '',
     };
   },

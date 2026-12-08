@@ -1,16 +1,9 @@
 import { useState } from 'react'
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Scale,
-  Sparkles,
-  XCircle,
-} from 'lucide-react'
+import { AlertCircle, ChevronDown, ChevronUp, Scale, Sparkles } from 'lucide-react'
 
-import { INCIDENT_STEPS, type AIFeedback } from '../../../models/criticalIncident'
-import { getStepTitle } from '../../critical-incidents/data/workshopForms'
+import type { AIFeedback } from '../../../models/criticalIncident'
+import { getWorkshopQuestions } from '../../critical-incidents/data/workshopForms'
+import { groupHintsByQuestion } from '../../../utils/hintGroups'
 import { formatDateTime } from '../../../utils/formatDateTime'
 import { getPerformanceStatus } from '../../../utils/performanceStatus'
 
@@ -23,14 +16,20 @@ import { getPerformanceStatus } from '../../../utils/performanceStatus'
    Los cambios se hacen en el FeedbackEditor.
 
    Muestra:
-     1. La nota orientativa sugerida por la IA (escala 1.0 a 7.0)
-     2. La justificación pedagógica detallada de dicha sugerencia
-     3. El desglose de cumplimiento de criterios analizados
-     4. Las orientaciones pedagógicas sugeridas ("El Impulso")
+     1. La nota sugerida (escala 1.0 a 7.0) y el puntaje. La IA
+        propone un nivel por criterio y el servidor calcula la
+        nota con la escala de la profesora.
+     2. La justificación de la nota.
+     3. Por criterio de la rúbrica: el nivel (1 a 4, con su
+        nombre) y por qué la IA lo propone.
+     4. Las orientaciones para el estudiante ("El Impulso"),
+        por pregunta y con el criterio al que apuntan.
+
+   Las retroalimentaciones antiguas, de prueba, no traen
+   niveles: se muestran sin el desglose de la rúbrica.
 
    IMPORTANTE: Aclara que la IA NO califica automáticamente
-   al estudiante, sino que proporciona un diagnóstico
-   para apoyar el juicio pedagógico del docente.
+   al estudiante: la nota oficial la pone el docente.
    ------------------------------------------------ */
 
 interface AIPreviewBoxProps {
@@ -41,13 +40,13 @@ interface AIPreviewBoxProps {
 export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
   const [showRubricDetails, setShowRubricDetails] = useState(false)
 
-  // Orientaciones agrupadas por paso, en el orden del asistente.
-  const groups = INCIDENT_STEPS.map((step) => ({
-    step,
-    hints: feedback.hints.filter((hint) => hint.step === step.id),
-  })).filter((group) => group.hints.length > 0)
+  // Orientaciones agrupadas por pregunta, en el orden del formulario del taller.
+  const groups = groupHintsByQuestion(feedback.hints, getWorkshopQuestions(feedback.workshopId))
 
   const performanceStatus = getPerformanceStatus(feedback.suggestedGrade)
+  const rubric = feedback.rubricBreakdown ?? []
+  // Nombre de cada criterio, para rotular las pistas que apuntan a él.
+  const criterionLabels = new Map(rubric.map((criterion) => [criterion.key, criterion.label]))
 
   return (
     <section
@@ -65,6 +64,7 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
           </h3>
           <p className="text-sm text-texto/70">
             Propuesta generada automáticamente · {formatDateTime(feedback.createdAt)}
+            {feedback.model && ` · ${feedback.model}`}
           </p>
         </div>
 
@@ -105,60 +105,72 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
 
           <span className="inline-flex items-center gap-1 text-xs text-texto/60">
             <AlertCircle size={13} className="text-primary/70" aria-hidden="true" />
-            La IA nunca asigna la nota oficial
+            La nota oficial la pone el docente
           </span>
         </div>
 
+        {feedback.score !== undefined && feedback.maxScore !== undefined && (
+          <p className="text-sm text-texto">
+            <span className="font-semibold">Puntaje de la rúbrica:</span>{' '}
+            {feedback.score}/{feedback.maxScore}
+          </p>
+        )}
+
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wider text-texto/70">
-            Justificación del puntaje sugerido por la IA
+            Justificación de la nota sugerida
           </h4>
           <p className="mt-1 text-sm leading-relaxed text-texto whitespace-pre-line">
             {feedback.gradeJustification}
           </p>
         </div>
 
-        {/* Desglose de rúbrica orientativa */}
-        {feedback.rubricBreakdown && feedback.rubricBreakdown.length > 0 && (
+        {/* Nivel propuesto por criterio de la rúbrica */}
+        {rubric.length > 0 && (
           <div className="pt-2 border-t border-border/40">
             <button
               type="button"
               onClick={() => setShowRubricDetails((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+              aria-expanded={showRubricDetails}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
             >
-              {showRubricDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {showRubricDetails ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
               {showRubricDetails
-                ? `Ocultar desglose de los ${feedback.rubricBreakdown.length} criterios de la rúbrica`
-                : `Ver desglose de los ${feedback.rubricBreakdown.length} criterios analizados (${
-                    feedback.rubricBreakdown.filter((c) => c.isMet).length
-                  }/${feedback.rubricBreakdown.length} cumplidos)`}
+                ? 'Ocultar la rúbrica'
+                : `Ver el nivel propuesto en los ${rubric.length} criterios de la rúbrica`}
             </button>
 
             {showRubricDetails && (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {feedback.rubricBreakdown.map((criterion) => (
-                  <div
-                    key={`${criterion.step}-${criterion.key}`}
-                    className={`flex items-start gap-2 rounded border p-2 text-xs transition-colors ${
-                      criterion.isMet
-                        ? 'border-perf-pass/30 bg-perf-pass/5 text-texto'
-                        : 'border-border bg-bg/50 text-texto/60'
-                    }`}
+              <ol className="mt-3 space-y-2">
+                {rubric.map((criterion) => (
+                  <li
+                    key={criterion.key}
+                    className="rounded border border-border bg-surface p-3 text-sm text-texto"
                   >
-                    {criterion.isMet ? (
-                      <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-perf-pass" />
-                    ) : (
-                      <XCircle size={14} className="mt-0.5 shrink-0 text-texto/40" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="font-medium">{criterion.label}</p>
-                      <p className="text-[11px] text-texto/50">
-                        {criterion.points.toFixed(1)} / {criterion.maxPoints.toFixed(1)} pts
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <p className="font-medium">
+                        {criterion.number}. {criterion.label}
+                      </p>
+                      <p className="inline-flex items-center gap-2 text-texto/80">
+                        {/* Barras del nivel: refuerzan el texto, no lo reemplazan. */}
+                        <span className="inline-flex gap-0.5" aria-hidden="true">
+                          {[1, 2, 3, 4].map((step) => (
+                            <span
+                              key={step}
+                              className={`h-2 w-3 rounded-sm ${step <= criterion.level ? 'bg-primary' : 'bg-border'}`}
+                            />
+                          ))}
+                        </span>
+                        Nivel {criterion.level} de 4
+                        {criterion.levelName && ` · ${criterion.levelName}`}
                       </p>
                     </div>
-                  </div>
+                    {criterion.justification && (
+                      <p className="mt-1 leading-relaxed text-texto/80">{criterion.justification}</p>
+                    )}
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
           </div>
         )}
@@ -173,18 +185,25 @@ export default function AIPreviewBox({ feedback }: AIPreviewBoxProps) {
 
         {groups.length === 0 ? (
           <p className="mt-2 text-sm text-texto/70">
-            La IA no detectó omisiones principales en los pasos del relato.
+            La IA no detectó omisiones principales en las respuestas del taller.
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            {groups.map(({ step, hints }) => (
-              <div key={step.id} className="rounded-lg bg-surface/60 p-3 border border-border/50">
+            {groups.map(({ key, title, hints }) => (
+              <div key={key} className="rounded-lg bg-surface/60 p-3 border border-border/50">
                 <h5 className="font-heading text-xs font-bold text-texto uppercase tracking-wider">
-                  {getStepTitle(feedback.workshopId, step.id)}
+                  {title}
                 </h5>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-sm leading-relaxed text-texto">
                   {hints.map((hint) => (
-                    <li key={hint.id}>{hint.message}</li>
+                    <li key={hint.id}>
+                      {hint.message}
+                      {hint.criterion && criterionLabels.has(hint.criterion) && (
+                        <span className="block text-xs text-texto/60">
+                          Criterio: {criterionLabels.get(hint.criterion)}
+                        </span>
+                      )}
+                    </li>
                   ))}
                 </ul>
               </div>

@@ -9,8 +9,9 @@
  * - Cada solicitud aceptada descuenta 1 intento de revisión (RF-06).
  * - Guardar un borrador NO descuenta intentos: antes de pedir el impulso se
  *   guarda el borrador con `saveDraft`, pero ese guardado no toca los intentos.
- * - No se puede pedir con datos sensibles detectados (RF-05), con algún paso
- *   por debajo del mínimo de caracteres ni con los intentos agotados.
+ * - No se puede pedir con datos sensibles detectados (RF-05), con alguna
+ *   pregunta del taller (del relato o propia) por debajo del mínimo de
+ *   caracteres ni con los intentos agotados.
  * - La IA nunca redacta ni corrige el texto del alumno (AI_GUIDELINES §8): el
  *   servicio solo entrega orientaciones.
  *
@@ -20,18 +21,22 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type {
-  AIFeedback,
-  IncidentStepInfo,
-  WorkshopAttempt,
-} from '../../../models/criticalIncident';
-import { DEFAULT_WORKSHOP_CONFIG, getNarrativeSteps } from '../../../models/criticalIncident';
+import type { AIFeedback, WorkshopAttempt } from '../../../models/criticalIncident';
+import { DEFAULT_WORKSHOP_CONFIG } from '../../../models/criticalIncident';
+import { getWorkshopQuestions } from '../data/workshopForms';
 import { criticalIncidentService } from '../../../services/criticalIncidentService';
+import { groupHintsByQuestion, type HintGroup } from '../../../utils/hintGroups';
 import type { StepValues } from './useIncidentWizard';
 
 // ─────────────────────────────────────────────
 // Tipos
 // ─────────────────────────────────────────────
+
+/** Pregunta del taller, con el título que ve el estudiante. */
+export interface ImpulseQuestion {
+  id: string;
+  title: string;
+}
 
 /** Lo que el hook necesita del asistente. */
 export interface UseImpulseParams {
@@ -39,13 +44,15 @@ export interface UseImpulseParams {
   workshopId: string;
   /** Texto escrito en cada uno de los 4 pasos. */
   values: StepValues;
+  /** Respuestas a las preguntas propias del taller (`guiding-N`). */
+  answers?: Record<string, string>;
   /** Máximo de intentos del taller (null mientras el taller carga). */
   maxAttempts: number | null;
   /** true si el detector de datos sensibles encontró algo en el relato. */
   hasSensitiveData: boolean;
   /** true solo si el relato actual ya pasó la revisión de privacidad. */
   hasPassedSensitiveCheck?: boolean;
-  /** Solo el formato de relato libre genera impulsos pedagógicos actualmente. */
+  /** Solo el formato de texto genera impulsos (hoy, los 4 talleres). */
   impulseAvailable?: boolean;
   /** Motivo a mostrar cuando no está disponible (si no, el del formato). */
   unavailableReason?: string;
@@ -55,8 +62,11 @@ export interface UseImpulseParams {
   saveDraft: () => Promise<void>;
   /** Se llama cuando se registra un intento, por ejemplo para refrescar el taller. */
   onAttemptRegistered?: () => void;
-  /** Títulos que ve el estudiante, si el taller renombra los pasos. */
-  stepTitles?: Record<string, string>;
+  /**
+   * Preguntas del asistente en orden, con el título que ve el estudiante.
+   * Ubican cada pista en su pregunta, sea del relato o `guiding-N`.
+   */
+  steps?: ImpulseQuestion[];
 }
 
 /** Todo lo que el hook le entrega al panel. */
@@ -83,21 +93,23 @@ export interface UseImpulseReturn {
   viewedFeedback: AIFeedback | null;
   /** Número del intento cuyo impulso se muestra (null si no hay ninguno). */
   viewedAttemptNumber: number | null;
+  /** Pistas del impulso que se muestra, agrupadas por pregunta en el orden del asistente. */
+  hintGroups: HintGroup[];
   /** Muestra el impulso de otro intento. */
   viewAttempt: (attemptNumber: number) => void;
 
-  /** Pasos del relato que pide el taller, con los títulos que ve el estudiante. */
-  narrativeSteps: IncidentStepInfo[];
-  /** Pasos que no llegan al mínimo de caracteres. */
-  shortSteps: IncidentStepInfo[];
-  /** Cantidad mínima de caracteres por paso para pedir un impulso. */
+  /** Preguntas del taller que evalúa el impulso, en orden. */
+  questions: ImpulseQuestion[];
+  /** Preguntas que no llegan al mínimo de caracteres. */
+  shortSteps: ImpulseQuestion[];
+  /** Cantidad mínima de caracteres por pregunta para pedir un impulso. */
   minCharacters: number;
   /** Se puede pedir un impulso ahora. */
   canRequest: boolean;
   /** Por qué no se puede pedir (null si se puede o si está en curso). */
   blockedReason: string | null;
 
-  /** true mientras la IA procesa el relato. */
+  /** true mientras la IA procesa las respuestas. */
   isRequesting: boolean;
   /** Mensaje si la solicitud falló (null si no hay error). */
   requestError: string | null;
@@ -123,6 +135,7 @@ const REQUEST_ERROR_MESSAGE =
 export function useImpulse({
   workshopId,
   values,
+  answers,
   maxAttempts: maxAttemptsParam,
   hasSensitiveData,
   hasPassedSensitiveCheck = false,
@@ -131,7 +144,7 @@ export function useImpulse({
   hasCompleteNarrative = true,
   saveDraft,
   onAttemptRegistered,
-  stepTitles,
+  steps,
 }: UseImpulseParams): UseImpulseReturn {
   const [attempts, setAttempts] = useState<WorkshopAttempt[]>([]);
   const [isLoadingAttempts, setIsLoadingAttempts] = useState(true);
@@ -196,12 +209,21 @@ export function useImpulse({
   const viewedAttempt = attempts.find((a) => a.attemptNumber === viewedAttemptNumber) ?? null;
   const viewedFeedback = viewedAttempt?.feedback ?? null;
 
-  // Pasos que aún no alcanzan el mínimo de caracteres.
-  const narrativeSteps = getNarrativeSteps(workshopId).map((step) => ({
-    ...step,
-    title: stepTitles?.[step.id] ?? step.title,
-  }));
-  const shortSteps = narrativeSteps.filter((step) => values[step.id].trim().length < minCharacters);
+  // Todas las preguntas del taller: las del asistente o, si no las entrega,
+  // las del formulario del taller. El servidor exige el mínimo en todas.
+  const questions: ImpulseQuestion[] =
+    steps ?? getWorkshopQuestions(workshopId).map(({ key, title }) => ({ id: key, title }));
+  const textOf = (id: string) => (id in values ? values[id] : answers?.[id]) ?? '';
+  // Preguntas que aún no alcanzan el mínimo de caracteres.
+  const shortSteps = questions.filter((question) => textOf(question.id).trim().length < minCharacters);
+
+  // Cada pista va en su pregunta.
+  const hintGroups = viewedFeedback
+    ? groupHintsByQuestion(
+        viewedFeedback.hints,
+        questions.map(({ id, title }) => ({ key: id, title })),
+      )
+    : [];
 
   // Se puede pedir un impulso solo si se cumplen TODAS estas condiciones.
   const canRequest =
@@ -224,15 +246,15 @@ export function useImpulse({
       blockedReason = unavailableReason ??
         'El Impulso está disponible para el formato de relato libre; este formato se completa y guarda sin generar orientaciones automáticas.';
     } else if (!hasCompleteNarrative) {
-      blockedReason = 'Completa todos los pasos configurados para poder pedir un impulso.';
+      blockedReason = 'Completa todas las preguntas del taller para poder pedir un impulso.';
     } else if (!hasPassedSensitiveCheck) {
-      blockedReason = 'Detecta los datos sensibles del relato antes de pedir un impulso.';
+      blockedReason = 'Detecta los datos sensibles de tus respuestas antes de pedir un impulso.';
     } else if (hasSensitiveData) {
       blockedReason =
-        'Se detectaron datos sensibles en tu relato. Reemplázalos por etiquetas generales, como "Estudiante A", antes de pedir un impulso.';
+        'Se detectaron datos sensibles en tus respuestas. Reemplázalos por etiquetas generales, como "Estudiante A", antes de pedir un impulso.';
     } else if (shortSteps.length > 0) {
       blockedReason =
-        `Para pedir un impulso, cada paso necesita al menos ${minCharacters} caracteres. ` +
+        `Para pedir un impulso, cada respuesta necesita al menos ${minCharacters} caracteres. ` +
         `Falta desarrollar: ${shortSteps.map((step) => step.title).join(', ')}.`;
     }
   }
@@ -262,6 +284,7 @@ export function useImpulse({
         description: values.description ?? '',
         actors: values.actors ?? '',
         relevance: values.relevance ?? '',
+        answers,
       });
       if (!isMountedRef.current) return;
 
@@ -271,13 +294,15 @@ export function useImpulse({
     } catch (error) {
       if (!isMountedRef.current) return;
 
+      // Los rechazos del servidor (400, datos_sensibles, 429, 503) traen su
+      // mensaje listo para mostrar y no descuentan intentos.
       setRequestError(error instanceof Error ? error.message : REQUEST_ERROR_MESSAGE);
       // Por si los intentos cambiaron (por ejemplo, desde otra pestaña).
       void loadAttempts();
     } finally {
       if (isMountedRef.current) setIsRequesting(false);
     }
-  }, [canRequest, saveDraft, workshopId, values, loadAttempts]);
+  }, [canRequest, saveDraft, workshopId, values, answers, loadAttempts]);
 
   return {
     attempts,
@@ -290,8 +315,9 @@ export function useImpulse({
     retryLoad: loadAttempts,
     viewedFeedback,
     viewedAttemptNumber,
+    hintGroups,
     viewAttempt,
-    narrativeSteps,
+    questions,
     shortSteps,
     minCharacters,
     canRequest,

@@ -2,14 +2,18 @@
  * @module views/critical-incidents/components/SensitiveDataPreview
  *
  * Componente presentacional que visualiza los resultados del análisis de
- * datos sensibles en el relato de un incidente crítico (HU-05 / RF-05 / RNF-01).
+ * datos sensibles en las respuestas de un taller (HU-05 / RF-05 / RNF-01).
+ * La revisión usa las reglas locales y, si no encuentran nada, la IA del
+ * backend; si la IA no revisó, se muestra el motivo sin bloquear.
  *
  * Responsabilidades:
  * - Renderizar el estado de carga (skeleton animado).
  * - Renderizar el estado de error con opción de reintento.
  * - Renderizar confirmación de texto limpio cuando no se detectan datos sensibles.
- * - Renderizar el texto original con las palabras sensibles destacadas en color
- *   semántico rojo (`perf-fail`), badges con el resumen por categoría y advertencia formativa.
+ * - Renderizar solo las preguntas con datos sensibles (su título y su respuesta),
+ *   con las palabras destacadas en color semántico rojo (`perf-fail`), badges con
+ *   el resumen por categoría y advertencia formativa. Las demás respuestas no se
+ *   muestran: el estudiante ve solo lo que tiene que corregir.
  *
  * Reglas aplicadas (AI_GUIDELINES §9):
  * - R1: Uso de Button global para reintentar.
@@ -25,13 +29,17 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { ShieldAlert, ShieldCheck, AlertCircle, X } from 'lucide-react';
 
-import type { SensitiveWord, SensitiveCategory } from '../../../models/sensitiveData';
+import type {
+  FlaggedSection,
+  SensitiveWord,
+  SensitiveCategory,
+} from '../../../models/sensitiveData';
 import { SENSITIVE_CATEGORY_LABELS } from '../../../models/sensitiveData';
 import Button from '../../../components/Button';
 
 export interface SensitiveDataPreviewProps {
-  /** Texto original que fue analizado. */
-  originalText: string;
+  /** Preguntas con datos sensibles, cada una con sus datos marcados. */
+  flaggedSections: FlaggedSection[];
   /** Palabras sensibles detectadas con sus posiciones y categorías. */
   detectedWords: SensitiveWord[];
   /** Indica si la verificación local está en curso. */
@@ -44,6 +52,10 @@ export interface SensitiveDataPreviewProps {
   hasSensitiveData: boolean;
   /** Confirmación explícita de que el estudiante revisó y anonimizó el relato. */
   hasConfirmedAnonymization: boolean;
+  /** true si la revisión incluyó a la IA del backend. */
+  reviewedWithAI?: boolean;
+  /** Por qué la IA no revisó (null si revisó o no hay nada que avisar). */
+  reviewNotice?: string | null;
   /** Callback para volver a ejecutar el análisis del texto. */
   onRetry: () => void;
   /** Confirma la revisión manual del texto. */
@@ -91,13 +103,15 @@ function renderHighlightedText(text: string, words: SensitiveWord[]): ReactNode[
 }
 
 export default function SensitiveDataPreview({
-  originalText,
+  flaggedSections,
   detectedWords,
   isAnalyzing,
   analysisError,
   hasAnalyzed,
   hasSensitiveData,
   hasConfirmedAnonymization,
+  reviewedWithAI = false,
+  reviewNotice = null,
   onRetry,
   onConfirmAnonymization,
   onDismiss,
@@ -119,14 +133,14 @@ export default function SensitiveDataPreview({
         role="status"
         aria-live="polite"
         aria-busy="true"
-        aria-label="Revisando relato en busca de datos sensibles"
+        aria-label="Revisando tus respuestas en busca de datos sensibles"
         className="rounded-xl border border-border bg-surface p-4 md:p-5 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-primary">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             <p className="text-sm font-medium">
-              Revisando relato en busca de datos sensibles...
+              Revisando tus respuestas en busca de datos sensibles...
             </p>
           </div>
           {onCancel && (
@@ -197,15 +211,26 @@ export default function SensitiveDataPreview({
             <p className="text-sm font-medium text-texto">
               {isSubmitted
                 ? 'Trabajo enviado al docente para revisión.'
-                : 'No se detectaron identificadores habituales en esta revisión local.'}
+                : reviewedWithAI
+                  ? 'No se detectaron datos sensibles.'
+                  : 'No se detectaron identificadores habituales en esta revisión local.'}
             </p>
           </div>
           {!isSubmitted && (
             <div className="mt-3 space-y-3">
+              {/* Por qué la IA no revisó: se avisa, pero no se bloquea. */}
+              {reviewNotice && (
+                <p className="flex items-start gap-2 rounded-lg border border-border bg-surface p-3 text-sm leading-relaxed text-texto">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                  {reviewNotice}
+                </p>
+              )}
               <p className="text-sm leading-relaxed text-texto/80">
-                Esta verificación usa patrones locales y puede pasar por alto nombres u otros
-                identificadores. Revisa todo el relato y reemplaza los datos reales por etiquetas
-                generales, como «Estudiante A».
+                {reviewedWithAI
+                  ? 'Se revisaron tus respuestas con patrones habituales y con IA, que también puede pasar por alto algún dato. '
+                  : 'Esta verificación usa patrones habituales y puede pasar por alto nombres u otros identificadores. '}
+                Revisa todas tus respuestas y reemplaza los datos reales por etiquetas generales,
+                como «Estudiante A».
               </p>
               <label className="flex items-start gap-2 text-sm leading-relaxed text-texto">
                 <input
@@ -214,7 +239,7 @@ export default function SensitiveDataPreview({
                   onChange={(event) => onConfirmAnonymization(event.currentTarget.checked)}
                   className="mt-1 accent-accent-ia"
                 />
-                <span>Confirmo que revisé y anonimicé el relato.</span>
+                <span>Confirmo que revisé y anonimicé mis respuestas.</span>
               </label>
             </div>
           )}
@@ -236,7 +261,7 @@ export default function SensitiveDataPreview({
   // 5. Estado con datos sensibles detectados
   return (
     <SensitiveDataDetectedView
-      originalText={originalText}
+      flaggedSections={flaggedSections}
       detectedWords={detectedWords}
       onDismiss={onDismiss}
     />
@@ -247,11 +272,11 @@ export default function SensitiveDataPreview({
  * Subcomponente auxiliar que organiza la visualización detallada de datos sensibles.
  */
 function SensitiveDataDetectedView({
-  originalText,
+  flaggedSections,
   detectedWords,
   onDismiss,
 }: {
-  originalText: string;
+  flaggedSections: FlaggedSection[];
   detectedWords: SensitiveWord[];
   onDismiss: () => void;
 }) {
@@ -274,7 +299,7 @@ function SensitiveDataDetectedView({
   return (
     <section
       role="alert"
-      aria-label="Datos sensibles detectados en el relato"
+      aria-label="Datos sensibles detectados en tus respuestas"
       className="rounded-xl border border-perf-fail/30 bg-surface p-4 md:p-5 space-y-4 shadow-sm"
     >
       {/* Encabezado con ícono, conteo y botón de cerrar */}
@@ -308,14 +333,21 @@ function SensitiveDataDetectedView({
         ))}
       </div>
 
-      {/* Texto original con coincidencias resaltadas */}
-      <div className="rounded-lg border border-border bg-bg/50 p-4 font-body text-sm leading-relaxed text-texto whitespace-pre-wrap max-h-80 overflow-y-auto">
-        {renderHighlightedText(originalText, detectedWords)}
+      {/* Solo las preguntas con datos, cada una con su respuesta y los datos resaltados */}
+      <div className="space-y-3">
+        {flaggedSections.map((section) => (
+          <div key={section.key}>
+            <h4 className="font-heading text-sm font-semibold text-texto">{section.title}</h4>
+            <div className="mt-1 rounded-lg border border-border bg-bg/50 p-4 font-body text-sm leading-relaxed text-texto whitespace-pre-wrap max-h-60 overflow-y-auto">
+              {renderHighlightedText(section.text, section.words)}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Aviso pedagógico explicativo */}
       <p className="text-xs md:text-sm text-texto/70 leading-relaxed">
-        <strong>Nota de confidencialidad:</strong> Modifica los nombres o instituciones señalados en el campo de texto de arriba antes de continuar. El sistema no altera tu redacción automáticamente para preservar tu intención pedagógica.
+        <strong>Nota de confidencialidad:</strong> Solo se muestran las respuestas donde se encontraron datos. Modifica en esas preguntas los nombres o instituciones señalados antes de continuar. El sistema no altera tu redacción automáticamente para preservar tu intención pedagógica.
       </p>
     </section>
   );

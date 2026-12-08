@@ -134,6 +134,7 @@ export default function ReflectionsView() {
                 status={selected.review.status}
                 workshopId={selected.workshopId}
                 suggestedGrade={selected.aiFeedback?.suggestedGrade}
+                rubric={selected.aiFeedback?.rubricBreakdown}
                 onRequestValidate={() => setIsValidateOpen(true)}
               />
               {/* El aviso va junto a los botones para que se vea al guardar o validar. */}

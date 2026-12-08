@@ -1,5 +1,68 @@
 # Guía de desarrollo — HU-02: Retroalimentación asistida por IA y su revisión por el profesor guía
 
+## IA real con Groq (08-12-2026)
+
+Reemplaza lo que más abajo dice sobre OpenRouter, RAG, `generar-impulso/`,
+`impulsos/` y el simulador `impulseGenerator` (se borró). La IA va solo por el
+backend: el frontend no tiene ninguna clave ni variable `VITE_` de la IA. El
+contrato completo está en `docs/ia-impulso.md` del repo `reflexIA_BackEnd`.
+
+**Estudiante: pedir un impulso.**
+
+1. `useImpulse` guarda el borrador (no descuenta intentos).
+2. `criticalIncidentService.requestImpulse` revisa lo que sabe sin el servidor
+   (taller bloqueado, sin intentos, alguna pregunta con menos de 50 caracteres),
+   guarda los textos del relato **y las `respuestas`** (la IA evalúa lo guardado)
+   y hace **una sola llamada**: `POST /reflexiones/<id>/pedir-impulso/` con
+   `{confirmo_anonimizacion: true}`.
+3. El servidor revisa los datos sensibles (reglas y la IA), evalúa con la
+   rúbrica del taller, guarda el impulso y descuenta 1 intento. Responde
+   `{retroalimentacion, intentos_usados, intentos_maximos}`.
+
+- **Los 4 talleres tienen "El Impulso".** El mínimo de 50 caracteres aplica a
+  todas las preguntas del taller, del relato y propias (`guiding-N`).
+- **Cada pista va en su pregunta** (`paso`: `descripcion`, `actores`,
+  `relevancia` o `guiding-N`), traducida con `utils/apiSteps.ts` y agrupada con
+  `utils/hintGroups.ts`. Una pista sobre una pregunta que el formulario no tiene
+  va a "Otras orientaciones".
+- **Errores** (ninguno descuenta): 400 `validacion`, 400 `datos_sensibles`, 429
+  `demasiadas_peticiones` (más de 10 por hora; también cuentan los rechazados)
+  y 503 `ia_no_disponible`. Se muestra el `mensaje` del servidor tal cual y el
+  contador no cambia.
+- El estudiante no recibe nota, niveles ni rúbrica: el backend no se los envía.
+
+**Profesor guía: la rúbrica.** `detalle_ia` trae `rubrica` (por criterio: nivel
+1 a 4 con su nombre, puntos máximos y la justificación de la IA), `puntaje`,
+`puntaje_maximo`, `nota_sugerida` (la calcula el servidor con la escala de la
+profesora), `justificacion_nota` y `modelo`.
+
+- `AIPreviewBox` muestra el puntaje ("17/24"), la nota sugerida con "La nota
+  oficial la pone el docente" y, al abrir la rúbrica, "Nivel 3 de 4 ·
+  Competente" y la justificación de cada criterio.
+- Cada pista trae `criterio` (la clave del criterio). Solo el docente ve su
+  nombre ("Criterio: …"), en `AIPreviewBox` y en `FeedbackEditor`; el
+  estudiante no, porque no recibe la rúbrica. `revision_docente` conserva el
+  `criterio` de cada pista al guardar, aunque el docente edite el texto.
+- Las retroalimentaciones antiguas, de prueba, traen otro formato (`cumplido`,
+  `puntos`, `paso`): se muestran con la nota y su justificación, sin desglose.
+
+**Pruebas:** `criticalIncidentService.test.ts`, `reflectionService.test.ts`,
+`useImpulse.test.tsx`, `IncidentWizard.test.tsx`, `AIPreviewBox.test.tsx`,
+`FeedbackEditor.test.tsx`, `apiSteps.test.ts`, `hintGroups.test.ts` y
+`workshopForms.test.ts` (catálogo en [`docs/pruebas.md`](../pruebas.md)).
+
+**Pendientes (backend y profesora):**
+
+- La evaluación de la IA es inestable y poco calibrada. En una prueba del
+  Taller 2 (08-12-2026), un criterio bajó de nivel sin que cambiara su texto, no
+  se reconoció una respuesta mejorada, algunas pistas quedaron en otra pregunta
+  y casi todo quedó en nivel 3. La causa principal: la rúbrica del backend tiene
+  una sola descripción por criterio, sin los textos de cada nivel. El detalle y
+  las mejoras propuestas se pasaron al equipo del backend.
+- Faltan las descripciones de los 4 niveles de cada criterio, del instrumento de
+  evaluación de la profesora ([checklist, sección 13](../checklist-estado-app.md)).
+- Que la profesora compare las evaluaciones de la IA con las suyas.
+
 ## Conexión con la API (F-7, 30-11-2026)
 
 Reemplaza lo que más abajo dice sobre reflexiones de ejemplo, Firestore y
@@ -15,7 +78,7 @@ secciones antiguas quedan solo como registro.
 
 - Los borradores del estudiante no aparecen. Cada respuesta se muestra bajo la
   pregunta de su taller.
-- Un trabajo sin impulsos (talleres 2 a 4) se revisa y califica igual.
+- Un trabajo sin impulsos se revisa y califica igual.
 - **Guardar** no muestra nada al estudiante; **validar** guarda la nota y publica
   el comentario, las orientaciones y las observaciones de la nota (no son
   privadas). La nota sugerida por la IA y la rúbrica nunca se le muestran.
@@ -40,24 +103,24 @@ La HU tiene **dos caras**, que se conectan por el mismo tipo de dato (`AIFeedbac
 | **El Impulso** | Estudiante | `/estudiante/talleres/:workshopId` | Pide un impulso a la IA desde el asistente; cada solicitud descuenta 1 intento. |
 | **Revisión de reflexiones** | Profesor guía | `/docente/reflexiones` | Ve la propuesta de la IA **antes** de actuar; puede editarla, guardar y validarla. |
 
-> **Alcance — leer antes de probar.** El impulso formativo usa OpenRouter desde el backend y recuperación de contexto (RAG) sobre síntesis de la fundamentación, el ciclo reflexivo, los cuatro talleres y su bibliografía. Esto **no entrena ni ajusta los pesos** de un modelo: usa esos materiales como contexto al generar cada respuesta. El proveedor requiere `OPENROUTER_API_KEY` en el backend.
+> **Alcance — leer antes de probar.** El impulso lo genera el backend con Groq (IA gratuita), con la rúbrica y el foco de cada taller como contexto. Esto **no entrena ni ajusta los pesos** de un modelo. El backend necesita `IA_API_KEY`.
 >
-> - El detector previo usa reglas locales y no envía el borrador a un tercero. Puede pasar por alto identificadores; el estudiante debe revisar el texto y confirmar que lo anonimizó. El backend también rechaza RUT, correos, teléfonos y nombres/establecimientos detectables antes de llamar a OpenRouter.
-> - Solo las preguntas orientadoras y el comentario general vienen del modelo. La propuesta de nota y rúbrica que ve el docente sigue siendo una estimación heurística; la calificación oficial la asigna el docente.
+> - La revisión de datos sensibles corre primero las reglas locales y, si no encuentran nada, la IA del backend (HU-05). El estudiante confirma que anonimizó, y el backend vuelve a revisar al pedir el impulso.
+> - La IA propone un nivel por criterio de la rúbrica; la nota sugerida la calcula el servidor. La calificación oficial la asigna el docente.
 > - El backend guarda los impulsos y las reflexiones. El estudiante recibe las orientaciones y el comentario del docente cuando la retroalimentación es validada.
 
 ---
 
-> **Conexión con la API.** `requestImpulse` guarda los textos, solicita la generación a `POST /reflexiones/<id>/generar-impulso/` y luego registra el resultado en `POST /reflexiones/<id>/impulsos/`, donde el servidor descuenta el intento. El historial y la revisión docente salen de `GET /retroalimentaciones/`.
+> **Conexión con la API.** `requestImpulse` guarda los textos y las respuestas y hace una sola llamada, `POST /reflexiones/<id>/pedir-impulso/`, que evalúa, guarda y descuenta el intento. El historial y la revisión docente salen de `GET /retroalimentaciones/`.
 
 ## Criterios de aceptación y dónde se cumplen
 
 | Criterio (RF-02, RF-06, RNF-05) | Dónde |
 |---|---|
 | Los impulsos aparecen en un contenedor destacado junto al editor | `ImpulsePanel` dentro de `IncidentWizard`: fondo suave, borde izquierdo `accent-ia`, ícono y etiqueta "El Impulso" |
-| La IA no entrega la solución redactada | El prompt del backend exige preguntas abiertas y el servicio valida formato, pasos y longitud antes de aceptar la respuesta |
-| La orientación usa el taller y material pedagógico del proyecto | `reflexIA_App/impulsos_ia.py` recupera síntesis del ciclo reflexivo, fundamentación y taller correspondiente antes de llamar al modelo |
-| Respuesta en ≤10 s con indicador de carga | OpenRouter tiene un timeout de 7 s y el panel muestra el estado de carga |
+| La IA no entrega la solución redactada | Las instrucciones del backend (`impulsos_ia.py`) prohíben redactar, completar o corregir; el servidor valida el formato, las preguntas y los criterios antes de aceptar la respuesta |
+| La orientación usa el taller y material pedagógico del proyecto | El backend envía a la IA el objetivo y el foco del taller y la rúbrica de la profesora (`rubricas.py`) |
+| Respuesta en ≤10 s con indicador de carga | En las pruebas del backend respondió en 2 a 6 s; el panel muestra el estado de carga. Si la IA no responde, 503 sin descontar |
 | El profesor puede auditar los impulsos desde su panel | `ReflectionsView`: `AIPreviewBox` muestra la propuesta original y el `FeedbackEditor` la versión editable |
 | El profesor ve la propuesta antes de validarla o editarla | El detalle muestra primero el relato y la propuesta de la IA; el editor va debajo |
 | Cada solicitud de impulso descuenta 1 intento | `criticalIncidentService.requestImpulse` |
@@ -79,7 +142,8 @@ src/
 │   ├── studentProfileService.ts       # Lee los nombres de los estudiantes (`profiles`)
 │   └── criticalIncidentService.ts     # Se agregaron requestImpulse y getAttempts (HU-03)
 ├── utils/
-│   ├── impulseGenerator.ts            # Estimación heurística de nota/rúbrica para revisión docente
+│   ├── apiSteps.ts                    # Nombre de cada pregunta entre la API y el frontend
+│   ├── hintGroups.ts                  # Pistas agrupadas por pregunta del taller
 │   └── formatDateTime.ts              # Fecha y hora legibles
 └── views/
     ├── reflections/                   # Cara del PROFESOR
@@ -117,20 +181,11 @@ Sigue la cadena de capas del proyecto: `models` → `services` → `hooks` → `
 
 ## Cómo funciona
 
-### El generador de impulsos (`utils/impulseGenerator.ts`)
+### La evaluación con IA (en el backend)
 
-`generateImpulse({ workshopId, attemptNumber, content })` conserva la estimación heurística de nota y rúbrica para revisión docente. Las pistas y el comentario que ve el estudiante se solicitan al backend; el navegador no llama directamente a OpenRouter.
+El backend (`reflexIA_App/impulsos_ia.py`) envía a la IA las respuestas del taller, su objetivo y foco y la rúbrica de la profesora. La IA propone un nivel de 1 a 4 por criterio, escribe pistas (preguntas abiertas, cada una con su pregunta y su criterio) y un comentario general. El servidor calcula el puntaje y la nota sugerida con la escala de la profesora. El navegador no llama a la IA.
 
-La estimación docente revisa patrones de palabras clave en los pasos. No es una calificación oficial y no genera las orientaciones formativas que ve el estudiante:
-
-| Paso | Elementos que busca |
-|---|---|
-| Contexto | grupo (cantidad, edades, nivel), infraestructura, conocimientos previos |
-| Descripción del hecho | momento, acciones, cómo terminó |
-| Actores e influencia | quiénes participaron, influencia, el propio papel |
-| Relevancia pedagógica | significado, vínculo con la teoría, qué haría distinto |
-
-Las preguntas orientadoras se generan con el modelo y pueden ser imperfectas; por eso el docente puede editarlas antes de validarlas.
+Las pistas pueden ser imperfectas; por eso el docente puede editarlas antes de validarlas.
 
 ### Cara del estudiante: pedir un impulso
 
@@ -139,16 +194,16 @@ Pedir impulso (botón)
   → useImpulse.requestImpulse
       1. wizard.saveDraft            (guarda el borrador; NO descuenta intentos)
       2. criticalIncidentService.requestImpulse
-           - valida: taller no bloqueado, quedan intentos, cada paso ≥ 50 caracteres
-           - envía confirmación y pide orientación con material RAG al backend
-           - combina las preguntas generadas con la estimación heurística docente
-           - registra el resultado y descuenta 1 intento en el backend
+           - valida: taller no bloqueado, quedan intentos, cada pregunta ≥ 50 caracteres
+           - guarda los textos y las respuestas del taller
+           - POST /reflexiones/<id>/pedir-impulso/: el backend evalúa con la IA,
+             guarda el impulso y descuenta 1 intento
       3. el panel muestra las orientaciones y el contador baja
 ```
 
 Reglas que aplica `useImpulse`:
 
-- El botón se deshabilita y se explica el motivo (`blockedReason`) si: los intentos están agotados, el detector local encontró identificadores, el estudiante no confirmó la revisión o algún paso no llega al mínimo.
+- El botón se deshabilita y se explica el motivo (`blockedReason`) si: los intentos están agotados, la revisión encontró datos sensibles, el estudiante no confirmó la revisión o alguna pregunta del taller no llega al mínimo.
 - Un pedido **rechazado no descuenta** intentos.
 - Los impulsos de intentos anteriores se pueden releer (botones "Intento 1, 2, 3") y sobreviven a recargar la página.
 
@@ -242,14 +297,15 @@ Al validar, primero se escribe la nota en Firestore y solo después se marca la 
 
 **Estudiante** (cuenta con rol `student`, marco teórico aprobado o simulado con el interruptor de desarrollo):
 
-1. Abrir el **Taller 1**. Con los pasos vacíos, "Pedir impulso" está deshabilitado y dice por qué.
-2. Escribir más de 50 caracteres en cada paso, pulsar **Detectar datos sensibles**, revisar los resultados y marcar la confirmación de anonimización.
-3. Pulsar **Pedir impulso**: aparece el estado de carga y, si OpenRouter está configurado, se muestran las orientaciones; el contador baja a 2 de 3.
+1. Abrir un taller (los 4 tienen "El Impulso"). Con las preguntas vacías, "Pedir impulso" está deshabilitado y dice por qué.
+2. Escribir más de 50 caracteres en cada pregunta, pulsar **Detectar datos sensibles**, revisar los resultados y marcar la confirmación de anonimización.
+3. Pulsar **Pedir impulso**: aparece el estado de carga y se muestran las orientaciones, cada una bajo su pregunta; el contador baja a 2 de 3. Cada impulso real gasta un intento.
+4. Para ver un rechazo, escribir un nombre suelto ("benjita no quiso trabajar") y pedir el impulso sin pasar por la detección: aparece el mensaje `datos_sensibles` del servidor y el contador no baja.
 3. "Guardar borrador" no cambia el contador.
 4. Pedir dos veces más: aparecen los botones de intento y, al llegar a 0, el botón se bloquea.
 5. Recargar: los intentos siguen ahí.
 
-Verificación de tipos: `npx tsc --noEmit` (no hay tests).
+Verificación: `npm run lint` y `npm test` (ver las pruebas en la sección "IA real con Groq").
 
 ---
 
@@ -257,14 +313,13 @@ Verificación de tipos: `npx tsc --noEmit` (no hay tests).
 
 | Tema | Detalle |
 |---|---|
-| Fine-tuning | No se entrenan pesos de un modelo. La generación usa RAG sobre síntesis breves del material local; para entrenar se necesitarían ejemplos etiquetados, revisión pedagógica y presupuesto de cómputo. |
+| Fine-tuning | No se entrenan pesos de un modelo. La IA recibe la rúbrica y el foco del taller como contexto; para entrenar se necesitarían ejemplos etiquetados, revisión pedagógica y presupuesto de cómputo. |
 | Datos compartidos entre cuentas | La nota oficial ya se comparte por Firestore, pero el profesor no ve los envíos reales de los estudiantes y la retroalimentación validada no llega al estudiante. Requiere guardar los envíos en la base de datos. |
 | Reflexiones de ejemplo con cuentas de prueba | Las 8 reflexiones están repartidas de forma fija entre tres correos escritos en el código (`TEST_STUDENT_EMAILS`). Se elimina cuando cada envío real traiga el correo de quien lo hizo. |
 | Sin historial de notas | `evaluations` guarda solo la nota vigente; al validar de nuevo, la anterior se pierde. |
-| Detección de datos sensibles | El detector del asistente (HU-05) es manual y por paso. El bloqueo de "Pedir impulso" solo actúa si ya detectó algo en el paso actual. Una puerta completa (RF-05) necesita análisis automático de los 4 pasos o el backend. |
+| Detección de datos sensibles | Ver HU-05: reglas locales y la IA del backend al apretar el botón; el backend vuelve a revisar al pedir el impulso. "Enviar trabajo a revisión" no pasa por el backend. |
 | Intentos configurables | `requestImpulse` usa el máximo de HU-03 (3). Falta conectarlo a lo que el profesor configura en HU-06. |
 | Trazabilidad | No se registra quién auditó o validó cada impulso ni quién puso cada nota (backend). |
 | Agregar impulsos | El profesor puede editar y quitar los impulsos de la IA, pero no agregar uno nuevo. |
 | Contenido de los relatos | Los relatos de ejemplo son ficticios. Si la profesora guía aclara que AI_GUIDELINES §8 ("sin estética deportiva") restringe también el contenido, es un cambio solo de texto. |
 | Componentes duplicados | `fieldStyles` y la tarjeta de resumen (`StatCard`) tienen copias en otras vistas; moverlos a `src/components/` (regla R2) requiere acuerdo del equipo. |
-| Mock | `SIMULATED_LATENCY_MS` (`reflectionService`) y `IMPULSE_LATENCY_MS` (`criticalIncidentService`) y las dos claves de `localStorage` desaparecen al conectar el backend. |
