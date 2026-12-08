@@ -11,8 +11,8 @@
  * aviso lo dice, para reenviarla con "Reenviar invitación".
  *
  * Las acciones actualizan la lista local con la respuesta del servicio,
- * sin volver a mostrar la carga, y dejan un aviso (`notice`) que se
- * oculta solo a los pocos segundos.
+ * sin volver a mostrar la carga, y dejan un aviso (`notice`). El aviso se
+ * muestra como un toast fijo (`ActionNotice`), que decide cuándo ocultarlo.
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -106,9 +106,6 @@ export interface UseWhitelistReturn {
 
 /** Filtros vacíos: muestran todos los correos. */
 const EMPTY_FILTERS: WhitelistFilters = { query: '', status: 'all', role: 'all' };
-
-/** Tiempo que el aviso permanece visible. */
-const NOTICE_DURATION_MS = 6000;
 
 /** Mensaje para errores que no vienen del servicio (por ejemplo, sin conexión). */
 const GENERIC_ERROR =
@@ -279,14 +276,6 @@ export function useWhitelist(): UseWhitelistReturn {
   }, []);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
-
-  // Cada aviso nuevo se oculta solo después de NOTICE_DURATION_MS.
-  // La limpieza cancela el temporizador si llega otro aviso antes.
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   // ── Filtros ────────────────────────────────
 
