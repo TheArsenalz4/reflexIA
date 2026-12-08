@@ -164,9 +164,10 @@ Todas las rutas que llama el frontend existen en la API y están protegidas por 
 1. ¿Las fechas límite deben bloquear la entrega de un taller? Si es así, ¿se pone la nota mínima y se desbloquea el taller siguiente?
 2. ¿La publicación de una innovación (Taller 4 con nota 6,5 o más) será automática o la hace el profesor guía? ¿Debe tener el consentimiento del estudiante para difundir su trabajo?
 3. ¿Cómo se calcula la nota del cuestionario del marco teórico? Hoy: 60 % de exigencia para el 4,0, con tope 7,0, 5,0 y 4,0 según el bloque de intentos.
-4. ¿Cómo se convierte el puntaje de la rúbrica de cada taller (1 a 4 por indicador) a nota de 1,0 a 7,0? El Taller 3 trae el título "Escala de notas", pero vacío.
-5. ¿La evaluación final del proceso es el DIPT del Taller 4, o espera una entrega aparte?
-6. ¿Mantener el filtro por categoría en innovaciones o quitarlo?
+4. Las tablas de puntaje a nota de los talleres 1 a 3 vienen como imagen en sus documentos y usan la escala del 60 % (24, 40 y 28 puntos). El Taller 4 (14 indicadores, 56 puntos) no trae tabla: ¿usa la misma escala? Además, las tablas parten en 0 puntos, pero cada indicador vale como mínimo 1: con todo en "Inicial" la nota no es 1,0 (en el Taller 1 es 2,3). ¿Así está bien?
+5. Taller 3, criterios 4 y 5 (organización y claridad visual del mapa conceptual): la plataforma recibe el mapa escrito, no una imagen. Por ahora la IA evalúa los dos sobre el texto. ¿Le parece, o "claridad visual" lo evalúa solo el profesor guía?
+6. ¿La evaluación final del proceso es el DIPT del Taller 4, o espera una entrega aparte?
+7. ¿Mantener el filtro por categoría en innovaciones o quitarlo?
 
 ## 14. Documentación por corregir (al final)
 
