@@ -12,7 +12,9 @@ import type { UseImpulseReturn } from '../hooks/useImpulse'
    (RF-06), el botón para pedir un impulso, el estado de
    carga mientras la IA responde (hasta 10 s, RNF-05), el
    error si algo falla y las orientaciones del intento
-   elegido, agrupadas por pregunta.
+   elegido, agrupadas por pregunta. Si el pedido falla,
+   el impulso anterior queda cerrado y marcado como
+   referencia, para que no parezca la respuesta.
 
    Sigue el diseño de El Impulso (AI_GUIDELINES §7): fondo
    suave, borde izquierdo en accent-ia, ícono y etiqueta.
@@ -43,6 +45,7 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
     retryLoad,
     viewedFeedback,
     viewedAttemptNumber,
+    isViewingPreviousImpulse,
     viewAttempt,
     canRequest,
     blockedReason,
@@ -161,14 +164,26 @@ export default function ImpulsePanel({ impulse }: ImpulsePanelProps) {
             </div>
           )}
 
-          {/* Orientaciones del intento elegido (desplegable). */}
+          {/* Si el pedido falló, el impulso anterior queda solo como referencia. */}
+          {isViewingPreviousImpulse && (
+            <p className="flex items-start gap-1.5 text-sm text-texto/70">
+              <Info size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+              Este impulso es de un intento anterior y no evalúa tus cambios. Puedes abrirlo como
+              referencia.
+            </p>
+          )}
+
+          {/* Orientaciones del intento elegido (desplegable). La key lo vuelve a
+              montar para que se abra o se cierre según el caso. */}
           <details
-            key={viewedAttemptNumber}
-            open
+            key={`${viewedAttemptNumber}-${isViewingPreviousImpulse}`}
+            open={!isViewingPreviousImpulse}
             className="rounded-lg border border-border bg-surface p-3"
           >
             <summary className="cursor-pointer rounded font-heading text-base font-semibold text-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-              Orientaciones del intento {viewedAttemptNumber}
+              {isViewingPreviousImpulse
+                ? `Impulso anterior (intento ${viewedAttemptNumber})`
+                : `Orientaciones del intento ${viewedAttemptNumber}`}
             </summary>
 
             <div className="mt-3 space-y-3">
