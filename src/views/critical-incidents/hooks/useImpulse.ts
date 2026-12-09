@@ -93,6 +93,11 @@ export interface UseImpulseReturn {
   viewedFeedback: AIFeedback | null;
   /** Número del intento cuyo impulso se muestra (null si no hay ninguno). */
   viewedAttemptNumber: number | null;
+  /**
+   * true si el último pedido falló: el impulso que se muestra es el de un
+   * intento anterior y no evalúa los cambios. Se muestra solo como referencia.
+   */
+  isViewingPreviousImpulse: boolean;
   /** Pistas del impulso que se muestra, agrupadas por pregunta en el orden del asistente. */
   hintGroups: HintGroup[];
   /** Muestra el impulso de otro intento. */
@@ -152,6 +157,7 @@ export function useImpulse({
   const [viewedAttemptNumber, setViewedAttemptNumber] = useState<number | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [lastRequestFailed, setLastRequestFailed] = useState(false);
 
   // Identifica la carga más reciente; las anteriores se ignoran.
   const latestLoadRef = useRef(0);
@@ -208,6 +214,7 @@ export function useImpulse({
 
   const viewedAttempt = attempts.find((a) => a.attemptNumber === viewedAttemptNumber) ?? null;
   const viewedFeedback = viewedAttempt?.feedback ?? null;
+  const isViewingPreviousImpulse = lastRequestFailed && viewedFeedback !== null;
 
   // Todas las preguntas del taller: las del asistente o, si no las entrega,
   // las del formulario del taller. El servidor exige el mínimo en todas.
@@ -262,6 +269,8 @@ export function useImpulse({
   // ── Acciones ──────────────────────────────
   const viewAttempt = useCallback((attemptNumber: number) => {
     setViewedAttemptNumber(attemptNumber);
+    // Elegir un intento es consultarlo: se muestra abierto.
+    setLastRequestFailed(false);
   }, []);
 
   /** Oculta el mensaje de error de la última solicitud. */
@@ -290,6 +299,7 @@ export function useImpulse({
 
       setAttempts((current) => [...current, attempt]);
       setViewedAttemptNumber(attempt.attemptNumber);
+      setLastRequestFailed(false);
       onAttemptRegisteredRef.current?.();
     } catch (error) {
       if (!isMountedRef.current) return;
@@ -297,6 +307,8 @@ export function useImpulse({
       // Los rechazos del servidor (400, datos_sensibles, 429, 503) traen su
       // mensaje listo para mostrar y no descuentan intentos.
       setRequestError(error instanceof Error ? error.message : REQUEST_ERROR_MESSAGE);
+      // El impulso que queda a la vista es el anterior: no responde a este pedido.
+      setLastRequestFailed(true);
       // Por si los intentos cambiaron (por ejemplo, desde otra pestaña).
       void loadAttempts();
     } finally {
@@ -315,6 +327,7 @@ export function useImpulse({
     retryLoad: loadAttempts,
     viewedFeedback,
     viewedAttemptNumber,
+    isViewingPreviousImpulse,
     hintGroups,
     viewAttempt,
     questions,
